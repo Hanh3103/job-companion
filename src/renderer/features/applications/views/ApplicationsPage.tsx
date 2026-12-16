@@ -1,57 +1,156 @@
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
+import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { useApplicationsPresenter } from '../presenters/useApplicationsPresenter';
+import type { ApplicationStatus } from '../models/applicationPipeline';
+import { PipelineToolbar } from './PipelineToolbar';
+import { ApplicationBoard } from './ApplicationBoard';
 import { ApplicationList } from './ApplicationList';
+import { ApplicationDetails } from './ApplicationDetails';
 import { ApplicationForm } from './ApplicationForm';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { DeleteApplicationDialog } from './DeleteApplicationDialog';
+import './applications.css';
 
 export function ApplicationsPage(): JSX.Element {
   const presenter = useApplicationsPresenter();
-  const isBusy = presenter.isSaving || presenter.isDeleting;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousScreen = useRef('pipeline');
+  const pendingStatusFocus = useRef<string | null>(null);
+  const isBusy = presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus;
+  const isPipeline = presenter.screen === 'pipeline';
+  const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
+  let title = 'Pipeline';
+  let subtitle = presenter.applications.length + ' applications · Stored only on this computer';
+
+  if (!isPipeline) {
+    title = presenter.selectedApplication?.position ?? 'New application';
+    subtitle = presenter.selectedApplication?.company ?? 'Create a locally saved application';
+  }
+
+  useEffect(() => {
+    if (previousScreen.current !== routeKey) headingRef.current?.focus();
+    previousScreen.current = routeKey;
+  }, [routeKey]);
+
+  useEffect(() => {
+    if (presenter.isChangingStatus || !pendingStatusFocus.current) return;
+    const control = document.getElementById('application-status-' + pendingStatusFocus.current);
+    if (control instanceof HTMLElement) control.focus();
+    else headingRef.current?.focus();
+    pendingStatusFocus.current = null;
+  }, [presenter.isChangingStatus, presenter.visibleApplications]);
+
+  function handleStatusChange(id: string, status: ApplicationStatus): void {
+    pendingStatusFocus.current = id;
+    void presenter.changeApplicationStatus(id, status);
+  }
 
   return (
-    <>
-      <header className="app-header">
-        <div>
-          <h1>Job Companion</h1>
-          <p>Application tracker · Stored only on this computer</p>
-        </div>
-        <span className="count">{presenter.applications.length} applications</span>
-        <button
-          type="button"
-          disabled={isBusy || presenter.isLoading || Boolean(presenter.listError)}
-          onClick={presenter.addApplication}
-        >
-          Add application
-        </button>
-      </header>
-      {presenter.notice && (
-        <div className="notice" role="status">
-          <span>{presenter.notice}</span>
-          <button
-            type="button"
-            className="secondary"
-            onClick={presenter.dismissNotice}
-            aria-label="Dismiss notification"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-      <main className="workspace">
-        <ApplicationList
-          applications={presenter.visibleApplications}
-          filter={presenter.statusFilter}
-          selectedId={presenter.selectedApplication?.id}
-          isDisabled={isBusy}
-          isLoading={presenter.isLoading}
-          error={presenter.listError}
-          onFilterChange={presenter.changeStatusFilter}
-          onSelect={presenter.selectApplication}
-          onRetry={() => { void presenter.loadApplications(); }}
-        />
-        <section className="inspector" aria-label="Application details">
-          {presenter.isFormOpen ? (
+    <div className="app-shell">
+      <AppSidebar
+        isPipelineCurrent={isPipeline}
+        isDisabled={isBusy || presenter.isLoading}
+        onPipeline={presenter.returnToPipeline}
+      />
+      <div className="app-main">
+        <header className="pipeline-page-header">
+          <div>
+            {!isPipeline && (
+              <button
+                type="button"
+                className="secondary back-to-pipeline"
+                disabled={isBusy}
+                onClick={presenter.returnToPipeline}
+              >
+                Back to pipeline
+              </button>
+            )}
+            <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
+            <p>{subtitle}</p>
+          </div>
+          {isPipeline && (
+            <button
+              type="button"
+              disabled={isBusy || presenter.isLoading || Boolean(presenter.listError)}
+              onClick={presenter.addApplication}
+            >
+              Add application
+            </button>
+          )}
+        </header>
+        {presenter.notice && (
+          <div className="notice" role="status">
+            <span>{presenter.notice}</span>
+            <button type="button" className="secondary" onClick={presenter.dismissNotice}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        <main className="pipeline-main">
+          {isPipeline && (
+            <section aria-label="Application pipeline">
+              <PipelineToolbar
+                filter={presenter.statusFilter}
+                view={presenter.pipelineView}
+                visibleCount={presenter.visibleApplications.length}
+                totalCount={presenter.applications.length}
+                isDisabled={isBusy || presenter.isLoading || Boolean(presenter.listError)}
+                onFilterChange={presenter.changeStatusFilter}
+                onViewChange={presenter.changePipelineView}
+              />
+              {presenter.statusError && <p className="alert" role="alert">{presenter.statusError}</p>}
+              {presenter.isLoading && <p role="status">Loading applications…</p>}
+              {presenter.listError && (
+                <div className="alert" role="alert">
+                  <p>{presenter.listError}</p>
+                  <button
+                    type="button"
+                    disabled={presenter.isLoading}
+                    onClick={() => { void presenter.loadApplications(); }}
+                  >
+                    Retry loading
+                  </button>
+                </div>
+              )}
+              {!presenter.isLoading && !presenter.listError && (
+                <>
+                  {presenter.visibleApplications.length === 0 && (
+                    <p className="empty" role="status">
+                      {presenter.applications.length === 0
+                        ? 'No applications yet. Add your first application.'
+                        : 'No applications match this status. Choose All to see every application.'}
+                    </p>
+                  )}
+                  {presenter.pipelineView === 'board' ? (
+                    <ApplicationBoard
+                      columns={presenter.pipelineColumns}
+                      isDisabled={isBusy}
+                      updatingApplicationId={presenter.updatingApplicationId}
+                      onSelect={presenter.selectApplication}
+                      onStatusChange={handleStatusChange}
+                    />
+                  ) : (
+                    <ApplicationList
+                      applications={presenter.visibleApplications}
+                      isDisabled={isBusy}
+                      updatingApplicationId={presenter.updatingApplicationId}
+                      onSelect={presenter.selectApplication}
+                      onStatusChange={handleStatusChange}
+                    />
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {presenter.screen === 'details' && presenter.selectedApplication && (
+            <ApplicationDetails
+              application={presenter.selectedApplication}
+              isDisabled={isBusy}
+              onEdit={presenter.editApplication}
+              onDelete={presenter.requestDelete}
+            />
+          )}
+          {presenter.screen === 'form' && (
             <ApplicationForm
               values={presenter.formValues}
               errors={presenter.fieldErrors}
@@ -64,13 +163,14 @@ export function ApplicationsPage(): JSX.Element {
               onCancel={presenter.cancelEditing}
               onDelete={presenter.requestDelete}
             />
-          ) : (
-            <p className="empty">Select an application or add a new one.</p>
           )}
-        </section>
-      </main>
+        </main>
+      </div>
       {presenter.isDiscardDialogOpen && (
-        <UnsavedChangesDialog onKeepEditing={presenter.keepEditing} onDiscard={presenter.discardChanges} />
+        <UnsavedChangesDialog
+          onKeepEditing={presenter.keepEditing}
+          onDiscard={presenter.discardChanges}
+        />
       )}
       {presenter.isDeleteDialogOpen && presenter.selectedApplication && (
         <DeleteApplicationDialog
@@ -81,6 +181,6 @@ export function ApplicationsPage(): JSX.Element {
           onConfirm={() => { void presenter.confirmDelete(); }}
         />
       )}
-    </>
+    </div>
   );
 }

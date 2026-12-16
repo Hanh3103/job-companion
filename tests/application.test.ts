@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { applicationInput, emptyApplication } from '../src/shared/contracts/application';
 import './applicationService.test';
 import './applicationRepository.test';
+import './applicationPipeline.test';
+import './applicationActions.test';
+import './applicationViews.test';
 
 function validApplication() {
   return { ...emptyApplication(), position: 'Nhân viên đấu thầu', company: 'Công ty mẫu' };

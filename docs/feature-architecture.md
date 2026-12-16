@@ -1,6 +1,6 @@
 # Feature-based Model–View–Presenter architecture
 
-The SPEC-001 offline application tracker is organized by feature, with explicit boundaries between presentation, UI state, privileged operations, and persistence. This is a structural refactor, not a new feature release.
+The offline application tracker (SPEC-001 and SPEC-002) is organized by feature, with explicit boundaries between presentation, UI state, privileged operations, and persistence. This is a structural refactor, not a new feature release.
 
 ## Request flow
 
@@ -25,17 +25,25 @@ src/
   renderer/
     App.tsx                         # Composition only
     main.tsx                        # React startup
-    components/ui/
-      Modal.tsx
-      TextField.tsx
-      SelectField.tsx
+    components/
+      layout/AppSidebar.tsx
+      ui/Modal.tsx
+      ui/TextField.tsx
+      ui/SelectField.tsx
     features/applications/
       applicationClient.ts
+      applicationActions.ts
+      models/applicationPipeline.ts
       presenters/
         useApplicationsPresenter.ts
       views/
         ApplicationsPage.tsx
+        PipelineToolbar.tsx
+        ApplicationBoard.tsx
+        ApplicationCard.tsx
         ApplicationList.tsx
+        ApplicationDetails.tsx
+        applications.css
         ApplicationForm.tsx
         UnsavedChangesDialog.tsx
         DeleteApplicationDialog.tsx
@@ -84,7 +92,7 @@ One responsibility per file does not mean one function per file. Closely related
 - New databases use the existing version-one initialization, not a new schema version.
 - Empty optional fields, Unicode input, UUID identity, creation/update timestamps, deadline ordering, and strict input validation are retained.
 - Form drafts stay in memory until saving succeeds. Cancel, selection changes, adding another application, and filter changes retain the unsaved-change confirmation flow.
-- Existing CSS tokens and responsive layout rules are unchanged. Views retain the current design's class names and controls.
+- Shared CSS tokens and form styles are retained. SPEC-002 adds feature-scoped sidebar, pipeline, and detail layout rules; it does not introduce a second design system.
 
 ## Security boundaries
 
@@ -93,6 +101,14 @@ Shared renderer contracts contain no Node-only APIs. The preload imports applica
 Main-process handlers validate the calling window, frame, and local renderer URL before parsing payloads. Services validate domain input independently of renderer checks. SQLite statements remain parameterized. Storage errors are mapped to safe messages rather than exposing SQL, paths, or input data.
 
 The refactor retains context isolation, sandboxing, disabled Node integration, denied permissions, blocked remote network requests, and blocked navigation, new windows, and webviews. Application links remain inert input text, not an instruction to open a browser.
+
+## SPEC-002 screen state and stage changes
+
+The applications presenter owns pipeline/detail/form navigation, the in-session Board/List choice, and the status filter. Views render the corresponding screen and manage DOM focus; they do not read the bridge. Pure model functions select and group records without mutating the input list.
+
+Card stage changes use applicationActions.updateApplicationStatus, which strips metadata and validates the full input before calling the existing typed update API. The presenter keeps the saved record until a successful response, then replaces it with the returned canonical record. A synchronous in-flight ref blocks overlapping writes and is read by the close-window guard.
+
+[SPEC-002](specs/002-application-pipeline-and-detail.md) adds no database or IPC capability. [SPEC-003](specs/003-dashboard-and-application-activity.md) is planning only; its activity and scheduling model needs an explicit migration design before implementation.
 
 ## Adding another feature later
 
