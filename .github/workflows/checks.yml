@@ -1,0 +1,41 @@
+name: Repository checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Typecheck, tests, build, and audit
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Require a committed lockfile
+        shell: pwsh
+        run: |
+          if (-not (Test-Path package-lock.json)) {
+            Write-Error 'Missing package-lock.json. Run npm install --package-lock-only --ignore-scripts locally, review it, then commit it.'
+            exit 1
+          }
+      - name: Install the locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Audit all dependencies, including development tools
+        run: npm run security:audit
+      - name: Type check
+        run: npm run typecheck
+      - name: Run validation tests
+        run: npm test
+      - name: Build application source without launching Electron
+        run: npm run build
