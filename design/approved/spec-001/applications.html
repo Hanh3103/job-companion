@@ -1,0 +1,963 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Applications — Offline Job Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'crimson-brick': '#8B2626',
+        'vivid-tangerine': '#EF6905',
+        'warm-cream': '#F1E5A1',
+        'forest-olive': '#486C2F',
+        'primary': '#8B2626',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#65080F',
+        'on-primary-container': '#FFEDEB',
+        'secondary': '#486C2F',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D2FEB0',
+        'on-secondary-container': '#173801',
+        'tertiary': '#9E4300',
+        'on-tertiary': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#690005',
+        'success': '#486C2F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D2FEB0',
+        'on-success-container': '#173801',
+        'warning': '#9E4300',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#F1E5A1',
+        'on-warning-container': '#3B2600',
+        'info': '#793100',
+        'on-info': '#FFFFFF',
+        'info-container': '#FFDBCB',
+        'on-info-container': '#552000',
+        'surface': '#FAF9F5',
+        'surface-dim': '#E6E1D6',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F2EB',
+        'surface-container': '#EFECE2',
+        'surface-container-high': '#E8E4D8',
+        'surface-container-highest': '#E0DCD0',
+        'on-surface': '#1C1B18',
+        'on-surface-variant': '#4B463F',
+        'outline': '#747779',
+        'outline-variant': '#CEC8BA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Be Vietnam Pro"', 'sans-serif'],
+        'label': ['"Be Vietnam Pro"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '140ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Fragment+Mono&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Windows Desktop App Header -->
+  <header class="bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+    <div class="flex items-center gap-gutter-md min-w-0">
+      <div class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">work_outline</span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-gutter-sm">
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Applications</h1>
+          <span id="total-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center px-gutter-sm py-0.5 rounded-full bg-secondary-container text-on-secondary-container tabular-nums">
+            <span class="font-label text-label-md" data-design-text-token="label-md">6</span>
+          </span>
+        </div>
+        <p class="font-body text-body-sm text-on-surface-variant flex items-center gap-gutter-xs" data-design-text-token="body-sm">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">hard_drive</span>
+          <span>Offline desktop mode · Records are stored locally without database encryption.</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <!-- COMPONENT: button-with-icon -->
+      <button id="btn-add-app" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Add application</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Status Feedback Banner (Save Success / Delete Success / Info) -->
+  <div id="status-banner" hidden role="status" class="bg-success-container text-on-success-container border-b border-outline-variant px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md">
+    <div class="flex items-center gap-gutter-sm">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+      <span id="status-banner-text" class="font-body text-body-sm" data-design-text-token="body-sm">Application saved locally.</span>
+    </div>
+    <button id="status-banner-close" type="button" aria-label="Dismiss notification" class="p-1 rounded hover:bg-surface-container-lowest/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+    </button>
+  </div>
+
+  <!-- Main Master-Detail Workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+
+    <!-- Left Pane (42% / 5 cols): Application List -->
+    <section aria-label="Applications list" class="lg:col-span-5 bg-surface-container-lowest border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col">
+      <!-- Status Filter Toolbar -->
+      <div class="p-gutter-lg border-b border-outline-variant bg-surface-container-low">
+        <!-- COMPONENT: select-native -->
+        <label data-component-id="select-native" data-component-type="select" data-component-variant="native" class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Filter by status</span>
+          <select id="status-filter" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+            <option value="ALL">All statuses</option>
+            <option value="Saved">Saved</option>
+            <option value="Applied">Applied</option>
+            <option value="Interviewing">Interviewing</option>
+            <option value="Offer">Offer</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Withdrawn">Withdrawn</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Sort Hint Strip -->
+      <div class="px-gutter-lg py-gutter-xs bg-surface-container-low/60 border-b border-outline-variant flex items-center justify-between text-on-surface-variant">
+        <span class="font-label text-label-md" data-design-text-token="label-md">Sorted by deadline: earliest first (undated last)</span>
+        <span id="visible-count-text" class="font-body text-body-sm tabular-nums" data-design-text-token="body-sm">6 shown</span>
+      </div>
+
+      <!-- Populated Table / List -->
+      <div id="list-container" class="flex-1 overflow-y-auto divide-y divide-outline-variant">
+        <!-- Rows rendered by JS -->
+      </div>
+
+      <!-- Empty Database State -->
+      <div id="empty-db-state" hidden class="flex-1 flex flex-col items-center justify-center text-center p-section gap-gutter-md">
+        <div class="w-12 h-12 rounded-md bg-surface-container flex items-center justify-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">folder_open</span>
+        </div>
+        <div class="max-w-sm flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">No applications yet</h2>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            Your local database is empty. Add your first job application to track deadlines and status offline.
+          </p>
+        </div>
+        <button id="btn-empty-add" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Add application</span>
+        </button>
+      </div>
+
+      <!-- Empty Filtered Results State -->
+      <div id="empty-filter-state" hidden class="flex-1 flex flex-col items-center justify-center text-center p-section gap-gutter-md">
+        <div class="w-12 h-12 rounded-md bg-surface-container flex items-center justify-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">filter_list_off</span>
+        </div>
+        <div class="max-w-sm flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">No matching applications</h2>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            No saved records match the current status filter or search text.
+          </p>
+        </div>
+        <button id="btn-clear-filter" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 transition-colors duration-state-change">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Clear filter</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Right Pane (58% / 7 cols): Quick Edit Inspector (hidden below 1024px; narrower windows use full-page form) -->
+    <section aria-label="Application details form" class="hidden lg:flex lg:col-span-7 bg-surface p-gutter-xl flex-col gap-gutter-lg">
+
+      <!-- Idle Prompt when no record selected in empty DB -->
+      <div id="inspector-empty-prompt" hidden class="flex-1 flex flex-col items-center justify-center text-center p-section rounded-md border border-dashed border-outline-variant bg-surface-container-lowest gap-gutter-sm">
+        <span class="material-symbols-outlined text-[28px] text-on-surface-variant" aria-hidden="true">edit_note</span>
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Select or add an application</h2>
+        <p class="font-body text-body-sm text-on-surface-variant max-w-md" data-design-text-token="body-sm">
+          Choose a record from the list to inspect or edit all fields, or select Add application to create a new entry.
+        </p>
+      </div>
+
+      <!-- Active Form Card (Shared application-form component) -->
+      <form id="app-form" data-component-id="application-form" data-component-type="form" data-component-variant="edit" novalidate class="bg-surface-container-lowest rounded-md border border-outline-variant flex flex-col">
+        <!-- Form Header -->
+        <div class="px-gutter-xl py-gutter-lg border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="min-w-0">
+            <div class="flex items-center gap-gutter-sm">
+              <h2 id="form-heading" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Edit application</h2>
+              <span id="unsaved-badge" hidden class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container">
+                <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Unsaved changes</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              Fields marked <span class="text-error font-semibold">*</span> are required. Optional fields remain unset unless entered.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <button id="btn-delete-open" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-container-lowest text-error border border-outline-variant hover:bg-error-container/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_outline</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Delete</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Save Failure Alert (Retains Input) -->
+        <div id="save-error-banner" hidden role="alert" class="mx-gutter-xl mt-gutter-lg p-gutter-md rounded border border-error bg-error-container/30 text-on-error-container flex items-start justify-between gap-gutter-md">
+          <div class="flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">error_outline</span>
+            <div>
+              <p class="font-label text-label-lg" data-design-text-token="label-lg">Could not save application to local storage</p>
+              <p class="font-body text-body-sm" data-design-text-token="body-sm">Your entered values have been retained. Check disk availability and try saving again.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Fields Grid -->
+        <div class="p-gutter-xl grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+
+          <!-- Position (Required) -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">
+              Position <span class="text-error" aria-hidden="true">*</span>
+            </span>
+            <input id="field-position" name="position" type="text" required class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+            <span id="error-position" hidden role="alert" class="font-body text-body-sm text-error" data-design-text-token="body-sm">Position is required and cannot be blank.</span>
+          </label>
+
+          <!-- Company (Required) -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">
+              Company <span class="text-error" aria-hidden="true">*</span>
+            </span>
+            <input id="field-company" name="company" type="text" required class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+            <span id="error-company" hidden role="alert" class="font-body text-body-sm text-error" data-design-text-token="body-sm">Company is required and cannot be blank.</span>
+          </label>
+
+          <!-- Status (Required, default Saved) -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">
+              Status <span class="text-error" aria-hidden="true">*</span>
+            </span>
+            <select id="field-status" name="status" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value="Saved">Saved</option>
+              <option value="Applied">Applied</option>
+              <option value="Interviewing">Interviewing</option>
+              <option value="Offer">Offer</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Withdrawn">Withdrawn</option>
+            </select>
+          </label>
+
+          <!-- Location (Optional free text) -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Location</span>
+            <input id="field-location" name="location" type="text" placeholder="e.g. Quận 1, TP. Hồ Chí Minh" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+          </label>
+
+          <!-- Applied date (Separate optional calendar-date) -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Applied date</span>
+            <div class="relative flex items-center">
+              <input id="field-applied-date" name="appliedDate" type="text" placeholder="DD MMM YYYY (e.g. 01 Dec 2026)" class="w-full rounded border border-outline-variant bg-surface-container-lowest pl-gutter-md pr-9 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant tabular-nums focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-3 pointer-events-none" aria-hidden="true">calendar_today</span>
+            </div>
+          </label>
+
+          <!-- Deadline (Separate optional calendar-date) -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Deadline</span>
+            <div class="relative flex items-center">
+              <input id="field-deadline" name="deadline" type="text" placeholder="DD MMM YYYY (e.g. 10 Dec 2026)" class="w-full rounded border border-outline-variant bg-surface-container-lowest pl-gutter-md pr-9 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant tabular-nums focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-3 pointer-events-none" aria-hidden="true">calendar_today</span>
+            </div>
+          </label>
+
+          <!-- Location category -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Location category</span>
+            <select id="field-location-category" name="locationCategory" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value>Unset</option>
+              <option value="Domestic">Domestic</option>
+              <option value="Overseas">Overseas</option>
+            </select>
+          </label>
+
+          <!-- Work mode -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Work mode</span>
+            <select id="field-work-mode" name="workMode" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value>Unset</option>
+              <option value="Remote">Remote</option>
+              <option value="Onsite">Onsite</option>
+              <option value="Hybrid">Hybrid</option>
+            </select>
+          </label>
+
+          <!-- Submission route -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Submission route</span>
+            <select id="field-submission-route" name="submissionRoute" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value>Unset</option>
+              <option value="Company HR portal">Company HR portal</option>
+              <option value="Third-party recruitment site">Third-party recruitment site</option>
+            </select>
+          </label>
+
+          <!-- Company type -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Company type</span>
+            <select id="field-company-type" name="companyType" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value>Unset</option>
+              <option value="Consulting">Consulting</option>
+              <option value="In-house">In-house</option>
+            </select>
+          </label>
+
+          <!-- Employment type -->
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Employment type</span>
+            <select id="field-employment-type" name="employmentType" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value>Unset</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Part-time">Part-time</option>
+              <option value="Contractor">Contractor</option>
+            </select>
+          </label>
+
+          <!-- Required languages (Optional multi-select) -->
+          <fieldset class="flex flex-col gap-gutter-xs">
+            <legend class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Required languages</legend>
+            <div class="flex flex-wrap items-center gap-gutter-sm rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-xs">
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-sm text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="Vietnamese" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>Vietnamese</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-sm text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="English" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>English</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-sm text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="Japanese" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>Japanese</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-sm text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="Other" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>Other</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- Application link (Inert HTTPS URL) -->
+          <label class="md:col-span-2 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Application link (HTTPS URL, displayed as inert text)</span>
+            <input id="field-link" name="applicationLink" type="text" placeholder="https://careers.example.vn/jobs/123" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+            <span id="error-link" hidden role="alert" class="font-body text-body-sm text-error" data-design-text-token="body-sm">Application link must be a valid absolute https:// URL if provided.</span>
+          </label>
+
+          <!-- Position requirement (Multiline plain text) -->
+          <label class="md:col-span-2 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Position requirement</span>
+            <textarea id="field-requirement" name="positionRequirement" rows="3" placeholder="Plain text requirements (multiline and Vietnamese accents preserved)..." class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none"></textarea>
+          </label>
+
+          <!-- Job description (Multiline plain text) -->
+          <label class="md:col-span-2 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Job description</span>
+            <textarea id="field-description" name="jobDescription" rows="3" placeholder="Plain text job description (multiline and Vietnamese accents preserved)..." class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none"></textarea>
+          </label>
+        </div>
+
+        <!-- Form Footer Actions -->
+        <div class="px-gutter-xl py-gutter-lg bg-surface-container-low border-t border-outline-variant rounded-b-md flex flex-wrap items-center justify-end gap-gutter-sm">
+          <button id="btn-cancel-form" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 transition-colors duration-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+          </button>
+          <button id="btn-save-form" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+            <span id="save-spinner" hidden class="material-symbols-outlined text-[18px] animate-spin" aria-hidden="true">progress_activity</span>
+            <span id="save-btn-label" class="font-label text-label-lg" data-design-text-token="label-lg">Save application</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Unsaved-Change Confirmation Dialog -->
+  <dialog id="unsaved-dialog" role="alertdialog" data-component-id="modal-alert" data-component-type="modal" data-component-variant="alert" aria-labelledby="unsaved-title" aria-describedby="unsaved-desc" class="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-xl shadow-xl max-w-md w-full backdrop:bg-on-surface/40">
+    <header class="mb-gutter-md">
+      <h2 id="unsaved-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Discard unsaved changes?</h2>
+    </header>
+    <p id="unsaved-desc" class="font-body text-body-md text-on-surface-variant mb-gutter-xl" data-design-text-token="body-md">
+      You have unsaved edits in this application. Leaving now will discard your changes.
+    </p>
+    <footer class="flex items-center justify-end gap-gutter-sm">
+      <button id="btn-unsaved-keep" type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Keep editing</span>
+      </button>
+      <button id="btn-unsaved-discard" type="button" class="px-gutter-lg py-gutter-sm rounded bg-error text-on-error hover:bg-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Discard changes</span>
+      </button>
+    </footer>
+  </dialog>
+
+  <!-- Delete Confirmation & Deletion Failure Dialog -->
+  <dialog id="delete-dialog" role="alertdialog" data-component-id="modal-alert" data-component-type="modal" data-component-variant="alert" aria-labelledby="delete-title" aria-describedby="delete-desc" class="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-xl shadow-xl max-w-md w-full backdrop:bg-on-surface/40">
+    <header class="mb-gutter-md">
+      <h2 id="delete-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Delete application?</h2>
+    </header>
+    <p id="delete-desc" class="font-body text-body-md text-on-surface-variant mb-gutter-md" data-design-text-token="body-md">
+      Are you sure you want to delete <strong id="delete-target-label" class="text-on-surface">this application</strong>? This cannot be undone.
+    </p>
+    <div id="delete-error-box" hidden role="alert" class="mb-gutter-md p-gutter-md rounded border border-error bg-error-container/30 text-on-error-container font-body text-body-sm">
+      Deletion failed. The record has been retained in local storage. You can retry or cancel.
+    </div>
+    <footer class="flex items-center justify-end gap-gutter-sm">
+      <button id="btn-delete-cancel" type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+      </button>
+      <button id="btn-delete-confirm" type="button" class="px-gutter-lg py-gutter-sm rounded bg-error text-on-error hover:bg-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error">
+        <span id="delete-confirm-label" class="font-label text-label-lg" data-design-text-token="label-lg">Delete application</span>
+      </button>
+    </footer>
+  </dialog>
+
+  <script>
+    (function () {
+      const initialRecords = [
+        {
+          id: 'app-1',
+          position: 'Kỹ sư Phần mềm Backend (Node.js)',
+          company: 'Công ty Cổ phần Công nghệ Ánh Dương',
+          location: 'Quận 1, TP. Hồ Chí Minh',
+          locationCategory: 'Domestic',
+          workMode: 'Hybrid',
+          submissionRoute: 'Company HR portal',
+          applicationLink: 'https://tuyendung.anhduongtech.vn/jobs/backend-nodejs',
+          appliedDate: '2026-12-01',
+          deadline: '2026-12-10',
+          companyType: 'In-house',
+          employmentType: 'Full-time',
+          status: 'Interviewing',
+          positionRequirement: '• 3+ năm kinh nghiệm Node.js / TypeScript\n• Thành thạo PostgreSQL và thiết kế API RESTful',
+          jobDescription: 'Phát triển hệ thống xử lý đơn hàng nội bộ và tối ưu hiệu năng truy vấn dữ liệu.'
+        },
+        {
+          id: 'app-2',
+          position: 'Senior Product Designer',
+          company: 'Northstar Logistics',
+          location: 'Singapore (Remote)',
+          locationCategory: 'Overseas',
+          workMode: 'Remote',
+          submissionRoute: 'Third-party recruitment site',
+          applicationLink: 'https://careers.northstar-logistics.example/design-441',
+          appliedDate: '2026-12-04',
+          deadline: '2026-12-20',
+          companyType: 'In-house',
+          employmentType: 'Full-time',
+          status: 'Applied',
+          positionRequirement: '• 5+ years B2B desktop workflow design\n• Strong accessibility & keyboard navigation focus',
+          jobDescription: 'Lead desktop dispatch and shipment tracking interface improvements.'
+        },
+        {
+          id: 'app-3',
+          position: 'Chuyên viên Kiểm thử Tự động (QA)',
+          company: 'Tập đoàn Viễn thông Phương Nam',
+          location: 'Cầu Giấy, Hà Nội',
+          locationCategory: 'Domestic',
+          workMode: 'Onsite',
+          submissionRoute: 'Company HR portal',
+          applicationLink: 'https://careers.phuongnamtel.vn/qa-automation',
+          appliedDate: '',
+          deadline: '2026-12-28',
+          companyType: 'In-house',
+          employmentType: 'Full-time',
+          status: 'Saved',
+          positionRequirement: '• Kinh nghiệm viết test với Playwright hoặc Selenium\n• Đọc hiểu tài liệu kỹ thuật tiếng Anh',
+          jobDescription: 'Xây dựng bộ kiểm thử hồi quy tự động cho ứng dụng desktop nội bộ.'
+        },
+        {
+          id: 'app-4',
+          position: 'Frontend Engineer (Desktop Electron)',
+          company: 'Mekong River Consulting',
+          location: 'Đà Nẵng',
+          locationCategory: 'Domestic',
+          workMode: 'Hybrid',
+          submissionRoute: 'Third-party recruitment site',
+          applicationLink: '',
+          appliedDate: '2026-11-18',
+          deadline: '2027-01-05',
+          companyType: 'Consulting',
+          employmentType: 'Contractor',
+          status: 'Offer',
+          positionRequirement: '• Electron / Chromium desktop packaging\n• Offline-first SQLite state management',
+          jobDescription: 'Maintain Windows desktop client for regional retail inventory.'
+        },
+        {
+          id: 'app-5',
+          position: 'Phân tích Nghiệp vụ (Business Analyst)',
+          company: 'Ngân hàng Thương mại Đông Á',
+          location: 'TP. Hồ Chí Minh',
+          locationCategory: 'Domestic',
+          workMode: 'Onsite',
+          submissionRoute: 'Company HR portal',
+          applicationLink: 'https://tuyendung.dongabank.example/ba-2026',
+          appliedDate: '2026-11-10',
+          deadline: '',
+          companyType: 'In-house',
+          employmentType: 'Full-time',
+          status: 'Rejected',
+          positionRequirement: '• Có kinh nghiệm viết SRS và mô hình hóa quy trình BPMN',
+          jobDescription: 'Thu thập yêu cầu nghiệp vụ từ các phòng ban vận hành.'
+        },
+        {
+          id: 'app-6',
+          position: 'Technical Writer (Part-time)',
+          company: 'Pacific Data Systems',
+          location: '',
+          locationCategory: '',
+          workMode: 'Remote',
+          submissionRoute: '',
+          applicationLink: '',
+          appliedDate: '2026-11-02',
+          deadline: '',
+          companyType: 'Consulting',
+          employmentType: 'Part-time',
+          status: 'Withdrawn',
+          positionRequirement: '',
+          jobDescription: 'Draft user manuals and release notes for Windows desktop utilities.'
+        }
+      ];
+
+      let records = JSON.parse(JSON.stringify(initialRecords));
+      let selectedId = records[0].id;
+      let isCreating = false;
+      let isDirty = false;
+      let pendingAction = null;
+
+      const badgeStyles = {
+        'Saved': 'bg-surface-container-high text-on-surface',
+        'Applied': 'bg-info-container text-on-info-container',
+        'Interviewing': 'bg-warning-container text-on-warning-container',
+        'Offer': 'bg-success-container text-on-success-container',
+        'Rejected': 'bg-error-container text-on-error-container',
+        'Withdrawn': 'bg-surface-container text-on-surface-variant border border-outline-variant'
+      };
+
+      const el = {
+        list: document.getElementById('list-container'),
+        emptyDb: document.getElementById('empty-db-state'),
+        emptyFilter: document.getElementById('empty-filter-state'),
+        inspectorEmpty: document.getElementById('inspector-empty-prompt'),
+        form: document.getElementById('app-form'),
+        formHeading: document.getElementById('form-heading'),
+        unsavedBadge: document.getElementById('unsaved-badge'),
+        totalCountBadge: document.getElementById('total-count-badge').querySelector('span'),
+        visibleCountText: document.getElementById('visible-count-text'),
+        statusFilter: document.getElementById('status-filter'),
+        saveErrorBanner: document.getElementById('save-error-banner'),
+        statusBanner: document.getElementById('status-banner'),
+        statusBannerText: document.getElementById('status-banner-text'),
+        unsavedDialog: document.getElementById('unsaved-dialog'),
+        deleteDialog: document.getElementById('delete-dialog'),
+        deleteTargetLabel: document.getElementById('delete-target-label'),
+        deleteErrorBox: document.getElementById('delete-error-box'),
+        deleteConfirmLabel: document.getElementById('delete-confirm-label'),
+        btnDeleteOpen: document.getElementById('btn-delete-open'),
+        btnSave: document.getElementById('btn-save-form'),
+        saveSpinner: document.getElementById('save-spinner'),
+        saveBtnLabel: document.getElementById('save-btn-label'),
+        fields: {
+          position: document.getElementById('field-position'),
+          company: document.getElementById('field-company'),
+          status: document.getElementById('field-status'),
+          location: document.getElementById('field-location'),
+          appliedDate: document.getElementById('field-applied-date'),
+          deadline: document.getElementById('field-deadline'),
+          locationCategory: document.getElementById('field-location-category'),
+          workMode: document.getElementById('field-work-mode'),
+          submissionRoute: document.getElementById('field-submission-route'),
+          companyType: document.getElementById('field-company-type'),
+          employmentType: document.getElementById('field-employment-type'),
+          applicationLink: document.getElementById('field-link'),
+          positionRequirement: document.getElementById('field-requirement'),
+          jobDescription: document.getElementById('field-description')
+        },
+        errors: {
+          position: document.getElementById('error-position'),
+          company: document.getElementById('error-company'),
+          link: document.getElementById('error-link')
+        }
+      };
+
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      function formatDate(iso, fallback = 'No deadline') {
+        if (!iso) return fallback;
+        const parts = iso.split('-');
+        if (parts.length !== 3) return iso;
+        const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+        return `${parts[2]} ${m} ${parts[0]}`;
+      }
+
+      function sortRecords(arr) {
+        return [...arr].sort((a, b) => {
+          if (a.deadline && b.deadline) return a.deadline.localeCompare(b.deadline);
+          if (a.deadline && !b.deadline) return -1;
+          if (!a.deadline && b.deadline) return 1;
+          return 0;
+        });
+      }
+
+      function renderList() {
+        const status = el.statusFilter.value;
+        el.totalCountBadge.textContent = String(records.length);
+
+        if (records.length === 0) {
+          el.list.hidden = true;
+          el.emptyFilter.hidden = true;
+          el.emptyDb.hidden = false;
+          el.visibleCountText.textContent = '0 shown';
+          return;
+        }
+
+        const filtered = sortRecords(records).filter((r) => status === 'ALL' || r.status === status);
+
+        el.visibleCountText.textContent = `${filtered.length} shown`;
+
+        if (filtered.length === 0) {
+          el.list.hidden = true;
+          el.emptyDb.hidden = true;
+          el.emptyFilter.hidden = false;
+          return;
+        }
+
+        el.emptyDb.hidden = true;
+        el.emptyFilter.hidden = true;
+        el.list.hidden = false;
+        el.list.textContent = '';
+
+        filtered.forEach((rec) => {
+          const isSelected = !isCreating && rec.id === selectedId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full text-left px-gutter-lg py-gutter-md flex items-start justify-between gap-gutter-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary ${
+            isSelected ? 'bg-secondary-container/40' : 'bg-surface-container-lowest hover:bg-surface-container-low'
+          }`;
+          btn.addEventListener('click', () => guardUnsaved(() => selectRecord(rec.id)));
+
+          const left = document.createElement('div');
+          left.className = 'min-w-0 flex-1 flex flex-col gap-0.5';
+
+          const posEl = document.createElement('span');
+          posEl.className = 'font-title text-title-md text-on-surface break-words';
+          posEl.textContent = rec.position;
+
+          const compEl = document.createElement('span');
+          compEl.className = 'font-body text-body-sm text-on-surface-variant break-words';
+          compEl.textContent = rec.company;
+
+          left.appendChild(posEl);
+          left.appendChild(compEl);
+
+          const right = document.createElement('div');
+          right.className = 'shrink-0 flex flex-col items-end gap-gutter-xs';
+
+          const badge = document.createElement('span');
+          badge.className = `inline-flex items-center px-gutter-sm py-0.5 rounded-full font-label text-label-md ${badgeStyles[rec.status] || badgeStyles['Saved']}`;
+          badge.textContent = rec.status;
+
+          const dl = document.createElement('span');
+          dl.className = 'font-mono text-mono-sm text-on-surface-variant tabular-nums';
+          dl.textContent = formatDate(rec.deadline);
+
+          right.appendChild(badge);
+          right.appendChild(dl);
+
+          btn.appendChild(left);
+          btn.appendChild(right);
+          el.list.appendChild(btn);
+        });
+      }
+
+      function clearValidationErrors() {
+        el.errors.position.hidden = true;
+        el.errors.company.hidden = true;
+        el.errors.link.hidden = true;
+        el.fields.position.removeAttribute('aria-invalid');
+        el.fields.company.removeAttribute('aria-invalid');
+        el.fields.applicationLink.removeAttribute('aria-invalid');
+        el.saveErrorBanner.hidden = true;
+      }
+
+      function setDirty(dirty) {
+        isDirty = dirty;
+        el.unsavedBadge.hidden = !dirty;
+      }
+
+      function populateForm(rec) {
+        clearValidationErrors();
+        setDirty(false);
+        el.inspectorEmpty.hidden = true;
+        el.form.hidden = false;
+
+        if (!rec) {
+          isCreating = true;
+          el.formHeading.textContent = 'Create application';
+          el.btnDeleteOpen.hidden = true;
+          Object.keys(el.fields).forEach((k) => {
+            el.fields[k].value = k === 'status' ? 'Saved' : '';
+          });
+        } else {
+          isCreating = false;
+          el.formHeading.textContent = 'Edit application';
+          el.btnDeleteOpen.hidden = false;
+          Object.keys(el.fields).forEach((k) => {
+            if (k === 'appliedDate' || k === 'deadline') {
+              el.fields[k].value = formatDate(rec[k], '');
+            } else {
+              el.fields[k].value = rec[k] || '';
+            }
+          });
+        }
+      }
+
+      function selectRecord(id) {
+        selectedId = id;
+        const rec = records.find((r) => r.id === id);
+        populateForm(rec);
+        renderList();
+      }
+
+      function guardUnsaved(action) {
+        if (!isDirty) {
+          action();
+          return;
+        }
+        pendingAction = action;
+        if (typeof el.unsavedDialog.showModal === 'function') {
+          el.unsavedDialog.showModal();
+        }
+      }
+
+      Object.values(el.fields).forEach((input) => {
+        input.addEventListener('input', () => setDirty(true));
+        input.addEventListener('change', () => setDirty(true));
+      });
+
+      el.statusFilter.addEventListener('change', renderList);
+
+      document.getElementById('btn-add-app').addEventListener('click', () => {
+        guardUnsaved(() => {
+          selectedId = null;
+          populateForm(null);
+          renderList();
+          el.fields.position.focus();
+        });
+      });
+
+      document.getElementById('btn-empty-add').addEventListener('click', () => {
+        selectedId = null;
+        populateForm(null);
+        el.fields.position.focus();
+      });
+
+      document.getElementById('btn-clear-filter').addEventListener('click', () => {
+        el.statusFilter.value = 'ALL';
+        renderList();
+      });
+
+      document.getElementById('btn-cancel-form').addEventListener('click', () => {
+        guardUnsaved(() => {
+          if (records.length > 0) {
+            selectRecord(selectedId || records[0].id);
+          } else {
+            el.form.hidden = true;
+            el.inspectorEmpty.hidden = false;
+          }
+        });
+      });
+
+      document.getElementById('btn-unsaved-keep').addEventListener('click', () => {
+        pendingAction = null;
+        el.unsavedDialog.close();
+      });
+
+      document.getElementById('btn-unsaved-discard').addEventListener('click', () => {
+        setDirty(false);
+        el.unsavedDialog.close();
+        if (pendingAction) {
+          const fn = pendingAction;
+          pendingAction = null;
+          fn();
+        }
+      });
+
+      el.form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearValidationErrors();
+
+        const pos = el.fields.position.value.trim();
+        const comp = el.fields.company.value.trim();
+        const link = el.fields.applicationLink.value.trim();
+
+        let hasError = false;
+        if (!pos) {
+          el.errors.position.hidden = false;
+          el.fields.position.setAttribute('aria-invalid', 'true');
+          hasError = true;
+        }
+        if (!comp) {
+          el.errors.company.hidden = false;
+          el.fields.company.setAttribute('aria-invalid', 'true');
+          hasError = true;
+        }
+        if (link && !/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(link)) {
+          el.errors.link.hidden = false;
+          el.fields.applicationLink.setAttribute('aria-invalid', 'true');
+          hasError = true;
+        }
+        if (hasError) return;
+
+        el.btnSave.disabled = true;
+        el.saveSpinner.hidden = false;
+        el.saveBtnLabel.textContent = 'Saving...';
+
+        setTimeout(() => {
+          el.btnSave.disabled = false;
+          el.saveSpinner.hidden = true;
+          el.saveBtnLabel.textContent = 'Save application';
+
+          const payload = {
+            id: isCreating ? 'app-' + Date.now() : selectedId,
+            position: pos,
+            company: comp,
+            status: el.fields.status.value || 'Saved',
+            location: el.fields.location.value,
+            appliedDate: el.fields.appliedDate.value,
+            deadline: el.fields.deadline.value,
+            locationCategory: el.fields.locationCategory.value,
+            workMode: el.fields.workMode.value,
+            submissionRoute: el.fields.submissionRoute.value,
+            companyType: el.fields.companyType.value,
+            employmentType: el.fields.employmentType.value,
+            applicationLink: link,
+            positionRequirement: el.fields.positionRequirement.value,
+            jobDescription: el.fields.jobDescription.value
+          };
+
+          if (isCreating) {
+            records.push(payload);
+            selectedId = payload.id;
+          } else {
+            records = records.map((r) => (r.id === selectedId ? payload : r));
+          }
+
+          setDirty(false);
+          populateForm(payload);
+          renderList();
+          el.statusBannerText.textContent = `Saved "${payload.position}" at ${payload.company}.`;
+          el.statusBanner.hidden = false;
+        }, 450);
+      });
+
+      el.btnDeleteOpen.addEventListener('click', () => {
+        const rec = records.find((r) => r.id === selectedId);
+        if (!rec) return;
+        el.deleteTargetLabel.textContent = `"${rec.position}" at ${rec.company}`;
+        el.deleteErrorBox.hidden = true;
+        el.deleteConfirmLabel.textContent = 'Delete application';
+        el.deleteDialog.showModal();
+      });
+
+      document.getElementById('btn-delete-cancel').addEventListener('click', () => {
+        el.deleteDialog.close();
+      });
+
+      document.getElementById('btn-delete-confirm').addEventListener('click', () => {
+        const deleted = records.find((r) => r.id === selectedId);
+        records = records.filter((r) => r.id !== selectedId);
+        el.deleteDialog.close();
+        setDirty(false);
+        if (records.length > 0) {
+          selectRecord(sortRecords(records)[0].id);
+        } else {
+          selectedId = null;
+          el.form.hidden = true;
+          el.inspectorEmpty.hidden = false;
+          renderList();
+        }
+        if (deleted) {
+          el.statusBannerText.textContent = `Deleted "${deleted.position}" at ${deleted.company}.`;
+          el.statusBanner.hidden = false;
+        }
+      });
+
+      document.getElementById('status-banner-close').addEventListener('click', () => {
+        el.statusBanner.hidden = true;
+      });
+
+      selectRecord(records[0].id);
+    })();
+  </script>
+
+
+</body></html>

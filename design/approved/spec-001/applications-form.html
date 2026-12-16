@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create / Edit Application Form &amp; States — Offline Job Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'crimson-brick': '#8B2626',
+        'vivid-tangerine': '#EF6905',
+        'warm-cream': '#F1E5A1',
+        'forest-olive': '#486C2F',
+        'primary': '#8B2626',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#65080F',
+        'on-primary-container': '#FFEDEB',
+        'secondary': '#486C2F',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D2FEB0',
+        'on-secondary-container': '#173801',
+        'tertiary': '#9E4300',
+        'on-tertiary': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#690005',
+        'success': '#486C2F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D2FEB0',
+        'on-success-container': '#173801',
+        'warning': '#9E4300',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#F1E5A1',
+        'on-warning-container': '#3B2600',
+        'info': '#793100',
+        'on-info': '#FFFFFF',
+        'info-container': '#FFDBCB',
+        'on-info-container': '#552000',
+        'surface': '#FAF9F5',
+        'surface-dim': '#E6E1D6',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F2EB',
+        'surface-container': '#EFECE2',
+        'surface-container-high': '#E8E4D8',
+        'surface-container-highest': '#E0DCD0',
+        'on-surface': '#1C1B18',
+        'on-surface-variant': '#4B463F',
+        'outline': '#747779',
+        'outline-variant': '#CEC8BA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Be Vietnam Pro"', 'sans-serif'],
+        'label': ['"Be Vietnam Pro"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '140ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Fragment+Mono&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Task Flow Header -->
+  <header class="bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+    <div class="flex items-center gap-gutter-md">
+      <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        <span class="font-label text-label-md" data-design-text-token="label-md">Back to Applications</span>
+      </button>
+      <div>
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Create application</h1>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+          Records are stored locally without database encryption · Optional fields remain unset unless entered.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Focused Single-Column Form Workspace -->
+  <main class="flex-1 w-full max-w-4xl mx-auto p-gutter-xl flex flex-col gap-gutter-lg">
+
+    <form data-component-id="application-form" data-component-type="form" data-component-variant="create" class="bg-surface-container-lowest rounded-md border border-outline-variant flex flex-col">
+      <!-- Section 1: Core Role & Status -->
+      <div class="p-gutter-xl border-b border-outline-variant flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Core details</h2>
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm"><span class="text-error font-semibold">*</span> Required field</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Position <span class="text-error" aria-hidden="true">*</span></span>
+            <input id="f-position" type="text" placeholder="e.g. Kỹ sư Phần mềm Backend (Node.js)" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Company <span class="text-error" aria-hidden="true">*</span></span>
+            <input id="f-company" type="text" placeholder="e.g. Công ty Cổ phần Công nghệ Ánh Dương" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Status <span class="text-error" aria-hidden="true">*</span></span>
+            <select id="f-status" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value="Saved" selected>Saved</option>
+              <option value="Applied">Applied</option>
+              <option value="Interviewing">Interviewing</option>
+              <option value="Offer">Offer</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Withdrawn">Withdrawn</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Location</span>
+            <input id="f-location" type="text" placeholder="Optional free text" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+          </label>
+        </div>
+      </div>
+
+      <!-- Section 2: Dates & Classification -->
+      <div class="p-gutter-xl border-b border-outline-variant flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Dates &amp; classification</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Applied date</span>
+            <div class="relative flex items-center">
+              <input id="f-applied" type="text" placeholder="DD MMM YYYY (e.g. 01 Dec 2026)" class="w-full rounded border border-outline-variant bg-surface-container-lowest pl-gutter-md pr-9 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant tabular-nums focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-3 pointer-events-none" aria-hidden="true">calendar_today</span>
+            </div>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Deadline (past dates allowed)</span>
+            <div class="relative flex items-center">
+              <input id="f-deadline" type="text" placeholder="DD MMM YYYY (e.g. 10 Dec 2026)" class="w-full rounded border border-outline-variant bg-surface-container-lowest pl-gutter-md pr-9 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant tabular-nums focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-3 pointer-events-none" aria-hidden="true">calendar_today</span>
+            </div>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Location category</span>
+            <select id="f-loc-cat" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value selected>Unset</option>
+              <option value="Domestic">Domestic</option>
+              <option value="Overseas">Overseas</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Work mode</span>
+            <select id="f-work-mode" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value selected>Unset</option>
+              <option value="Remote">Remote</option>
+              <option value="Onsite">Onsite</option>
+              <option value="Hybrid">Hybrid</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Submission route</span>
+            <select id="f-route" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value selected>Unset</option>
+              <option value="Company HR portal">Company HR portal</option>
+              <option value="Third-party recruitment site">Third-party recruitment site</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Company type</span>
+            <select id="f-comp-type" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value selected>Unset</option>
+              <option value="Consulting">Consulting</option>
+              <option value="In-house">In-house</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Employment type</span>
+            <select id="f-emp-type" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+              <option value selected>Unset</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Part-time">Part-time</option>
+              <option value="Contractor">Contractor</option>
+            </select>
+          </label>
+
+          <!-- Required languages (Optional multi-select) -->
+          <fieldset class="md:col-span-2 flex flex-col gap-gutter-xs">
+            <legend class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Required languages</legend>
+            <div class="flex flex-wrap items-center gap-gutter-lg rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm">
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-md text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="Vietnamese" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>Vietnamese</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-md text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="English" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>English</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-md text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="Japanese" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>Japanese</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs font-body text-body-md text-on-surface cursor-pointer">
+                <input type="checkbox" name="language" value="Other" class="rounded border-outline-variant text-primary focus:ring-secondary">
+                <span>Other</span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+
+      <!-- Section 3: Inert Link & Multiline Plain Text -->
+      <div class="p-gutter-xl border-b border-outline-variant flex flex-col gap-gutter-lg">
+        <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Link &amp; role notes</h2>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Application link (optional absolute HTTPS URL — inert text only)</span>
+          <input id="f-link" type="text" placeholder="https://careers.example.vn/jobs/123" class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Position requirement (multiline plain text)</span>
+          <textarea id="f-req" rows="3" placeholder="Plain text requirements (multiline and Vietnamese accents preserved)..." class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none"></textarea>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Job description (multiline plain text)</span>
+          <textarea id="f-desc" rows="3" placeholder="Plain text job description (multiline and Vietnamese accents preserved)..." class="w-full rounded border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none"></textarea>
+        </label>
+      </div>
+
+      <!-- Footer Actions (Create mode: no Delete button) -->
+      <div class="px-gutter-xl py-gutter-lg bg-surface-container-low rounded-b-md flex flex-wrap items-center justify-end gap-gutter-sm">
+        <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+        </button>
+        <button id="f-save-btn" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <span id="f-save-label" class="font-label text-label-lg" data-design-text-token="label-lg">Save application</span>
+        </button>
+      </div>
+    </form>
+  </main>
+
+
+
+</body></html>

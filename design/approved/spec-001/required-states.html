@@ -1,0 +1,269 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Required States — Offline Job Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'crimson-brick': '#8B2626',
+        'vivid-tangerine': '#EF6905',
+        'warm-cream': '#F1E5A1',
+        'forest-olive': '#486C2F',
+        'primary': '#8B2626',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#65080F',
+        'on-primary-container': '#FFEDEB',
+        'secondary': '#486C2F',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D2FEB0',
+        'on-secondary-container': '#173801',
+        'tertiary': '#9E4300',
+        'on-tertiary': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#690005',
+        'success': '#486C2F',
+        'on-success': '#FFFFFF',
+        'success-container': '#D2FEB0',
+        'on-success-container': '#173801',
+        'warning': '#9E4300',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#F1E5A1',
+        'on-warning-container': '#3B2600',
+        'info': '#793100',
+        'on-info': '#FFFFFF',
+        'info-container': '#FFDBCB',
+        'on-info-container': '#552000',
+        'surface': '#FAF9F5',
+        'surface-dim': '#E6E1D6',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F5F2EB',
+        'surface-container': '#EFECE2',
+        'surface-container-high': '#E8E4D8',
+        'surface-container-highest': '#E0DCD0',
+        'on-surface': '#1C1B18',
+        'on-surface-variant': '#4B463F',
+        'outline': '#747779',
+        'outline-variant': '#CEC8BA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Be Vietnam Pro"', 'sans-serif'],
+        'label': ['"Be Vietnam Pro"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '15px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '140ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Fragment+Mono&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <header class="bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-lg">
+    <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">SPEC-001 Required States</h1>
+    <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+      Production-accurate states for empty database, empty filtered results, validation errors, saving &amp; save failure, unsaved-change guard, delete confirmation, and deletion failure with retry.
+    </p>
+  </header>
+
+  <main class="flex-1 p-gutter-xl grid grid-cols-1 lg:grid-cols-2 gap-gutter-xl max-w-7xl mx-auto w-full">
+
+    <!-- 1. Empty Database -->
+    <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">1. Empty database</h2>
+      <div class="flex-1 flex flex-col items-center justify-center text-center py-section px-gutter-lg rounded bg-surface-container-low/50 gap-gutter-md">
+        <div class="w-12 h-12 rounded-md bg-surface-container flex items-center justify-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">folder_open</span>
+        </div>
+        <div class="max-w-sm flex flex-col gap-gutter-xs">
+          <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">No applications yet</h3>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            Your local database is empty. Add your first job application to track deadlines and status offline.
+          </p>
+        </div>
+        <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Add application</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Empty Filtered Results -->
+    <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">2. Empty filtered results</h2>
+      <div class="flex-1 flex flex-col items-center justify-center text-center py-section px-gutter-lg rounded bg-surface-container-low/50 gap-gutter-md">
+        <div class="w-12 h-12 rounded-md bg-surface-container flex items-center justify-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">filter_list_off</span>
+        </div>
+        <div class="max-w-sm flex flex-col gap-gutter-xs">
+          <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">No matching applications</h3>
+          <p class="font-body text-body-sm text-on-surface-variant text-balance" data-design-text-token="body-sm">
+            No saved records match the current status filter.
+          </p>
+        </div>
+        <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Clear filter</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Validation Errors (Retains Input) -->
+    <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">3. Validation errors (input retained)</h2>
+      <div class="grid grid-cols-1 gap-gutter-md">
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Position <span class="text-error" aria-hidden="true">*</span></span>
+          <input type="text" value="   " aria-invalid="true" class="w-full rounded border border-error bg-error-container/20 px-gutter-md py-gutter-sm font-body text-body-md text-on-surface">
+          <span role="alert" class="font-body text-body-sm text-error" data-design-text-token="body-sm">Position is required and cannot be blank.</span>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Application link</span>
+          <input type="text" value="http://insecure.example.com/job" aria-invalid="true" class="w-full rounded border border-error bg-error-container/20 px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface">
+          <span role="alert" class="font-body text-body-sm text-error" data-design-text-token="body-sm">Application link must be a valid absolute https:// URL if provided.</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 4. Saving in Progress & Save Failed (Separated) -->
+    <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-xl flex flex-col gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">4a. Saving in progress</h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+          Submit is disabled with a progress indicator; no success message is shown before local storage completes.
+        </p>
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+          </button>
+          <button type="button" disabled class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary opacity-50 cursor-not-allowed">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">progress_activity</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Saving...</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+        <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">4b. Save failed (input retained)</h2>
+        <div role="alert" class="p-gutter-md rounded border border-error bg-error-container/30 text-on-error-container flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">error_outline</span>
+          <div>
+            <p class="font-label text-label-lg" data-design-text-token="label-lg">Could not save application to local storage</p>
+            <p class="font-body text-body-sm" data-design-text-token="body-sm">Your entered values have been retained. Check disk availability and retry saving.</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Retry save</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Unsaved-Change Confirmation -->
+    <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">5. Unsaved-change confirmation</h2>
+      <div role="alertdialog" aria-labelledby="s5-title" class="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h3 id="s5-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Discard unsaved changes?</h3>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+          You have unsaved edits in this application. Leaving now will discard your changes.
+        </p>
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Keep editing</span>
+          </button>
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-error text-on-error">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Discard changes</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Delete Confirmation & Deletion Failure with Retry -->
+    <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">6. Delete confirmation &amp; failure retry</h2>
+      <div role="alertdialog" aria-labelledby="s6-title" class="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h3 id="s6-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Delete application?</h3>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+          Are you sure you want to delete <strong class="text-on-surface">&#34;Kỹ sư Phần mềm Backend (Node.js)&#34; at Công ty Cổ phần Công nghệ Ánh Dương</strong>? This cannot be undone.
+        </p>
+        <div role="alert" class="p-gutter-md rounded border border-error bg-error-container/30 text-on-error-container font-body text-body-sm" data-design-text-token="body-sm">
+          Deletion failed. The record has been retained in local storage. You can retry or cancel.
+        </div>
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+          </button>
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-error text-on-error">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Retry delete</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+
+</body></html>
