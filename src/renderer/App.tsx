@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent,type ReactNode,type ChangeEvent} from 'react';
 import {applicationInput,emptyApplication,statuses,locationCategories,workModes,submissionRoutes,companyTypes,employmentTypes,languageOptions,type Application,type ApplicationInput,type StatusFilter} from '../shared/application';
-function dateLabel(value:string){return value?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):'No deadline';}
+function dateLabel(value:string){return value || 'No deadline';}
 function Modal({title,children,onCancel}:{title:string;children:ReactNode;onCancel:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const previous=document.activeElement as HTMLElement|null;ref.current?.showModal();return ()=>{ref.current?.close();previous?.focus();};},[]);
