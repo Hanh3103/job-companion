@@ -1,0 +1,58 @@
+# Architecture and technical decisions
+
+## Status and decisions
+
+Proposed architecture, pending validation against developer familiarity and an early packaged Windows build. Confirmed requirements are Windows desktop, separate local installations, and bring-your-own AI keys. Do not treat framework or package versions as approved yet.
+
+## Proposed stack
+
+Electron, React, TypeScript, SQLite, and Electron Forge. Recommend AI SDK Core with one direct provider adapter for later AI features. Provider/model, database library, migration library, and exact dependency versions remain open. No hosted backend, vector database, autonomous runtime agent, or synchronization is proposed for this pilot. Coding agents build the app; that does not require autonomous agents inside the app.
+
+The UI calls a narrow typed preload interface. The main process validates requests and owns persistence, files, secret handling, and AI requests. Never expose arbitrary SQL, filesystem access, shell access, or provider keys to the renderer.
+
+Database adapters expose domain operations, not raw queries. Provider adapters separate request construction from persistence. Saved responses are replaced only after successful generation and user acceptance. Tracking remains usable offline. API shapes below are conceptual, not finalized library choices.
+
+## Component flow
+
+```mermaid
+flowchart TD
+  UI[React renderer] --> PRE[Restricted preload API]
+  PRE --> MAIN[Main process: validation and services]
+  MAIN --> DB[(SQLite)]
+  MAIN --> FILES[Local CV files and backups]
+  MAIN --> KEYS[OS-protected user key]
+  MAIN -->|Consent and selected context only| PROVIDER[AI SDK Core and one provider]
+  MAIN -->|Validated user action| BROWSER[Default browser]
+```
+
+## Data model
+
+* Application: ID, position, company, location text/category, work mode, discovery source, submission route, URL/instructions, applied date, deadline, company type, employment type, status, original description, timestamps.
+* CompanyProfile: company, portal URL, login email/username, optional password-manager entry name. No passwords.
+* TargetRole: original-language title; optional application association.
+* Resume: editable base text and optional copied original-file reference.
+* Draft: application, kind, content, source CV reference or snapshot/version sufficient to identify input.
+* Question/Answer: prompt/category and saved STAR sections, optionally linked to an application.
+* Settings: nonsecret preferences; key reference only, never plaintext key in the database.
+  Use stable IDs, versioned migrations, and explicit deletion behavior. Preserve Unicode. Store calendar dates independently of timezone conversions.
+
+## SPEC-001 interface
+
+Conceptual operations: listApplications(filter), createApplication(input), updateApplication(id,input), deleteApplication(id). Validate payloads and sender in the main process. Return typed success or safe errors without paths, SQL, or record contents. UI validation supplements, not replaces, main-process validation.
+
+## AI and files
+
+Obtain explicit consent for selected CV and job context. Treat all external text as untrusted data. Keys stay in the main process and OS-backed storage; fail safely if secure storage is unavailable. Exclude keys from backup. Do not claim the local database is encrypted. Generated text cannot execute tools or submit applications. Provider changes must preserve existing saved work.
+
+## Build order
+
+Shell and early package → manual tracker → profiles and CV input → shared AI service → tailoring and STAR → release verification → stretch work. No duration assumptions are implied.
+
+## Validation references
+
+Check current official documentation and supported versions before implementation: [Electron security](<https://www.electronjs.org/docs/latest/tutorial/security>), [safeStorage](<https://www.electronjs.org/docs/latest/api/safe-storage>), [SQLite uses](<https://www.sqlite.org/whentouse.html>), [Electron packaging](<https://www.electronjs.org/docs/latest/tutorial/tutorial-packaging>), [AI SDK](<https://ai-sdk.dev/docs/introduction>).
+
+Shared security contract: [Security requirements and threat model](security.md)
+
+---
+Copied from [Linear source](https://linear.app/hanhng/document/architecture-and-technical-decisions-0a316ed5ed4b) on 2026-12-16. This is a snapshot, not an automatic synchronization.
