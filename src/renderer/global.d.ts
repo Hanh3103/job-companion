@@ -1,3 +1,9 @@
-import type {ApplicationApi} from '../shared/application';
-declare global{interface Window{applications:ApplicationApi;}}
+import type { ApplicationApi } from '../shared/contracts/application';
+
+declare global {
+  interface Window {
+    applications: ApplicationApi;
+  }
+}
+
 export {};

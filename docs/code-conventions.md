@@ -30,7 +30,7 @@ Make the code easy for a solo developer and coding agents to read, review, and m
 | Layer | Owns | Must not own |
 | --- | --- | --- |
 | React components | Presentation, labels, accessibility, user interaction | SQL, filesystem access, secrets, raw IPC |
-| Hooks/UI state | Form state, loading/error transitions, user intent | Electron privileges or storage internals |
+| Presenters (React hooks) | Form state, loading/error transitions, user intent | JSX layout, Electron privileges, or storage internals |
 | Preload bridge | Narrow typed methods | Generic execution or arbitrary IPC channels |
 | Main IPC handlers | Sender validation, payload validation, safe response mapping | Screen layout or exposing database details |
 | Application services | Domain rules and workflow coordination when needed | React state and presentation |
@@ -76,7 +76,7 @@ async function handleSaveApplication(): Promise<void> {
   setIsSaving(true);
 
   try {
-    const result = await window.applications.create(validation.data);
+    const result = await applicationClient.create(validation.data);
 
     if (!result.ok) {
       setSaveError(result.message);
@@ -129,6 +129,10 @@ This is an illustrative shape, not a standalone component; helpers and state are
 - Keep refactors behavior-preserving and reviewable; do not mix an architectural rewrite with a palette change.
 - Use focused commit messages such as fix: retain form values after save failure or refactor: extract application list component.
 - Record checks actually run, checks not run, and unresolved risks. The user's instruction not to execute code takes precedence over routine verification steps.
+
+## Feature organization
+
+Follow the implemented [feature architecture](feature-architecture.md). Keep views, presenters, and the typed client inside each renderer feature; keep handlers, services, and repository implementations inside the corresponding main-process feature. Shared UI and contracts must remain feature-neutral. Use one responsibility per file, not one function per file. Prefer composition and interfaces over inheritance. Do not create empty folders for future features.
 
 ## Related contracts
 

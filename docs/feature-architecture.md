@@ -1,0 +1,117 @@
+# Feature-based Model–View–Presenter architecture
+
+The SPEC-001 offline application tracker is organized by feature, with explicit boundaries between presentation, UI state, privileged operations, and persistence. This is a structural refactor, not a new feature release.
+
+## Request flow
+
+```mermaid
+flowchart LR
+  View[React views] --> Presenter[Applications presenter]
+  Presenter --> Client[Typed application client]
+  Client --> Bridge[Sandboxed preload bridge]
+  Bridge --> Handlers[Validated main IPC handlers]
+  Handlers --> Service[Application service]
+  Service --> Contract[Repository interface]
+  Contract --> SQLite[SQLite repository]
+  SQLite --> Database[(Local SQLite database)]
+```
+
+Results return through the same boundaries. The presenter changes screen state in response to completed operations. Success is shown after persistence returns successfully; failed operations retain the form values.
+
+## Current structure
+
+```text
+src/
+  renderer/
+    App.tsx                         # Composition only
+    main.tsx                        # React startup
+    components/ui/
+      Modal.tsx
+      TextField.tsx
+      SelectField.tsx
+    features/applications/
+      applicationClient.ts
+      presenters/
+        useApplicationsPresenter.ts
+      views/
+        ApplicationsPage.tsx
+        ApplicationList.tsx
+        ApplicationForm.tsx
+        UnsavedChangesDialog.tsx
+        DeleteApplicationDialog.tsx
+  preload/
+    index.ts                        # Expose the narrow bridge
+    applicationBridge.ts
+  main/
+    index.ts                        # Composition and application lifecycle
+    createApplicationWindow.ts      # Window and navigation policy
+    infrastructure/
+      database/openDatabase.ts      # Connection and existing schema initialization
+      security/configureSession.ts  # Permission and network policy
+    features/applications/
+      applicationHandlers.ts
+      applicationService.ts
+      applicationRepository.ts      # Interface
+      sqliteApplicationRepository.ts
+  shared/contracts/
+    application.ts                  # Schemas, records, request/result types
+    applicationChannels.ts          # IPC names safe to import from preload
+```
+
+## Responsibilities
+
+| Part | Owns | Does not own |
+| --- | --- | --- |
+| Views | Markup, labels, accessibility, controlled inputs, rendering feedback | Loading, persistence, SQL, or raw IPC |
+| Presenter | Drafts, selection, filters, loading/error states, save/delete coordination, unsaved-change guards | Electron privileges, SQL, or database paths |
+| Typed client | The frontend adapter to the application bridge | Screen state or business rules |
+| Preload | Four explicit, typed application operations | Generic IPC, SQL, filesystem, or shell APIs |
+| IPC handlers | Trusted sender checks before parsing, strict payload validation, safe result mapping | JSX, form state, or database queries |
+| Service | Domain validation, identity/timestamps, filtering/ordering, not-found semantics | Electron window state or SQL |
+| Repository interface | Persistence operations needed by the service | Concrete storage dependencies |
+| SQLite repository | Parameterized SQL and row mapping | UI workflow, status filtering, or success messages |
+| Infrastructure | Connection/schema initialization and session policy | Screen state or application business workflow |
+
+The Model is the domain record and schema together with the service and repository contract. The Presenter is a React hook because screen state participates in React rendering. No class-based presentation framework is needed. The service receives its repository and optional identity/time sources through constructor injection; the presenter accepts an injectable typed client.
+
+One responsibility per file does not mean one function per file. Closely related private helpers stay with the responsibility they support. Reusable controls are shared; application-specific views and behavior stay inside the application feature.
+
+## Existing contracts and data
+
+- The renderer still receives only list, create, update, and remove through window.applications.
+- The database is still applications.sqlite beneath Electron's app.getPath('userData').
+- The existing version-one applications table and JSON record representation are unchanged. Existing version-one databases require no migration for this refactor.
+- New databases use the existing version-one initialization, not a new schema version.
+- Empty optional fields, Unicode input, UUID identity, creation/update timestamps, deadline ordering, and strict input validation are retained.
+- Form drafts stay in memory until saving succeeds. Cancel, selection changes, adding another application, and filter changes retain the unsaved-change confirmation flow.
+- Existing CSS tokens and responsive layout rules are unchanged. Views retain the current design's class names and controls.
+
+## Security boundaries
+
+Shared renderer contracts contain no Node-only APIs. The preload imports application types only and runtime channel constants separately, so schema libraries and application services are not pulled into the sandboxed preload.
+
+Main-process handlers validate the calling window, frame, and local renderer URL before parsing payloads. Services validate domain input independently of renderer checks. SQLite statements remain parameterized. Storage errors are mapped to safe messages rather than exposing SQL, paths, or input data.
+
+The refactor retains context isolation, sandboxing, disabled Node integration, denied permissions, blocked remote network requests, and blocked navigation, new windows, and webviews. Application links remain inert input text, not an instruction to open a browser.
+
+## Adding another feature later
+
+Add a feature folder only when implementing an approved spec. Give it its own views, presenter, and client on the renderer side, and handlers/service/repository components on the main side when those responsibilities are needed. Compose it from the application entry points without adding its workflow to the application tracker's presenter.
+
+Reuse the shared UI controls, design tokens, and safe result conventions. Add narrow contracts and explicit preload operations instead of widening the bridge into a generic executor. Prefer composition and small interfaces; do not introduce inheritance hierarchies or speculative abstractions.
+
+CV handling, AI providers, fit assessment, interview preparation, accounts, sync, packaging, and schema changes are outside this refactor.
+
+## Verification status
+
+Source tests cover input validation, service behavior with an in-memory repository double, and compatibility with the existing version-one SQLite representation. The existing test entry imports these suites, so no package or lockfile change is needed.
+
+No dependencies were installed, no coding environment was started, and no type check, build, test, or runtime verification was executed as part of this refactor. Local verification remains necessary, including CRUD, unsaved-change confirmations, loading/storage failures, keyboard/dialog behavior, and responsive layout.
+
+## Related guidance
+
+- [Architecture overview](architecture.md)
+- [Code conventions](code-conventions.md)
+- [Security contract](security.md)
+- [SPEC-001](specs/001-track-application.md)
+- [Shared design system](../design/DESIGN.md)
