@@ -1,3 +1,4 @@
+import { SqliteActivityRepository } from '../src/main/features/activity/sqliteActivityRepository';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -30,7 +31,7 @@ test('existing version-one records remain readable and writable without changing
     database = undefined;
     database = openDatabase(filename);
     const repository = new SqliteApplicationRepository(database);
-    const service = new ApplicationService(repository, { now: () => '2026-01-02T00:00:00.000Z' });
+    const service = new ApplicationService(repository, new SqliteActivityRepository(database), { now: () => '2026-01-02T00:00:00.000Z' });
     const existing = service.list('All')[0];
     assert.ok(existing);
     assert.deepEqual(getApplicationInput(existing), input);
@@ -39,7 +40,7 @@ test('existing version-one records remain readable and writable without changing
     const updated = service.update(id, { ...input, status: 'Applied' });
     assert.equal(updated.createdAt, createdAt);
     assert.deepEqual(repository.findById(id), updated);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 1);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 2);
 
     const row = database.prepare('SELECT data FROM applications WHERE id=?').get(id);
     assert.equal(typeof row?.data, 'string');

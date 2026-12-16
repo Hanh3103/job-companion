@@ -1,0 +1,11 @@
+.app-sidebar nav {
+  display: grid;
+  gap: var(--gutter-sm);
+}
+
+@media (max-width: 760px) {
+  .app-sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

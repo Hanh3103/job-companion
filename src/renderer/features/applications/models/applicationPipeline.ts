@@ -5,7 +5,7 @@ import {
 } from '../../../../shared/contracts/application';
 
 export type PipelineView = 'board' | 'list';
-export type ApplicationScreen = 'pipeline' | 'details' | 'form';
+export type ApplicationScreen = 'dashboard' | 'pipeline' | 'details' | 'form';
 export type ApplicationStatus = Application['status'];
 
 export interface PipelineColumn {

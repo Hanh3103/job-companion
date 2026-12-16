@@ -6,6 +6,10 @@ import './applicationRepository.test';
 import './applicationPipeline.test';
 import './applicationActions.test';
 import './applicationViews.test';
+import './interviewTime.test';
+import './activityStorage.test';
+import './dashboard.test';
+import './activityViews.test';
 
 function validApplication() {
   return { ...emptyApplication(), position: 'Nhân viên đấu thầu', company: 'Công ty mẫu' };

@@ -1,3 +1,4 @@
+import { memoryChangeLog } from './helpers/memoryChangeLog';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyApplication, type Application, type ApplicationInput } from '../src/shared/contracts/application';
@@ -37,7 +38,7 @@ function memoryRepository(initial: Application[] = []): ApplicationRepository {
 }
 
 function createService(repository: ApplicationRepository): ApplicationService {
-  return new ApplicationService(repository, {
+  return new ApplicationService(repository, memoryChangeLog(), {
     createId: () => applicationId,
     now: () => updatedTimestamp,
   });
@@ -98,7 +99,7 @@ test('missing update and delete report not found', () => {
 
 test('a record removed between lookup and update does not report success', () => {
   const repository = { ...memoryRepository([application()]), update: () => false };
-  assert.throws(() => createService(repository).update(applicationId, validInput()), ApplicationNotFoundError);
+  assert.throws(() => createService(repository).update(applicationId, { ...validInput(), status: 'Applied' }), ApplicationNotFoundError);
 });
 
 test('storage failures propagate instead of returning successful writes', () => {
@@ -109,7 +110,7 @@ test('storage failures propagate instead of returning successful writes', () => 
   };
   const service = createService(repository);
   assert.throws(() => service.create(validInput()), (error) => error === storageError);
-  assert.throws(() => service.update(applicationId, validInput()), (error) => error === storageError);
+  assert.throws(() => service.update(applicationId, { ...validInput(), status: 'Applied' }), (error) => error === storageError);
   assert.throws(() => service.remove(applicationId), (error) => error === storageError);
 });
 

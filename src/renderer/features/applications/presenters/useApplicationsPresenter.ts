@@ -9,6 +9,7 @@ import {
   type StatusFilter,
 } from '../../../../shared/contracts/application';
 import { applicationClient } from '../applicationClient';
+import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { updateApplicationStatus } from '../applicationActions';
 import {
   buildPipelineColumns,
@@ -25,6 +26,10 @@ export type ChangeApplicationField = <TField extends keyof ApplicationInput>(
 ) => void;
 
 export interface ApplicationsPresenter {
+  activityGuard: ActivityGuard;
+  setActivityGuard: (guard: ActivityGuard) => void;
+  openDashboard: () => void;
+  openPipeline: (filter: StatusFilter) => void;
   applications: Application[];
   visibleApplications: Application[];
   pipelineColumns: PipelineColumn[];
@@ -70,7 +75,7 @@ export function useApplicationsPresenter(
 ): ApplicationsPresenter {
   const [applications, setApplications] = useState<Application[]>([]);
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
-  const [screen, setScreen] = useState<ApplicationScreen>('pipeline');
+  const [screen, setScreen] = useState<ApplicationScreen>('dashboard');
   const [pipelineView, setPipelineView] = useState<PipelineView>('board');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
   const [formValues, setFormValues] = useState<ApplicationInput>(emptyApplication);
@@ -87,12 +92,18 @@ export function useApplicationsPresenter(
   const [deleteError, setDeleteError] = useState('');
   const [statusError, setStatusError] = useState('');
   const [notice, setNotice] = useState('');
+  const [activityGuard, setActivityGuardState] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
+  const childGuard = useRef<ActivityGuard>({ isBusy: false, isDirty: false });
+  const setActivityGuard = useCallback((guard: ActivityGuard): void => {
+    childGuard.current = guard;
+    setActivityGuardState(guard);
+  }, []);
   const isRequestInFlight = useRef(false);
   const isLoadInFlight = useRef(false);
   const hasUnsavedChanges = screen === 'form'
     && JSON.stringify(formValues) !== JSON.stringify(savedFormValues);
   const isChangingStatus = updatingApplicationId !== null;
-  const isBusy = isSaving || isDeleting || isChangingStatus;
+  const isBusy = isSaving || isDeleting || isChangingStatus || activityGuard.isBusy;
 
   const loadApplications = useCallback(async (): Promise<void> => {
     if (isLoadInFlight.current || isRequestInFlight.current) return;
@@ -121,7 +132,8 @@ export function useApplicationsPresenter(
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent): void {
-      if (hasUnsavedChanges || isRequestInFlight.current || isBusy) {
+      if (hasUnsavedChanges || childGuard.current.isDirty || childGuard.current.isBusy
+        || isRequestInFlight.current || isBusy) {
         event.preventDefault();
         event.returnValue = '';
       }
@@ -140,8 +152,8 @@ export function useApplicationsPresenter(
   );
 
   function guardUnsavedChanges(action: () => void): void {
-    if (isRequestInFlight.current || isLoadInFlight.current) return;
-    if (hasUnsavedChanges) {
+    if (isRequestInFlight.current || isLoadInFlight.current || childGuard.current.isBusy) return;
+    if (hasUnsavedChanges || childGuard.current.isDirty) {
       setPendingAction({ execute: action });
       return;
     }
@@ -185,7 +197,7 @@ export function useApplicationsPresenter(
   }
 
   async function saveApplication(): Promise<void> {
-    if (isRequestInFlight.current || screen !== 'form') return;
+    if (isRequestInFlight.current || childGuard.current.isBusy || screen !== 'form') return;
     const validation = applicationInput.safeParse(formValues);
 
     if (!validation.success) {
@@ -229,7 +241,7 @@ export function useApplicationsPresenter(
   }
 
   async function changeApplicationStatus(id: string, status: ApplicationStatus): Promise<void> {
-    if (isRequestInFlight.current || isLoadInFlight.current || screen !== 'pipeline') return;
+    if (isRequestInFlight.current || isLoadInFlight.current || childGuard.current.isBusy || screen !== 'pipeline') return;
     const application = applications.find((record) => record.id === id);
     if (!application || application.status === status) return;
 
@@ -257,7 +269,7 @@ export function useApplicationsPresenter(
   }
 
   async function confirmDelete(): Promise<void> {
-    if (!selectedApplication || isRequestInFlight.current) return;
+    if (!selectedApplication || isRequestInFlight.current || childGuard.current.isBusy) return;
     isRequestInFlight.current = true;
     setIsDeleting(true);
     setDeleteError('');
@@ -297,6 +309,8 @@ export function useApplicationsPresenter(
   }
 
   return {
+    activityGuard,
+    setActivityGuard,
     applications,
     visibleApplications,
     pipelineColumns,
@@ -319,6 +333,15 @@ export function useApplicationsPresenter(
     isDiscardDialogOpen: pendingAction !== null,
     isDeleteDialogOpen,
     loadApplications,
+    openDashboard: () => guardUnsavedChanges(() => {
+      setScreen('dashboard');
+      setStatusError('');
+    }),
+    openPipeline: (filter) => guardUnsavedChanges(() => {
+      setStatusFilter(filter);
+      setScreen('pipeline');
+      setStatusError('');
+    }),
     changeStatusFilter: (filter) => guardUnsavedChanges(() => setStatusFilter(filter)),
     changePipelineView: (view) => guardUnsavedChanges(() => setPipelineView(view)),
     returnToPipeline: () => guardUnsavedChanges(() => {
@@ -340,7 +363,7 @@ export function useApplicationsPresenter(
       setScreen(selectedApplication ? 'details' : 'pipeline');
     }),
     requestDelete: () => {
-      if (!selectedApplication || isRequestInFlight.current) return;
+      if (!selectedApplication || isRequestInFlight.current || childGuard.current.isBusy) return;
       setDeleteError('');
       setIsDeleteDialogOpen(true);
     },

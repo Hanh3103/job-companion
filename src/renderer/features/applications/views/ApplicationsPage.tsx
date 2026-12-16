@@ -1,5 +1,7 @@
 import { useEffect, useRef, type JSX } from 'react';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
+import { DashboardPage } from '../../dashboard/views/DashboardPage';
+import { ActivityPanel } from '../../activity/views/ActivityPanel';
 import { useApplicationsPresenter } from '../presenters/useApplicationsPresenter';
 import type { ApplicationStatus } from '../models/applicationPipeline';
 import { PipelineToolbar } from './PipelineToolbar';
@@ -16,13 +18,15 @@ export function ApplicationsPage(): JSX.Element {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousScreen = useRef('pipeline');
   const pendingStatusFocus = useRef<string | null>(null);
-  const isBusy = presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus;
+  const isBusy = presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy;
   const isPipeline = presenter.screen === 'pipeline';
+  const isDashboard = presenter.screen === 'dashboard';
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
-  let title = 'Pipeline';
-  let subtitle = presenter.applications.length + ' applications · Stored only on this computer';
+  let title = isDashboard ? 'Dashboard' : 'Pipeline';
+  let subtitle = isDashboard ? 'Stored only on this computer'
+    : presenter.applications.length + ' applications · Stored only on this computer';
 
-  if (!isPipeline) {
+  if (!isPipeline && !isDashboard) {
     title = presenter.selectedApplication?.position ?? 'New application';
     subtitle = presenter.selectedApplication?.company ?? 'Create a locally saved application';
   }
@@ -48,6 +52,8 @@ export function ApplicationsPage(): JSX.Element {
   return (
     <div className="app-shell">
       <AppSidebar
+        isDashboardCurrent={isDashboard}
+        onDashboard={presenter.openDashboard}
         isPipelineCurrent={isPipeline}
         isDisabled={isBusy || presenter.isLoading}
         onPipeline={presenter.returnToPipeline}
@@ -55,7 +61,7 @@ export function ApplicationsPage(): JSX.Element {
       <div className="app-main">
         <header className="pipeline-page-header">
           <div>
-            {!isPipeline && (
+            {!isPipeline && !isDashboard && (
               <button
                 type="button"
                 className="secondary back-to-pipeline"
@@ -87,6 +93,13 @@ export function ApplicationsPage(): JSX.Element {
           </div>
         )}
         <main className="pipeline-main">
+          {isDashboard && (
+            <DashboardPage
+              isDisabled={isBusy || presenter.isLoading}
+              onApplication={presenter.selectApplication}
+              onPipeline={presenter.openPipeline}
+            />
+          )}
           {isPipeline && (
             <section aria-label="Application pipeline">
               <PipelineToolbar
@@ -143,12 +156,20 @@ export function ApplicationsPage(): JSX.Element {
             </section>
           )}
           {presenter.screen === 'details' && presenter.selectedApplication && (
-            <ApplicationDetails
-              application={presenter.selectedApplication}
-              isDisabled={isBusy}
-              onEdit={presenter.editApplication}
-              onDelete={presenter.requestDelete}
-            />
+            <>
+              <ApplicationDetails
+                application={presenter.selectedApplication}
+                isDisabled={isBusy}
+                onEdit={presenter.editApplication}
+                onDelete={presenter.requestDelete}
+              />
+              <ActivityPanel
+                key={presenter.selectedApplication.id}
+                applicationId={presenter.selectedApplication.id}
+                isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
+                onGuardChange={presenter.setActivityGuard}
+              />
+            </>
           )}
           {presenter.screen === 'form' && (
             <ApplicationForm

@@ -8,6 +8,9 @@ import { ApplicationService } from './features/applications/applicationService';
 import { SqliteApplicationRepository } from './features/applications/sqliteApplicationRepository';
 import { openDatabase } from './infrastructure/database/openDatabase';
 import { configureSession } from './infrastructure/security/configureSession';
+import { SqliteActivityRepository } from './features/activity/sqliteActivityRepository';
+import { ActivityService } from './features/activity/activityService';
+import { registerActivityHandlers } from './features/activity/activityHandlers';
 
 let applicationWindow: BrowserWindow | null = null;
 let database: DatabaseSync | undefined;
@@ -29,8 +32,15 @@ async function initializeApplication(): Promise<void> {
   try {
     database = openDatabase(path.join(app.getPath('userData'), 'applications.sqlite'));
     const repository = new SqliteApplicationRepository(database);
-    const service = new ApplicationService(repository);
-    removeHandlers = registerApplicationHandlers(service, isTrustedSender);
+    const activityRepository = new SqliteActivityRepository(database);
+    const service = new ApplicationService(repository, activityRepository);
+    const activity = new ActivityService(repository, activityRepository);
+    const removeApplications = registerApplicationHandlers(service, isTrustedSender);
+    const removeActivity = registerActivityHandlers(activity, isTrustedSender);
+    removeHandlers = () => {
+      removeActivity();
+      removeApplications();
+    };
 
     applicationWindow = createApplicationWindow();
     applicationWindow.on('closed', () => { applicationWindow = null; });

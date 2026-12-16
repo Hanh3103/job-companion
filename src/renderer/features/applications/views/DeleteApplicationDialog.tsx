@@ -19,7 +19,7 @@ export function DeleteApplicationDialog({
   return (
     <Modal title="Delete application?" onCancel={onCancel}>
       <p>Delete {application.position} at {application.company}?</p>
-      <p>This cannot be undone. Unsaved edits to this application will also be discarded.</p>
+      <p>This cannot be undone. All interviews, personal entries, and activity history for this application will be deleted. Unsaved edits will also be discarded.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="actions">
         <button type="button" className="secondary" autoFocus disabled={isDeleting} onClick={onCancel}>Cancel</button>

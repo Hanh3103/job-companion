@@ -1,75 +1,48 @@
 # SPEC-003 — Dashboard and application activity
 
-Status: Defined; not implemented.
+Status: Implemented in source; local verification pending.
 
-## Outcome
+## Outcome and references
 
-Provide a truthful overview of the locally saved job search and a chronological record of each application's progress. Add the minimum structured scheduling and follow-up data needed to make dashboard summaries actionable.
+Provide a truthful overview of saved applications, scheduled interviews, and open follow-ups, with a chronological application activity record. Builds on [SPEC-002](002-application-pipeline-and-detail.md), using the [shared design system](../../design/DESIGN.md) and [reference contract](../../design/SPEC-002-003.md).
 
-Depends on [SPEC-002](002-application-pipeline-and-detail.md). The existing application rows alone do not contain interview schedules, completed activities, historical stage transitions, or next-step data; do not infer these from a status or updatedAt value.
+## Approved behavior
 
-## Design references
+### Dashboard
 
-Use the user-provided HireFlow dashboard/pipeline screenshot for the dashboard hierarchy and the application-detail screenshot for the activity timeline and role-details layout. Apply [the shared design system](../../design/DESIGN.md) and [reference adaptation rules](../../design/SPEC-002-003.md).
+Dashboard is the initial destination, alongside Pipeline. Totals include every tracked application, including rejected and withdrawn applications. Counts and percentage shares use all six saved statuses, with zero shares for an empty dataset. No active-only definition, goals, trends, or scores are inferred.
 
-Screenshots illustrate composition, not verified product data. Salary, resume/ATS scores, goal progress, recruiter identity, and historical deltas are not requirements to fabricate or backfill.
+Upcoming means every scheduled interview whose saved UTC instant is at or after the computer's current time, without a fixed future cutoff. Completed, canceled, past, and orphaned entries are excluded. Open next steps and follow-ups include overdue and undated entries, ordered by due date with undated entries last. Personal notes and done entries are excluded. Changing an application's status does not implicitly cancel interviews or complete follow-ups.
 
-## Proposed scope
+Stage summaries open the filtered pipeline. Interview and follow-up summaries open their application. Loading, empty, and failure states are distinct. Refresh and window focus reload the snapshot; a minute timer advances the upcoming-time boundary without inventing activity.
 
-### Dashboard and navigation
+### Interviews
 
-- Add a working Dashboard destination alongside Pipeline.
-- Show the actual total applications and current counts/share by the six supported statuses, derived from saved records.
-- Show upcoming scheduled interviews with their real dates/times and associated application. Exclude canceled/completed entries from upcoming items.
-- Show saved next steps and follow-ups with due information when available.
-- Open the relevant application or filtered pipeline from every actionable summary.
-- Distinguish loading, empty, and failure states. Do not show hardcoded demo metrics, fake sparklines, or week-over-week changes without a defined historical source.
-- Do not label all tracked roles as active. Any active-only summary must explicitly define the included statuses.
+An application can have multiple interviews. Each has a title, date, 24-hour time, timezone, UTC offset, scheduled/completed/canceled status, and optional notes. Editing reschedules the same record and preserves its creation timestamp. Status edits explicitly allow completion, cancellation, or reopening.
 
-### Application activity
+Timezone defaults to the computer's zone. The offset initially uses today's computer offset and must be reviewed for the interview date. New schedules and schedule changes must round-trip through the named timezone. Invalid dates, nonexistent local times, and incorrect seasonal offsets are rejected. An explicit offset selects the intended occurrence of a repeated clock hour.
 
-- Add a chronological per-application timeline of persisted events.
-- Record future application creation, saved stage changes, and edits through a trusted service operation, not renderer-created audit facts.
-- Let users add/edit/delete their own notes and explicit follow-up/next-step entries with suitable confirmation and unsaved-change handling.
-- Keep system events distinguishable from user-authored notes. Do not silently rewrite recorded history when a note or application changes.
-- Order by event time with a stable tie-breaker. Label dates clearly; do not claim when earlier actions happened without evidence.
+The saved UTC instant and wall-time fields are retained rather than recalculated on reads. Status, title, and notes edits retain that instant when the schedule is unchanged, even if installed timezone rules have since changed. A schedule change must validate against current rules. Interview history includes a stable interview ID, title snapshot, and before/after schedule or status details.
 
-### Interviews, next steps, and follow-ups
+### Activity and personal entries
 
-- Allow a saved application to have scheduled interview entries, with an explicit date/time/timezone and a simple scheduled/completed/canceled lifecycle.
-- Let users save a next step and follow-up notes/due information, without inventing recruiter or hiring-manager identities.
-- Reflect edits, completion, and cancellation in dashboard summaries and the relevant application's timeline.
-- Keep interview scheduling distinct from AI mock-interview practice. No automatic calendar integration, email sending, or OS notifications are implied.
+The main service records application creation, stage changes, other edits, interview changes, and personal-entry mutations. System events are read-only through the UI and bridge. Application status changes and other field edits produce separate events when both occur. No-op saves do not change timestamps or create events. Existing applications receive no fabricated or reconstructed history.
 
-## Data and security requirements
+Personal notes, next steps, and follow-ups can be created, edited, and deleted. Entry kind is fixed after creation. Next steps and follow-ups have optional date-only due dates and explicit open/done state. Notes have neither a due date nor a completion state. System history records mutations without copying note bodies. Personal entries appear at creation time; subsequent edits create separate system events rather than moving the original entry.
 
-This spec requires an explicitly designed, versioned local migration for activity and scheduling data. Define and review it before implementation; retain existing version-one applications and timestamps, and never reset the database.
+Timeline ordering uses timestamp and stable ID tie-breakers. System event times display in the computer's timezone. Scheduled interviews display their saved date, time, zone, and offset. Deleting a personal entry retains its system events. Deleting an application removes its interviews, personal entries, and history after a clear cascade warning.
 
-Application mutations and their corresponding system events must be committed atomically. If a write fails, neither the application mutation nor its event should report success. Activity, notes, and interview records must have explicit application ownership, validation/size limits, deterministic ordering, and a documented deletion policy.
+## Data and security
 
-Do not fabricate an activity history for pre-existing applications. Existing createdAt may support a clearly attributed creation timestamp, but updatedAt cannot reconstruct earlier edits or stage transitions. Define any imported/baseline entry separately from a recorded system event.
+[Schema version two](../database-migrations.md) preserves version-one application rows and timestamps. Application/activity mutations and audit events share one SQLite connection and transaction. Audit failure rolls the mutation back. Ownership is checked for every child operation; foreign keys cascade application deletion atomically.
 
-Interview calendar dates/times need an explicit timezone policy, including daylight-saving gaps and ambiguous local times. Keep date-only follow-up values distinct from timestamped interviews. Define week boundaries and any historical aggregation before exposing trend metrics.
+The renderer uses narrow typed clients and preload operations. Main validates sender, strict payloads, domain rules, and ownership. SQL remains parameterized. Data stays local with existing sandbox, network, permission, and navigation restrictions. No dependencies, providers, accounts, backend, sync, calendar integration, notifications, or new privileges are added.
 
-Keep data local, validate narrow IPC operations in main, retain sandbox/network restrictions, and use parameterized storage operations. Do not add providers, permissions, dependencies, calendar connectors, or external destinations implicitly.
+## Acceptance and verification
 
-## Decisions to settle before implementation
+Source regression coverage includes zero/real dashboard counts, upcoming boundaries, overdue/undated follow-ups, timezone gaps/repeated hours, migration preservation and rollback, atomic audit failures, ownership, cascade deletion, file-backed reopening, and form semantics. These tests have not been executed.
 
-1. The minimum activity-event schema, edit-event granularity, and retained system-event/deletion policy.
-2. Interview timezone handling, rescheduling behavior, and whether multiple interviews per application are required in the first slice.
-3. Exact dashboard definitions for active applications, upcoming intervals, and any goals or trends. Start with current counts rather than speculative history.
-
-These decisions do not block SPEC-002 and must not be implemented as guessed database fields during that work.
-
-## Acceptance criteria
-
-1. Dashboard totals and stage breakdowns match saved application records, including empty datasets.
-2. Real scheduled interviews appear in the correct time order and open the correct application. Canceled/completed entries do not appear as upcoming.
-3. New application mutations create the appropriate system event exactly once, atomically. Failed operations leave no orphan or misleading event.
-4. Notes, next steps, and follow-ups remain editable without rewriting system events and persist across restart.
-5. Existing installations upgrade without data loss or invented historical records. Migration and failure recovery are covered by tests and manual verification.
-6. Dates/timezones, empty/error states, keyboard navigation, long Vietnamese text, and responsive layout are verified.
-7. No score, salary, account identity, weekly delta, or progress chart appears without its own real data source and definition.
+Local acceptance still requires running the existing checks and reviewing keyboard/dialog focus, unsaved-change guards, loading/storage failures, long Vietnamese text, narrow layouts, date handling, restart persistence, and migration failure recovery. Back up the database with the app closed before first running this version. See [implementation evidence](../verification/spec-003.md).
 
 ## Out of scope and retained future requirements
 
@@ -77,6 +50,3 @@ CV intake, AI-provider configuration, fit/ATS scoring, CV tailoring, question ge
 
 For the later mock-interview feature, preserve the user's requirement for two question sources: developer-supplied built-in common questions available by default, and personal questions users can add, edit, and delete. Users can practice questions from either source and retain editable STAR answers. Built-in content must remain separate so app updates do not overwrite personal questions or answers. This requirement is not implemented by SPEC-002 or SPEC-003.
 
-## Verification status
-
-Planning document only. No SPEC-003 code, database migration, dashboard, activity timeline, or interview scheduling is implemented in the SPEC-002 change.

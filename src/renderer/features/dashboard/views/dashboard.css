@@ -1,0 +1,87 @@
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gutter-md);
+  margin-bottom: var(--gutter-lg);
+}
+
+.dashboard-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--gutter-md);
+  margin-bottom: var(--gutter-xl);
+}
+
+.dashboard-totals > div,
+.dashboard-card {
+  padding: var(--gutter-lg);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+  background: var(--surface-container-lowest);
+}
+
+.dashboard-totals span,
+.dashboard-totals strong {
+  display: block;
+}
+
+.dashboard-totals span {
+  color: var(--on-surface-variant);
+  font-size: var(--body-sm);
+}
+
+.dashboard-totals strong {
+  margin-top: var(--gutter-sm);
+  font-size: var(--headline-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-card {
+  margin-bottom: var(--gutter-lg);
+}
+
+.dashboard-card h3 {
+  margin: 0 0 var(--gutter-lg);
+}
+
+.dashboard-stages,
+.dashboard-items {
+  list-style: none;
+  display: grid;
+  gap: var(--gutter-md);
+  padding: 0;
+  margin: 0;
+}
+
+.dashboard-stages button,
+.dashboard-items button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-stages button {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gutter-md);
+}
+
+.dashboard-stages progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--secondary);
+}
+
+.dashboard-items button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gutter-xs);
+}
+
+.dashboard-items span {
+  font-size: var(--body-sm);
+  font-weight: 400;
+}

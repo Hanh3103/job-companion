@@ -1,6 +1,6 @@
 # Feature-based Model–View–Presenter architecture
 
-The offline application tracker (SPEC-001 and SPEC-002) is organized by feature, with explicit boundaries between presentation, UI state, privileged operations, and persistence. This is a structural refactor, not a new feature release.
+The offline application tracker (SPEC-001 through SPEC-003) is organized by feature, with explicit boundaries between presentation, UI state, privileged operations, and persistence. Dashboard and activity compose with the existing application workflow.
 
 ## Request flow
 
@@ -73,7 +73,7 @@ src/
 | Views | Markup, labels, accessibility, controlled inputs, rendering feedback | Loading, persistence, SQL, or raw IPC |
 | Presenter | Drafts, selection, filters, loading/error states, save/delete coordination, unsaved-change guards | Electron privileges, SQL, or database paths |
 | Typed client | The frontend adapter to the application bridge | Screen state or business rules |
-| Preload | Four explicit, typed application operations | Generic IPC, SQL, filesystem, or shell APIs |
+| Preload | Four application operations and seven narrow activity operations | Generic IPC, SQL, filesystem, or shell APIs |
 | IPC handlers | Trusted sender checks before parsing, strict payload validation, safe result mapping | JSX, form state, or database queries |
 | Service | Domain validation, identity/timestamps, filtering/ordering, not-found semantics | Electron window state or SQL |
 | Repository interface | Persistence operations needed by the service | Concrete storage dependencies |
@@ -86,10 +86,10 @@ One responsibility per file does not mean one function per file. Closely related
 
 ## Existing contracts and data
 
-- The renderer still receives only list, create, update, and remove through window.applications.
+- window.applications retains list/create/update/remove. window.activity adds dashboard and per-application reads, interview create/update, and entry create/update/remove.
 - The database is still applications.sqlite beneath Electron's app.getPath('userData').
-- The existing version-one applications table and JSON record representation are unchanged. Existing version-one databases require no migration for this refactor.
-- New databases use the existing version-one initialization, not a new schema version.
+- The existing applications table and JSON representation remain unchanged. SPEC-003 upgrades version-one databases to version two without backfilling history.
+- New databases initialize schema version two. See [database migrations](database-migrations.md) for backup and recovery.
 - Empty optional fields, Unicode input, UUID identity, creation/update timestamps, deadline ordering, and strict input validation are retained.
 - Form drafts stay in memory until saving succeeds. Cancel, selection changes, adding another application, and filter changes retain the unsaved-change confirmation flow.
 - Shared CSS tokens and form styles are retained. SPEC-002 adds feature-scoped sidebar, pipeline, and detail layout rules; it does not introduce a second design system.
@@ -108,7 +108,9 @@ The applications presenter owns pipeline/detail/form navigation, the in-session 
 
 Card stage changes use applicationActions.updateApplicationStatus, which strips metadata and validates the full input before calling the existing typed update API. The presenter keeps the saved record until a successful response, then replaces it with the returned canonical record. A synchronous in-flight ref blocks overlapping writes and is read by the close-window guard.
 
-[SPEC-002](specs/002-application-pipeline-and-detail.md) adds no database or IPC capability. [SPEC-003](specs/003-dashboard-and-application-activity.md) is planning only; its activity and scheduling model needs an explicit migration design before implementation.
+[SPEC-002](specs/002-application-pipeline-and-detail.md) added no database or IPC capability. [SPEC-003](specs/003-dashboard-and-application-activity.md) adds separate activity and dashboard feature folders, activity contracts/channels/client/bridge/handlers/service/repository, and shared trusted-handler/error infrastructure. Both services receive the same SQLite connection through their repositories. Application and activity audit writes commit atomically.
+
+The applications presenter coordinates Dashboard/Pipeline/detail/form navigation. Activity owns its editor and exposes only dirty/busy guard state to the parent. Dashboard owns its read snapshot and refresh clock. Activity views reuse shared controls, including DateTimeField, while retaining feature-scoped styles.
 
 ## Adding another feature later
 
@@ -116,7 +118,7 @@ Add a feature folder only when implementing an approved spec. Give it its own vi
 
 Reuse the shared UI controls, design tokens, and safe result conventions. Add narrow contracts and explicit preload operations instead of widening the bridge into a generic executor. Prefer composition and small interfaces; do not introduce inheritance hierarchies or speculative abstractions.
 
-CV handling, AI providers, fit assessment, interview preparation, accounts, sync, packaging, and schema changes are outside this refactor.
+CV handling, AI providers, fit assessment, mock-interview preparation, accounts, sync, and packaging remain separate work.
 
 ## Verification status
 
@@ -131,3 +133,9 @@ No dependencies were installed, no coding environment was started, and no type c
 - [Security contract](security.md)
 - [SPEC-001](specs/001-track-application.md)
 - [Shared design system](../design/DESIGN.md)
+
+## SPEC-003 source verification
+
+The structure listing above retains the application feature detail. New renderer features are activity/{models,presenters,views} and dashboard/{models,presenters,views}; main/features/activity owns its repository contract, SQLite adapter, service, and handlers. preload/activityBridge.ts and shared/contracts/activity*.ts add the narrow activity boundary. shared/time/interviewTime.ts handles wall-time resolution without new dependencies.
+
+Regression source covers schema version two, atomic audit/cascade failures, ownership, restart persistence, timezone policy, and truthful dashboard models. None of the tests, type checks, builds, or runtime flows have been run. See [SPEC-003 evidence](verification/spec-003.md).

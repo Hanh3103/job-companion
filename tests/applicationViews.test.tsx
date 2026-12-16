@@ -87,12 +87,12 @@ test('toolbar exposes the selected view and actual record counts', () => {
   assert.match(markup, /value="Applied" selected=""/);
 });
 
-test('sidebar exposes only the implemented destination, not placeholder dashboard or account actions', () => {
+test('sidebar exposes Dashboard and Pipeline without account actions', () => {
   const markup = renderToStaticMarkup(
-    <AppSidebar isPipelineCurrent isDisabled={false} onPipeline={noAction} />,
+    <AppSidebar isDashboardCurrent={false} isPipelineCurrent isDisabled={false} onDashboard={noAction} onPipeline={noAction} />,
   );
   assert.match(markup, /aria-current="page"/);
   assert.match(markup, /Pipeline/);
-  assert.equal(markup.includes('Dashboard'), false);
+  assert.equal(markup.includes('Dashboard'), true);
   assert.equal(markup.includes('Signed in'), false);
 });
