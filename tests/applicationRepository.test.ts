@@ -40,7 +40,7 @@ test('existing version-one records remain readable and writable without changing
     const updated = service.update(id, { ...input, status: 'Applied' });
     assert.equal(updated.createdAt, createdAt);
     assert.deepEqual(repository.findById(id), updated);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 2);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 3);
 
     const row = database.prepare('SELECT data FROM applications WHERE id=?').get(id);
     assert.equal(typeof row?.data, 'string');

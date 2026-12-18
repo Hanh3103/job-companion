@@ -2,6 +2,8 @@ import { useEffect, useRef, type JSX } from 'react';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
 import { ActivityPanel } from '../../activity/views/ActivityPanel';
+import { BaseCvPage } from '../../cv/views/BaseCvPage';
+import { CvDraftPanel } from '../../cv/views/CvDraftPanel';
 import { useApplicationsPresenter } from '../presenters/useApplicationsPresenter';
 import type { ApplicationStatus } from '../models/applicationPipeline';
 import { PipelineToolbar } from './PipelineToolbar';
@@ -18,15 +20,17 @@ export function ApplicationsPage(): JSX.Element {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousScreen = useRef('pipeline');
   const pendingStatusFocus = useRef<string | null>(null);
-  const isBusy = presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy;
+  const isBusy = presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus
+    || presenter.activityGuard.isBusy || presenter.cvGuard.isBusy;
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
+  const isBaseCv = presenter.screen === 'cv';
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
-  let title = isDashboard ? 'Dashboard' : 'Pipeline';
-  let subtitle = isDashboard ? 'Stored only on this computer'
+  let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : 'Pipeline';
+  let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
     : presenter.applications.length + ' applications · Stored only on this computer';
 
-  if (!isPipeline && !isDashboard) {
+  if (!isPipeline && !isDashboard && !isBaseCv) {
     title = presenter.selectedApplication?.position ?? 'New application';
     subtitle = presenter.selectedApplication?.company ?? 'Create a locally saved application';
   }
@@ -55,13 +59,15 @@ export function ApplicationsPage(): JSX.Element {
         isDashboardCurrent={isDashboard}
         onDashboard={presenter.openDashboard}
         isPipelineCurrent={isPipeline}
+        isBaseCvCurrent={isBaseCv}
         isDisabled={isBusy || presenter.isLoading}
         onPipeline={presenter.returnToPipeline}
+        onBaseCv={presenter.openBaseCv}
       />
       <div className="app-main">
         <header className="pipeline-page-header">
           <div>
-            {!isPipeline && !isDashboard && (
+            {!isPipeline && !isDashboard && !isBaseCv && (
               <button
                 type="button"
                 className="secondary back-to-pipeline"
@@ -100,15 +106,28 @@ export function ApplicationsPage(): JSX.Element {
               onPipeline={presenter.openPipeline}
             />
           )}
+          {isBaseCv && (
+            <BaseCvPage
+              isDisabled={isBusy || presenter.isLoading}
+              onGuardChange={presenter.setCvGuard}
+            />
+          )}
           {isPipeline && (
             <section aria-label="Application pipeline">
               <PipelineToolbar
-                filter={presenter.statusFilter}
+                query={presenter.pipelineQuery}
                 view={presenter.pipelineView}
                 visibleCount={presenter.visibleApplications.length}
                 totalCount={presenter.applications.length}
+                hasActiveFilters={presenter.hasActiveFilters}
                 isDisabled={isBusy || presenter.isLoading || Boolean(presenter.listError)}
-                onFilterChange={presenter.changeStatusFilter}
+                onSearchChange={presenter.changeSearchQuery}
+                onStatusChange={presenter.changeStatusFilter}
+                onWorkModeChange={presenter.changeWorkModeFilter}
+                onLocationCategoryChange={presenter.changeLocationCategoryFilter}
+                onLanguageChange={presenter.changeLanguageFilter}
+                onSortChange={presenter.changeSort}
+                onClearFilters={presenter.clearFilters}
                 onViewChange={presenter.changePipelineView}
               />
               {presenter.statusError && <p className="alert" role="alert">{presenter.statusError}</p>}
@@ -128,11 +147,23 @@ export function ApplicationsPage(): JSX.Element {
               {!presenter.isLoading && !presenter.listError && (
                 <>
                   {presenter.visibleApplications.length === 0 && (
-                    <p className="empty" role="status">
-                      {presenter.applications.length === 0
-                        ? 'No applications yet. Add your first application.'
-                        : 'No applications match this status. Choose All to see every application.'}
-                    </p>
+                    <div className="empty" role="status">
+                      <p>
+                        {presenter.applications.length === 0
+                          ? 'No applications yet. Add your first application.'
+                          : 'No applications match your current search or filters.'}
+                      </p>
+                      {presenter.applications.length > 0 && presenter.hasActiveFilters && (
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={isBusy}
+                          onClick={presenter.clearFilters}
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    </div>
                   )}
                   {presenter.pipelineView === 'board' ? (
                     <ApplicationBoard
@@ -162,6 +193,13 @@ export function ApplicationsPage(): JSX.Element {
                 isDisabled={isBusy}
                 onEdit={presenter.editApplication}
                 onDelete={presenter.requestDelete}
+              />
+              <CvDraftPanel
+                key={'cv-' + presenter.selectedApplication.id}
+                application={presenter.selectedApplication}
+                isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
+                onGuardChange={presenter.setCvGuard}
+                onOpenBaseCv={presenter.openBaseCv}
               />
               <ActivityPanel
                 key={presenter.selectedApplication.id}

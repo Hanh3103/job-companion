@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { statuses } from '../src/shared/contracts/application';
 import {
   buildPipelineColumns,
+  defaultPipelineQuery,
+  hasActivePipelineFilters,
   selectApplications,
 } from '../src/renderer/features/applications/models/applicationPipeline';
 import { makeApplication } from './fixtures/applications';
@@ -52,4 +54,73 @@ test('empty datasets keep an empty six-stage board and an empty list', () => {
   assert.equal(buildPipelineColumns([], 'All').length, 6);
   assert.ok(buildPipelineColumns([], 'All').every((column) => column.applications.length === 0));
   assert.deepEqual(selectApplications([], 'All'), []);
+});
+
+test('search matches company, position, or location case-insensitively with trimming', () => {
+  const matchCompany = makeApplication({ company: 'Northwind Labs', position: 'Backend Engineer', location: 'Hanoi' });
+  const matchPosition = makeApplication({ id: secondId, company: 'Contoso', position: 'Frontend Lead', location: 'Da Nang' });
+  const matchLocation = makeApplication({ id: thirdId, company: 'Fabrikam', position: 'Data Analyst', location: 'Tokyo' });
+  const records = [matchCompany, matchPosition, matchLocation];
+
+  assert.deepEqual(selectApplications(records, { search: '  northwind  ' }), [matchCompany]);
+  assert.deepEqual(selectApplications(records, { search: 'FRONTEND' }), [matchPosition]);
+  assert.deepEqual(selectApplications(records, { search: 'tokyo' }), [matchLocation]);
+  assert.deepEqual(selectApplications(records, { search: '   ' }).length, 3);
+});
+
+test('multi-attribute filters combine with logical AND and detect active state', () => {
+  const target = makeApplication({
+    status: 'Applied',
+    workMode: 'Remote',
+    locationCategory: 'Overseas',
+    requiredLanguages: ['English', 'Japanese'],
+  });
+  const other = makeApplication({
+    id: secondId,
+    status: 'Applied',
+    workMode: 'Onsite',
+    locationCategory: 'Domestic',
+    requiredLanguages: ['Vietnamese'],
+  });
+  const records = [target, other];
+
+  assert.equal(hasActivePipelineFilters(defaultPipelineQuery), false);
+  const query = {
+    ...defaultPipelineQuery,
+    status: 'Applied' as const,
+    workMode: 'Remote' as const,
+    locationCategory: 'Overseas' as const,
+    language: 'Japanese' as const,
+  };
+  assert.equal(hasActivePipelineFilters(query), true);
+  assert.deepEqual(selectApplications(records, query), [target]);
+  assert.deepEqual(buildPipelineColumns(records, query), [{ status: 'Applied', applications: [target] }]);
+});
+
+test('sort orders support updated-desc, applied-desc, and company-asc', () => {
+  const alpha = makeApplication({
+    id: thirdId,
+    company: 'Alpha Corp',
+    position: 'Engineer',
+    appliedDate: '2026-01-05',
+    updatedAt: '2026-01-10T00:00:00.000Z',
+  });
+  const beta = makeApplication({
+    id: secondId,
+    company: 'Beta Studio',
+    position: 'Designer',
+    appliedDate: '',
+    updatedAt: '2026-01-15T00:00:00.000Z',
+  });
+  const gamma = makeApplication({
+    company: 'Gamma Inc',
+    position: 'Architect',
+    appliedDate: '2026-01-20',
+    updatedAt: '2026-01-12T00:00:00.000Z',
+  });
+  const records = [gamma, beta, alpha];
+
+  assert.deepEqual(selectApplications(records, { sort: 'updated-desc' }), [beta, gamma, alpha]);
+  assert.deepEqual(selectApplications(records, { sort: 'applied-desc' }), [gamma, alpha, beta]);
+  assert.deepEqual(selectApplications(records, { sort: 'company-asc' }), [alpha, beta, gamma]);
 });

@@ -9,14 +9,19 @@ const versionTwoSchema = [
   'CREATE INDEX entries_by_application ON application_entries(application_id, created_at, id)',
 ];
 
+const versionThreeSchema = [
+  "CREATE TABLE base_cv (id TEXT PRIMARY KEY NOT NULL CHECK(id='default'), data TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  'CREATE TABLE cv_drafts (application_id TEXT PRIMARY KEY NOT NULL REFERENCES applications(id) ON DELETE CASCADE, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+];
+
 /** Migrations are atomic; existing application rows and timestamps are never rewritten. */
 export function openDatabase(filename: string): DatabaseSync {
   const database = new DatabaseSync(filename);
   try {
     database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
     const row = database.prepare('PRAGMA user_version').get();
-    const version = row?.user_version;
-    if (typeof version !== 'number' || version < 0 || version > 2) {
+    let version = row?.user_version;
+    if (typeof version !== 'number' || version < 0 || version > 3) {
       throw new Error('Unsupported database version');
     }
     if (version < 2) {
@@ -27,6 +32,18 @@ export function openDatabase(filename: string): DatabaseSync {
         }
         for (const statement of versionTwoSchema) database.exec(statement);
         database.exec('PRAGMA user_version=2');
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+      version = 2;
+    }
+    if (version < 3) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        for (const statement of versionThreeSchema) database.exec(statement);
+        database.exec('PRAGMA user_version=3');
         database.exec('COMMIT');
       } catch (error) {
         database.exec('ROLLBACK');

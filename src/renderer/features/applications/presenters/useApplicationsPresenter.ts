@@ -13,11 +13,18 @@ import type { ActivityGuard } from '../../activity/presenters/useActivityPresent
 import { updateApplicationStatus } from '../applicationActions';
 import {
   buildPipelineColumns,
+  defaultPipelineQuery,
+  hasActivePipelineFilters,
   selectApplications,
   type ApplicationScreen,
   type ApplicationStatus,
+  type LanguageFilter,
+  type LocationCategoryFilter,
   type PipelineColumn,
+  type PipelineQuery,
+  type PipelineSort,
   type PipelineView,
+  type WorkModeFilter,
 } from '../models/applicationPipeline';
 
 export type ChangeApplicationField = <TField extends keyof ApplicationInput>(
@@ -28,14 +35,19 @@ export type ChangeApplicationField = <TField extends keyof ApplicationInput>(
 export interface ApplicationsPresenter {
   activityGuard: ActivityGuard;
   setActivityGuard: (guard: ActivityGuard) => void;
+  cvGuard: ActivityGuard;
+  setCvGuard: (guard: ActivityGuard) => void;
   openDashboard: () => void;
+  openBaseCv: () => void;
   openPipeline: (filter: StatusFilter) => void;
   applications: Application[];
   visibleApplications: Application[];
   pipelineColumns: PipelineColumn[];
   pipelineView: PipelineView;
   screen: ApplicationScreen;
+  pipelineQuery: PipelineQuery;
   statusFilter: StatusFilter;
+  hasActiveFilters: boolean;
   selectedApplication: Application | null;
   formValues: ApplicationInput;
   fieldErrors: Record<string, string>;
@@ -52,7 +64,13 @@ export interface ApplicationsPresenter {
   isDiscardDialogOpen: boolean;
   isDeleteDialogOpen: boolean;
   loadApplications: () => Promise<void>;
+  changeSearchQuery: (search: string) => void;
   changeStatusFilter: (filter: StatusFilter) => void;
+  changeWorkModeFilter: (workMode: WorkModeFilter) => void;
+  changeLocationCategoryFilter: (locationCategory: LocationCategoryFilter) => void;
+  changeLanguageFilter: (language: LanguageFilter) => void;
+  changeSort: (sort: PipelineSort) => void;
+  clearFilters: () => void;
   changePipelineView: (view: PipelineView) => void;
   returnToPipeline: () => void;
   addApplication: () => void;
@@ -77,7 +95,7 @@ export function useApplicationsPresenter(
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
   const [screen, setScreen] = useState<ApplicationScreen>('dashboard');
   const [pipelineView, setPipelineView] = useState<PipelineView>('board');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
+  const [pipelineQuery, setPipelineQuery] = useState<PipelineQuery>(defaultPipelineQuery);
   const [formValues, setFormValues] = useState<ApplicationInput>(emptyApplication);
   const [savedFormValues, setSavedFormValues] = useState<ApplicationInput>(emptyApplication);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -93,17 +111,25 @@ export function useApplicationsPresenter(
   const [statusError, setStatusError] = useState('');
   const [notice, setNotice] = useState('');
   const [activityGuard, setActivityGuardState] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
-  const childGuard = useRef<ActivityGuard>({ isBusy: false, isDirty: false });
+  const [cvGuard, setCvGuardState] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
+  const activityGuardRef = useRef<ActivityGuard>({ isBusy: false, isDirty: false });
+  const cvGuardRef = useRef<ActivityGuard>({ isBusy: false, isDirty: false });
   const setActivityGuard = useCallback((guard: ActivityGuard): void => {
-    childGuard.current = guard;
+    activityGuardRef.current = guard;
     setActivityGuardState(guard);
   }, []);
+  const setCvGuard = useCallback((guard: ActivityGuard): void => {
+    cvGuardRef.current = guard;
+    setCvGuardState(guard);
+  }, []);
+  const isChildBusy = (): boolean => activityGuardRef.current.isBusy || cvGuardRef.current.isBusy;
+  const isChildDirty = (): boolean => activityGuardRef.current.isDirty || cvGuardRef.current.isDirty;
   const isRequestInFlight = useRef(false);
   const isLoadInFlight = useRef(false);
   const hasUnsavedChanges = screen === 'form'
     && JSON.stringify(formValues) !== JSON.stringify(savedFormValues);
   const isChangingStatus = updatingApplicationId !== null;
-  const isBusy = isSaving || isDeleting || isChangingStatus || activityGuard.isBusy;
+  const isBusy = isSaving || isDeleting || isChangingStatus || activityGuard.isBusy || cvGuard.isBusy;
 
   const loadApplications = useCallback(async (): Promise<void> => {
     if (isLoadInFlight.current || isRequestInFlight.current) return;
@@ -132,7 +158,7 @@ export function useApplicationsPresenter(
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent): void {
-      if (hasUnsavedChanges || childGuard.current.isDirty || childGuard.current.isBusy
+      if (hasUnsavedChanges || isChildDirty() || isChildBusy()
         || isRequestInFlight.current || isBusy) {
         event.preventDefault();
         event.returnValue = '';
@@ -142,18 +168,19 @@ export function useApplicationsPresenter(
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges, isBusy]);
 
+  const hasActiveFilters = hasActivePipelineFilters(pipelineQuery);
   const visibleApplications = useMemo(
-    () => selectApplications(applications, statusFilter),
-    [applications, statusFilter],
+    () => selectApplications(applications, pipelineQuery),
+    [applications, pipelineQuery],
   );
   const pipelineColumns = useMemo(
-    () => buildPipelineColumns(applications, statusFilter),
-    [applications, statusFilter],
+    () => buildPipelineColumns(applications, pipelineQuery),
+    [applications, pipelineQuery],
   );
 
   function guardUnsavedChanges(action: () => void): void {
-    if (isRequestInFlight.current || isLoadInFlight.current || childGuard.current.isBusy) return;
-    if (hasUnsavedChanges || childGuard.current.isDirty) {
+    if (isRequestInFlight.current || isLoadInFlight.current || isChildBusy()) return;
+    if (hasUnsavedChanges || isChildDirty()) {
       setPendingAction({ execute: action });
       return;
     }
@@ -197,7 +224,7 @@ export function useApplicationsPresenter(
   }
 
   async function saveApplication(): Promise<void> {
-    if (isRequestInFlight.current || childGuard.current.isBusy || screen !== 'form') return;
+    if (isRequestInFlight.current || isChildBusy() || screen !== 'form') return;
     const validation = applicationInput.safeParse(formValues);
 
     if (!validation.success) {
@@ -241,7 +268,7 @@ export function useApplicationsPresenter(
   }
 
   async function changeApplicationStatus(id: string, status: ApplicationStatus): Promise<void> {
-    if (isRequestInFlight.current || isLoadInFlight.current || childGuard.current.isBusy || screen !== 'pipeline') return;
+    if (isRequestInFlight.current || isLoadInFlight.current || isChildBusy() || screen !== 'pipeline') return;
     const application = applications.find((record) => record.id === id);
     if (!application || application.status === status) return;
 
@@ -269,7 +296,7 @@ export function useApplicationsPresenter(
   }
 
   async function confirmDelete(): Promise<void> {
-    if (!selectedApplication || isRequestInFlight.current || childGuard.current.isBusy) return;
+    if (!selectedApplication || isRequestInFlight.current || isChildBusy()) return;
     isRequestInFlight.current = true;
     setIsDeleting(true);
     setDeleteError('');
@@ -311,12 +338,16 @@ export function useApplicationsPresenter(
   return {
     activityGuard,
     setActivityGuard,
+    cvGuard,
+    setCvGuard,
     applications,
     visibleApplications,
     pipelineColumns,
     pipelineView,
     screen,
-    statusFilter,
+    pipelineQuery,
+    statusFilter: pipelineQuery.status,
+    hasActiveFilters,
     selectedApplication,
     formValues,
     fieldErrors,
@@ -337,12 +368,36 @@ export function useApplicationsPresenter(
       setScreen('dashboard');
       setStatusError('');
     }),
+    openBaseCv: () => guardUnsavedChanges(() => {
+      setScreen('cv');
+      setStatusError('');
+    }),
     openPipeline: (filter) => guardUnsavedChanges(() => {
-      setStatusFilter(filter);
+      setPipelineQuery((previous) => ({ ...defaultPipelineQuery, sort: previous.sort, status: filter }));
       setScreen('pipeline');
       setStatusError('');
     }),
-    changeStatusFilter: (filter) => guardUnsavedChanges(() => setStatusFilter(filter)),
+    changeSearchQuery: (search) => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...previous, search }));
+    }),
+    changeStatusFilter: (status) => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...previous, status }));
+    }),
+    changeWorkModeFilter: (workMode) => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...previous, workMode }));
+    }),
+    changeLocationCategoryFilter: (locationCategory) => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...previous, locationCategory }));
+    }),
+    changeLanguageFilter: (language) => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...previous, language }));
+    }),
+    changeSort: (sort) => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...previous, sort }));
+    }),
+    clearFilters: () => guardUnsavedChanges(() => {
+      setPipelineQuery((previous) => ({ ...defaultPipelineQuery, sort: previous.sort }));
+    }),
     changePipelineView: (view) => guardUnsavedChanges(() => setPipelineView(view)),
     returnToPipeline: () => guardUnsavedChanges(() => {
       setScreen('pipeline');
@@ -363,7 +418,7 @@ export function useApplicationsPresenter(
       setScreen(selectedApplication ? 'details' : 'pipeline');
     }),
     requestDelete: () => {
-      if (!selectedApplication || isRequestInFlight.current || childGuard.current.isBusy) return;
+      if (!selectedApplication || isRequestInFlight.current || isChildBusy()) return;
       setDeleteError('');
       setIsDeleteDialogOpen(true);
     },

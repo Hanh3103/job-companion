@@ -12,8 +12,12 @@ const databaseRow = z.object({
 
 function decodeApplication(row: unknown): Application {
   const record = databaseRow.parse(row);
+  const parsed: unknown = JSON.parse(record.data);
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && 'status' in parsed && parsed.status === 'Saved') {
+    parsed.status = 'Wishlist';
+  }
   return {
-    ...applicationInput.parse(JSON.parse(record.data)),
+    ...applicationInput.parse(parsed),
     id: record.id,
     createdAt: record.created_at,
     updatedAt: record.updated_at,

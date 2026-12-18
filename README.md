@@ -12,7 +12,8 @@ Written without installing dependencies, compiling, launching Electron, running 
 2. Run `npm install`. Review and pin resolved dependency versions, then commit the generated package-lock.json before sharing.
 3. Run `npm run typecheck` and `npm test`.
 4. Run `npm start` to build and launch the desktop app.
-5. Run `npm run package` for an unpacked Windows app under out/. This does not create or sign an installer.
+5. For development, run `npm run dev` to watch renderer (`vite build --watch`), main, and preload/shared files (`esbuild --watch`). Renderer edits reload the Electron window in place (`--dev-reload`) without opening any localhost network server or weakening CSP/session restrictions; main, preload, or shared contract edits automatically restart the Electron process. (`--dev-reload` is ignored in packaged builds.)
+6. Run `npm run package` for an unpacked Windows app under out/. This does not create or sign an installer.
 
 Dependency tags use latest because no installation or compatibility resolution was performed. Pin versions after local verification; no lockfile has been fabricated. Electron must provide the built-in node:sqlite module. No external database binary, fonts, icons, or runtime CDN is required by the source.
 

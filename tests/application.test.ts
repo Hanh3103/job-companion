@@ -10,6 +10,7 @@ import './interviewTime.test';
 import './activityStorage.test';
 import './dashboard.test';
 import './activityViews.test';
+import './cv.test';
 
 function validApplication() {
   return { ...emptyApplication(), position: 'Nhân viên đấu thầu', company: 'Công ty mẫu' };
@@ -17,7 +18,7 @@ function validApplication() {
 
 test('minimal application preserves Unicode and Saved default', () => {
   const result = applicationInput.parse(validApplication());
-  assert.equal(result.status, 'Saved');
+  assert.equal(result.status, 'Wishlist');
   assert.equal(result.position, 'Nhân viên đấu thầu');
 });
 

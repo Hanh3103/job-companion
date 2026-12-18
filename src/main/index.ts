@@ -11,12 +11,16 @@ import { configureSession } from './infrastructure/security/configureSession';
 import { SqliteActivityRepository } from './features/activity/sqliteActivityRepository';
 import { ActivityService } from './features/activity/activityService';
 import { registerActivityHandlers } from './features/activity/activityHandlers';
+import { SqliteCvRepository } from './features/cv/sqliteCvRepository';
+import { CvService } from './features/cv/cvService';
+import { registerCvHandlers } from './features/cv/cvHandlers';
 
 let applicationWindow: BrowserWindow | null = null;
 let database: DatabaseSync | undefined;
 let removeHandlers: (() => void) | undefined;
 const rendererPath = path.join(__dirname, '../renderer/index.html');
 const rendererUrl = pathToFileURL(rendererPath).href;
+const isDevReloadEnabled = !app.isPackaged && process.argv.includes('--dev-reload');
 
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   if (!applicationWindow || !event.senderFrame) return false;
@@ -33,11 +37,15 @@ async function initializeApplication(): Promise<void> {
     database = openDatabase(path.join(app.getPath('userData'), 'applications.sqlite'));
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
+    const cvRepository = new SqliteCvRepository(database);
     const service = new ApplicationService(repository, activityRepository);
     const activity = new ActivityService(repository, activityRepository);
+    const cv = new CvService(repository, cvRepository);
     const removeApplications = registerApplicationHandlers(service, isTrustedSender);
     const removeActivity = registerActivityHandlers(activity, isTrustedSender);
+    const removeCv = registerCvHandlers(cv, isTrustedSender);
     removeHandlers = () => {
+      removeCv();
       removeActivity();
       removeApplications();
     };
@@ -45,6 +53,14 @@ async function initializeApplication(): Promise<void> {
     applicationWindow = createApplicationWindow();
     applicationWindow.on('closed', () => { applicationWindow = null; });
     await applicationWindow.loadFile(rendererPath);
+
+    if (isDevReloadEnabled) {
+      process.on('message', (message) => {
+        if (message === 'reload' && applicationWindow && !applicationWindow.isDestroyed()) {
+          applicationWindow.webContents.reloadIgnoringCache();
+        }
+      });
+    }
   } catch {
     dialog.showErrorBox(
       'Cannot start Job Companion',

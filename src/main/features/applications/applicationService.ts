@@ -87,7 +87,7 @@ export class ApplicationService {
   remove(id: string): null {
     const validatedId = applicationId.parse(id);
     return this.history.transaction(() => {
-      // Foreign-key cascades remove this application's history, entries, and interviews together.
+      // Foreign-key cascades remove this application's history, activity, and CV draft together.
       if (!this.repository.remove(validatedId)) throw new ApplicationNotFoundError();
       return null;
     });

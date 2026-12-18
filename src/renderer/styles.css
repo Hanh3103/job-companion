@@ -4,7 +4,7 @@
 :root { font-family: var(--font-body); font-size: var(--body-md); line-height: 1.5; color: var(--on-surface); background: var(--surface); color-scheme: light; }
 body { margin: 0; min-width: 320px; }
 button, input, select, textarea { font: inherit; }
-button { cursor: pointer; border: 1px solid transparent; border-radius: var(--radius); padding: var(--gutter-sm) var(--gutter-lg); background: var(--primary); color: var(--on-primary); font-size: var(--label-lg); font-weight: 600; line-height: 20px; min-height: 38px; }
+button { cursor: pointer; border: 1px solid transparent; border-radius: var(--radius); padding: 6px 14px; background: var(--primary); color: var(--on-primary); font-size: var(--body-sm); font-weight: 600; line-height: 20px; min-height: 34px; }
 button:hover:not(:disabled) { background: var(--primary-container); color: var(--on-primary-container); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 button.secondary { background: var(--surface-container-lowest); color: var(--on-surface); border-color: var(--outline-variant); }
@@ -13,7 +13,7 @@ button.danger { background: var(--error); color: var(--on-error); }
 button.danger:hover:not(:disabled) { background: var(--on-error-container); color: var(--on-error); }
 button.danger.secondary { background: var(--surface-container-lowest); color: var(--error); border-color: var(--outline-variant); }
 button.danger.secondary:hover:not(:disabled) { background: var(--error-container); color: var(--on-error-container); }
-:focus-visible { outline: 3px solid var(--secondary); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
 h1, h2 { font-family: var(--font-heading); }
 h1 { font-size: var(--headline-md); line-height: 26px; letter-spacing: -.2px; font-weight: 600; margin: 0; }
 h2 { font-size: var(--headline-md); line-height: 26px; letter-spacing: -.2px; font-weight: 600; margin: 0 0 var(--gutter-sm); }
@@ -26,7 +26,7 @@ aside { min-width: 0; background: var(--surface-container-lowest); border-right:
 .filter { padding: var(--gutter-lg); background: var(--surface-container-low); }
 .sort-hint { display: block; padding: var(--gutter-xs) var(--gutter-lg); font-size: var(--label-sm); font-weight: 500; line-height: 15px; letter-spacing: .2px; color: var(--on-surface-variant); background: var(--surface-container); border-block: 1px solid var(--outline-variant); font-variant-numeric: tabular-nums; }
 label { display: flex; flex-direction: column; gap: var(--gutter-xs); font-size: var(--label-md); line-height: 16px; letter-spacing: .1px; font-weight: 600; min-width: 0; }
-input, select, textarea { width: 100%; min-width: 0; background: var(--surface-container-lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: var(--gutter-sm) var(--gutter-md); color: var(--on-surface); font-family: var(--font-body); font-size: var(--body-md); line-height: 21px; letter-spacing: normal; }
+input, select, textarea { width: 100%; min-width: 0; background: var(--surface-container-lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius); padding: 7px 11px; color: var(--on-surface); font-family: var(--font-body); font-size: var(--body-sm); line-height: 20px; letter-spacing: normal; }
 input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: var(--outline); }
 input:focus, select:focus, textarea:focus { border-color: var(--secondary); }
 input[type='date'], #applicationLink { font-family: var(--font-mono); font-size: var(--mono-sm); line-height: 18px; font-variant-numeric: tabular-nums; }
@@ -45,7 +45,7 @@ input[aria-invalid='true'], select[aria-invalid='true'], textarea[aria-invalid='
 .row-meta { text-align: right; flex-shrink: 0; max-width: 42%; }
 .row-meta small { font-family: var(--font-mono); font-size: var(--mono-sm); line-height: 18px; font-variant-numeric: tabular-nums; }
 .badge { display: inline-block; border-radius: var(--radius-full); padding: 2px var(--gutter-sm); font-size: var(--label-sm); line-height: 15px; font-weight: 500; background: var(--surface-container-high); color: var(--on-surface-variant); }
-.status-saved { background: var(--surface-container); color: var(--on-surface); }
+.status-wishlist { background: var(--surface-container); color: var(--on-surface); }
 .status-applied { background: var(--info-container); color: var(--on-info-container); }
 .status-interviewing { background: var(--warning-container); color: var(--on-warning-container); }
 .status-offer { background: var(--success-container); color: var(--on-success-container); }

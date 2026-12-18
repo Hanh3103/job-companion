@@ -5,6 +5,7 @@ import { statuses } from '../src/shared/contracts/application';
 import { buildPipelineColumns } from '../src/renderer/features/applications/models/applicationPipeline';
 import { ApplicationBoard } from '../src/renderer/features/applications/views/ApplicationBoard';
 import { ApplicationList } from '../src/renderer/features/applications/views/ApplicationList';
+import { defaultPipelineQuery } from '../src/renderer/features/applications/models/applicationPipeline';
 import { ApplicationDetails } from '../src/renderer/features/applications/views/ApplicationDetails';
 import { PipelineToolbar } from '../src/renderer/features/applications/views/PipelineToolbar';
 import { AppSidebar } from '../src/renderer/components/layout/AppSidebar';
@@ -70,21 +71,30 @@ test('details preserve Unicode, show optional blanks, and escape untrusted text'
   }
 });
 
-test('toolbar exposes the selected view and actual record counts', () => {
+test('toolbar exposes the selected view, filters, and actual record counts', () => {
   const markup = renderToStaticMarkup(
     <PipelineToolbar
-      filter="Applied"
+      query={{ ...defaultPipelineQuery, status: 'Applied', workMode: 'Remote' }}
       view="list"
       visibleCount={2}
       totalCount={5}
+      hasActiveFilters
       isDisabled={false}
-      onFilterChange={noAction}
+      onSearchChange={noAction}
+      onStatusChange={noAction}
+      onWorkModeChange={noAction}
+      onLocationCategoryChange={noAction}
+      onLanguageChange={noAction}
+      onSortChange={noAction}
+      onClearFilters={noAction}
       onViewChange={noAction}
     />,
   );
   assert.match(markup, /2 of 5 applications/);
   assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.match(markup, /value="Applied" selected=""/);
+  assert.match(markup, /value="Remote" selected=""/);
+  assert.match(markup, /Clear filters/);
 });
 
 test('sidebar exposes Dashboard and Pipeline without account actions', () => {

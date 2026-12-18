@@ -48,7 +48,7 @@ test('service filters status and sorts deadlines with missing dates last', () =>
   const repository = memoryRepository([
     application({ id: secondId, status: 'Applied', deadline: '' }),
     application({ status: 'Applied', deadline: '2026-02-01' }),
-    application({ id: '00000000-0000-4000-8000-000000000003', status: 'Saved', deadline: '2026-01-01' }),
+    application({ id: '00000000-0000-4000-8000-000000000003', status: 'Wishlist', deadline: '2026-01-01' }),
   ]);
   const service = createService(repository);
   assert.deepEqual(service.list('Applied').map((record) => record.id), [applicationId, secondId]);

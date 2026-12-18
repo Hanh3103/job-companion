@@ -35,13 +35,13 @@ test('stage updates send the full strict input without identity or timestamps', 
   assert.equal(Object.hasOwn(calls[0]?.input ?? {}, 'createdAt'), false);
   assert.equal(Object.hasOwn(calls[0]?.input ?? {}, 'updatedAt'), false);
   assert.deepEqual(result, { ok: true, data: saved });
-  assert.equal(original.status, 'Saved');
+  assert.equal(original.status, 'Wishlist');
 });
 
 test('selecting the saved stage does not write', async () => {
   const original = makeApplication();
   const client = clientWithUpdate(async () => { throw new Error('Must not write'); });
-  assert.deepEqual(await updateApplicationStatus(client, original, 'Saved'), { ok: true, data: original });
+  assert.deepEqual(await updateApplicationStatus(client, original, 'Wishlist'), { ok: true, data: original });
 });
 
 test('denied, validation, not-found, and storage failures retain the original record', async () => {
@@ -50,7 +50,7 @@ test('denied, validation, not-found, and storage failures retain the original re
     const failure = { ok: false, code, message: 'Simulated safe error' } as const;
     const client = clientWithUpdate(async () => failure);
     assert.deepEqual(await updateApplicationStatus(client, original, 'Offer'), failure);
-    assert.equal(original.status, 'Saved');
+    assert.equal(original.status, 'Wishlist');
     assert.equal(buildPipelineColumns([original], 'All')[0]?.applications.length, 1);
   }
 });
@@ -59,7 +59,7 @@ test('transport errors reject without mutating the saved record', async () => {
   const original = makeApplication();
   const client = clientWithUpdate(async () => { throw new Error('Simulated transport failure'); });
   await assert.rejects(updateApplicationStatus(client, original, 'Applied'), /Simulated transport failure/);
-  assert.equal(original.status, 'Saved');
+  assert.equal(original.status, 'Wishlist');
 });
 
 test('a successful move changes grouping and can remove a record from the active filter', async () => {
@@ -67,7 +67,7 @@ test('a successful move changes grouping and can remove a record from the active
   const saved: Application = { ...original, status: 'Rejected' };
   const result = await updateApplicationStatus(clientWithUpdate(async () => ({ ok: true, data: saved })), original, 'Rejected');
   assert.ok(result.ok);
-  assert.equal(buildPipelineColumns([result.data], 'Saved')[0]?.applications.length, 0);
+  assert.equal(buildPipelineColumns([result.data], 'Wishlist')[0]?.applications.length, 0);
   assert.equal(buildPipelineColumns([result.data], 'Rejected')[0]?.applications.length, 1);
 });
 

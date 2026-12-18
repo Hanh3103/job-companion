@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const statuses = ['Saved', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'] as const;
+export const statuses = ['Wishlist', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'] as const;
 export const locationCategories = ['Domestic', 'Overseas'] as const;
 export const workModes = ['Remote', 'Onsite', 'Hybrid'] as const;
 export const submissionRoutes = ['Company HR portal', 'Third-party recruitment site'] as const;
@@ -79,7 +79,7 @@ export function emptyApplication(): ApplicationInput {
   return {
     position: '',
     company: '',
-    status: 'Saved',
+    status: 'Wishlist',
     location: '',
     locationCategory: '',
     workMode: '',

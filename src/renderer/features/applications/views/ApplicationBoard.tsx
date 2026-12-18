@@ -27,10 +27,13 @@ export function ApplicationBoard({
           aria-labelledby={'stage-heading-' + column.status}
         >
           <header className="pipeline-column-heading">
-            <h2 id={'stage-heading-' + column.status}>{column.status}</h2>
-            <span className="count" aria-label={column.applications.length + ' applications'}>
-              {column.applications.length}
-            </span>
+            <div className="pipeline-column-title">
+              <span className={'stage-dot status-dot-' + column.status.toLowerCase()} aria-hidden="true" />
+              <h2 id={'stage-heading-' + column.status}>{column.status}</h2>
+              <span className="count" aria-label={column.applications.length + ' applications'}>
+                {column.applications.length}
+              </span>
+            </div>
           </header>
           {column.applications.length === 0 ? (
             <p className="pipeline-column-empty">No applications</p>
