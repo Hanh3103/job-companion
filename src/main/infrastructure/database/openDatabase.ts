@@ -1,4 +1,5 @@
 import { migratePipelineStatuses } from './pipelineMigration';
+import { migrateResumeLibrary } from './resumeLibraryMigration';
 import { DatabaseSync } from 'node:sqlite';
 
 const versionTwoSchema = [
@@ -22,7 +23,7 @@ export function openDatabase(filename: string): DatabaseSync {
     database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
     const row = database.prepare('PRAGMA user_version').get();
     let version = row?.user_version;
-    if (typeof version !== 'number' || version < 0 || version > 6) {
+    if (typeof version !== 'number' || version < 0 || version > 7) {
       throw new Error('Unsupported database version');
     }
     if (version < 2) {
@@ -77,6 +78,17 @@ export function openDatabase(filename: string): DatabaseSync {
         database.exec('PRAGMA user_version=6');
         database.exec('COMMIT');
       } catch (error) { database.exec('ROLLBACK'); throw error; }
+    }
+    if (version < 7) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        migrateResumeLibrary(database);
+        database.exec('PRAGMA user_version=7');
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
     }
     return database;
   } catch (error) {

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Application } from '../../../../shared/contracts/application';
+import type { MasterResume, MasterSummary, ResumeLibraryApi } from '../../../../shared/contracts/resumeLibrary';
+import { resumeLibraryClient } from '../resumeLibraryClient';
 import {
   cvDraftInput,
   emptyCvDraft,
@@ -13,6 +15,15 @@ import { assessCvFit, type CvFitAssessment } from '../models/cvFitAssessment';
 import { cvClient } from '../cvClient';
 
 export interface CvDraftPresenter {
+  selectedMaster: MasterResume | null;
+  masterOptions: MasterSummary[];
+  isSelectingMaster: boolean;
+  isLoadingMaster: boolean;
+  reloadMasterSelection: () => Promise<void>;
+  isMasterUnconfirmed: boolean;
+  selectionError: string;
+  masterOptionsError: string;
+  selectMaster: (id: string | null) => Promise<void>;
   draft: CvDraft | null;
   baseCv: BaseCv | null;
   fitAssessment: CvFitAssessment | null;
@@ -45,7 +56,15 @@ export function useCvDraftPresenter(
   application: Application,
   onGuardChange?: (guard: ActivityGuard) => void,
   client: CvApi = cvClient,
+  library: ResumeLibraryApi = resumeLibraryClient,
 ): CvDraftPresenter {
+  const [selectedMaster, setSelectedMaster] = useState<MasterResume | null>(null);
+  const [masterOptions, setMasterOptions] = useState<MasterSummary[]>([]);
+  const [isSelectingMaster, setIsSelectingMaster] = useState(false);
+  const [isLoadingMaster, setIsLoadingMaster] = useState(true);
+  const [isMasterUnconfirmed, setIsMasterUnconfirmed] = useState(false);
+  const [selectionError, setSelectionError] = useState('');
+  const [masterOptionsError, setMasterOptionsError] = useState('');
   const [draft, setDraft] = useState<CvDraft | null>(null);
   const [baseCv, setBaseCv] = useState<BaseCv | null>(null);
   const [fitAssessment, setFitAssessment] = useState<CvFitAssessment | null>(null);
@@ -64,8 +83,10 @@ export function useCvDraftPresenter(
   const [deleteError, setDeleteError] = useState('');
   const [notice, setNotice] = useState('');
   const isBusyRef = useRef(false);
-  const isBusy = isSaving || isDeleting;
-  const isDirty = isEditing && JSON.stringify(formValues) !== JSON.stringify(savedSnapshot);
+  const draftRead = useRef(0);
+  const masterRead = useRef(0);
+  const isBusy = isSaving || isDeleting || isSelectingMaster || isLoading || isLoadingMaster;
+  const isDirty = isMasterUnconfirmed || (isEditing && JSON.stringify(formValues) !== JSON.stringify(savedSnapshot));
 
   useEffect(() => {
     onGuardChange?.({ isBusy, isDirty });
@@ -76,49 +97,85 @@ export function useCvDraftPresenter(
   }, [onGuardChange]);
 
   const load = useCallback(async (): Promise<void> => {
+    const generation = ++draftRead.current;
     setIsLoading(true);
     setLoadError('');
     try {
-      const [draftResult, baseResult] = await Promise.all([
-        client.getDraft(application.id),
-        client.getBaseCv(),
-      ]);
-      if (!draftResult.ok) {
-        setLoadError(draftResult.message);
-        return;
-      }
-      if (!baseResult.ok) {
-        setLoadError(baseResult.message);
-        return;
-      }
-      setDraft(draftResult.data);
-      setBaseCv(baseResult.data);
-      setFitAssessment(null);
+      const result = await client.getDraft(application.id);
+      if (generation !== draftRead.current) return;
+      if (!result.ok) { setLoadError(result.message); return; }
+      setDraft(result.data);
       setIsEditing(false);
-      if (draftResult.data) {
+      if (result.data) {
         const snapshot: CvDraftInput = {
-          title: draftResult.data.title,
-          targetRole: draftResult.data.targetRole,
-          language: draftResult.data.language,
-          content: draftResult.data.content,
-          notes: draftResult.data.notes,
+          title: result.data.title, targetRole: result.data.targetRole, language: result.data.language,
+          content: result.data.content, notes: result.data.notes,
         };
         setFormValues(snapshot);
         setSavedSnapshot(snapshot);
       }
     } catch {
-      setLoadError('Cannot load CV draft. Retry to reconnect to local storage.');
+      if (generation === draftRead.current) setLoadError('Cannot load the saved CV draft. Retry loading it.');
     } finally {
-      setIsLoading(false);
+      if (generation === draftRead.current) setIsLoading(false);
     }
   }, [application.id, client]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const reloadMasterSelection = useCallback(async (): Promise<void> => {
+    const generation = ++masterRead.current;
+    setIsLoadingMaster(true);
+    setSelectionError('');
+    setMasterOptionsError('');
+    const unavailable = () => ({ ok: false as const, code: 'STORAGE' as const, message: 'Cannot load saved masters. Retry loading the selection.' });
+    try {
+      const [selection, options] = await Promise.all([
+        library.getSelection(application.id).catch(unavailable),
+        library.listMasters().catch(unavailable),
+      ]);
+      if (generation !== masterRead.current) return;
+      if (options.ok) setMasterOptions(options.data);
+      if (selection.ok) {
+        setSelectedMaster(selection.data);
+        setBaseCv(selection.data ? { content: selection.data.text, notes: selection.data.notes, updatedAt: selection.data.updatedAt } : null);
+        setFitAssessment(null);
+        setIsMasterUnconfirmed(false);
+      }
+      if (!selection.ok) setSelectionError(selection.message);
+      if (!options.ok) setMasterOptionsError(options.message);
+    } catch {
+      if (generation === masterRead.current) setSelectionError('Cannot load saved masters. Your draft editor is unchanged; retry loading the selection.');
+    } finally {
+      if (generation === masterRead.current) setIsLoadingMaster(false);
+    }
+  }, [application.id, library]);
+
+  useEffect(() => { void load(); return () => { draftRead.current += 1; }; }, [load]);
+  useEffect(() => { void reloadMasterSelection(); return () => { masterRead.current += 1; }; }, [reloadMasterSelection]);
+
+  async function selectMaster(id: string | null): Promise<void> {
+    if (isBusyRef.current || isLoading || isLoadingMaster || isEditing || isMasterUnconfirmed || selectionError) return;
+    isBusyRef.current = true;
+    setIsSelectingMaster(true);
+    setSelectionError('');
+    setIsMasterUnconfirmed(true);
+    setFitAssessment(null);
+    try {
+      const result = await library.select({ applicationId: application.id, masterId: id });
+      if (!result.ok) { setSelectionError(result.message); return; }
+      setSelectedMaster(result.data);
+      setBaseCv(result.data ? { content: result.data.text, notes: result.data.notes, updatedAt: result.data.updatedAt } : null);
+      setIsMasterUnconfirmed(false);
+      setNotice(result.data ? 'Master selection saved. Existing draft and upload are unchanged.' : 'Master selection cleared. Existing draft and upload are unchanged.');
+    } catch {
+      setSelectionError('The selection could not be confirmed. Reload the saved selection before continuing.');
+    } finally {
+      isBusyRef.current = false;
+      setIsSelectingMaster(false);
+    }
+  }
 
   function runFitAssessment(): void {
-    if (!baseCv || !baseCv.content.trim()) return;
+    if (isMasterUnconfirmed || isSelectingMaster || isLoadingMaster || selectionError || !baseCv || !baseCv.content.trim()) return;
     setFitAssessment(assessCvFit(baseCv, application));
   }
 
@@ -234,6 +291,15 @@ export function useCvDraftPresenter(
   }
 
   return {
+    selectedMaster,
+    masterOptions,
+    isSelectingMaster,
+    isLoadingMaster,
+    reloadMasterSelection,
+    isMasterUnconfirmed,
+    selectionError,
+    masterOptionsError,
+    selectMaster,
     draft,
     baseCv,
     fitAssessment,

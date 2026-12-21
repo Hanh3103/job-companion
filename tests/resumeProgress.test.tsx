@@ -64,15 +64,16 @@ test('version five migration preserves files, master text, application rows, and
     db.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Keep text', notes: '' }), app.updatedAt);
     const applications = db.prepare('SELECT * FROM applications').all();
     const events = db.prepare('SELECT * FROM application_events').all();
-    const files = db.prepare('SELECT * FROM resume_files ORDER BY id').all();
+    const files = db.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all();
     const master = db.prepare('SELECT * FROM base_cv').all();
-    db.exec('DROP TABLE resume_progress; PRAGMA user_version=5');
+    db.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE resume_progress; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=5');
     const upgraded = openDatabase(filename);
     try {
-      assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, 6);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, 7);
       assert.deepEqual(upgraded.prepare('SELECT * FROM applications').all(), applications);
       assert.deepEqual(upgraded.prepare('SELECT * FROM application_events').all(), events);
-      assert.deepEqual(upgraded.prepare('SELECT * FROM resume_files ORDER BY id').all(), files);
+      assert.deepEqual(upgraded.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all(), files);
+      assert.ok(upgraded.prepare('SELECT version FROM resume_files').all().every(row => typeof row.version === 'string' && /^[0-9a-f-]{36}$/.test(row.version))); 
       assert.deepEqual(upgraded.prepare('SELECT * FROM base_cv').all(), master);
       assert.deepEqual(getResumeProgress(upgraded, app.id), {});
     } finally { upgraded.close(); }

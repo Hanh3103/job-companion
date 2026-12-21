@@ -82,7 +82,7 @@ export function configureDemoProfile(application: ProfileApplication): DemoProfi
 
 export function assertDemoDatabase(database: DatabaseSync, profile: DemoProfile): void {
   assertDemoProfile(profile);
-  if (database.prepare('PRAGMA user_version').get()?.user_version !== 6
+  if (database.prepare('PRAGMA user_version').get()?.user_version !== 7
     || database.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) {
     throw new Error('Demo operations require the current schema and enabled foreign keys.');
   }

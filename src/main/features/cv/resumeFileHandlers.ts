@@ -3,7 +3,7 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { maxResumeFileBytes, resumeFileChannels, resumeFileTarget } from '../../../shared/contracts/resumeFiles';
+import { maxResumeFileBytes, resumeFileChannels, resumeFileTarget, chooseResumeFileRequest } from '../../../shared/contracts/resumeFiles';
 import { OperationError } from '../../infrastructure/ipc/operationError';
 import { registerTrustedHandler, type SenderValidator } from '../../infrastructure/ipc/registerTrustedHandler';
 import { getResumeFile, saveResumeFile } from './resumeFileStorage';
@@ -13,7 +13,7 @@ export function registerResumeFileHandlers(db: DatabaseSync, trusted: SenderVali
   let choosing = false;
   ipcMain.handle(resumeFileChannels.choose, async (event, payload: unknown) => {
     if (!trusted(event)) return { ok: false, code: 'DENIED', message: 'Request not allowed.' };
-    const parsed = resumeFileTarget.safeParse(payload);
+    const parsed = chooseResumeFileRequest.safeParse(payload);
     if (!parsed.success) return { ok: false, code: 'VALIDATION', message: 'Invalid resume destination.' };
     const parent = BrowserWindow.fromWebContents(event.sender);
     if (!parent || choosing) return { ok: false, code: 'DENIED', message: 'A file selection is already open or the window is unavailable.' };
@@ -21,7 +21,7 @@ export function registerResumeFileHandlers(db: DatabaseSync, trusted: SenderVali
     try {
       const selection = await dialog.showOpenDialog(parent, { title: 'Choose resume file', properties: ['openFile'], filters: [{ name: 'Resume', extensions: ['pdf', 'doc', 'docx'] }] });
       if (!trusted(event)) return { ok: false, code: 'DENIED', message: 'The application window changed. Try again.' };
-      if (selection.canceled || !selection.filePaths[0]) return { ok: true, data: { cancelled: true, file: getResumeFile(db, parsed.data) } };
+      if (selection.canceled || !selection.filePaths[0]) return { ok: true, data: { cancelled: true, file: getResumeFile(db, parsed.data.target) } };
       const filename = selection.filePaths[0];
       const fd = await open(filename, constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NONBLOCK));
       let bytes: Buffer;
@@ -38,7 +38,7 @@ export function registerResumeFileHandlers(db: DatabaseSync, trusted: SenderVali
         bytes = bounded.subarray(0, length);
       } finally { await fd.close(); }
       if (!trusted(event)) return { ok: false, code: 'DENIED', message: 'The application window changed. Try again.' };
-      return { ok: true, data: { cancelled: false, file: saveResumeFile(db, parsed.data, path.basename(filename), bytes) } };
+      return { ok: true, data: { cancelled: false, file: saveResumeFile(db, parsed.data.target, path.basename(filename), bytes, parsed.data.expectedVersion) } };
     } catch (error) {
       return { ok: false, code: error instanceof OperationError ? error.code : 'STORAGE', message: error instanceof OperationError ? error.message : 'Cannot store this resume. The previous saved file is unchanged.' };
     } finally { choosing = false; }

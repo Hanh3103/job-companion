@@ -1,3 +1,4 @@
+import { createResumeLibraryBridge } from './resumeLibraryBridge';
 import { createResumeProgressBridge } from './resumeProgressBridge';
 import { createResumeFilesBridge } from './resumeFilesBridge';
 import { demoRendererFlag } from '../shared/contracts/demoMode';
@@ -15,3 +16,5 @@ contextBridge.exposeInMainWorld('isDemoMode', process.argv.includes(demoRenderer
 contextBridge.exposeInMainWorld('resumeFiles', Object.freeze(createResumeFilesBridge()));
 
 contextBridge.exposeInMainWorld('resumeProgress', Object.freeze(createResumeProgressBridge()));
+
+contextBridge.exposeInMainWorld('resumeLibrary', Object.freeze(createResumeLibraryBridge()));

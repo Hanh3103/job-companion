@@ -29,3 +29,17 @@ Map Saved/Wishlist to Backlog, Applied to Resume, Interviewing to Interview, and
 The migration rewrites only the status field in affected application JSON inside one transaction, then advances user_version to four. IDs, other fields, creation/update timestamps, existing activity summaries, schedules, entries, and resume drafts are untouched. The optional current interview-stage value defaults to empty when reading older records. No HR round, current type, submission date, or historical event is inferred. Unsupported statuses or invalid JSON abort and roll the status changes back. Reopening version four does not rerun the migration. Older application binaries cannot open the upgraded database.
 
 Before first startup, close the app and make a consistent database backup as described above. This migration and its source tests have not been executed here.
+
+## Versions five and six
+
+SPEC-007 adds bounded local resume_files BLOB storage in version five and per-application resume_progress in version six. Files and progress cascade with their application; legacy global master text and file remain independent and are not parsed.
+
+## Version seven, Resume library
+
+SPEC-008 adds master_resumes, master_resume_files, and application_master_resumes. Master files and application links cascade with their owner; referenced masters cannot be deleted. Master revisions and last-save operation identities protect edits/retries. Every tailored upload replacement gets an opaque UUID version, so stale replacement/removal/copy cannot act on a newer file, even after deletion and re-upload.
+
+All schema-seven DDL, upload-version backfill, independent legacy text/file imports, and user_version advancement share a transaction. The old base_cv text/notes and global master file become separate library entries without assuming their contents match. Original timestamps/bytes and legacy rows are retained. Existing tailored files stay attached to applications. No application/master links are inferred, no application JSON or history is rewritten, and no fictional data is added. Reopening does not duplicate imports; a failed migration rolls back the additions.
+
+Before local startup, fully close the app and make a consistent profile backup, including sidecars. Try isolated Demo mode first. Schema-six and older apps cannot open schema seven. Switching branches does not downgrade a database. Restore a matching pre-upgrade backup to return to an older app; never manually lower user_version or delete tables to bypass compatibility checks.
+
+No real/local database has been opened or migrated during this source-only change. Migration tests are source, not execution evidence.

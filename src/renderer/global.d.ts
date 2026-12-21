@@ -1,3 +1,4 @@
+import type { ResumeLibraryApi } from '../shared/contracts/resumeLibrary';
 import type { ResumeProgressApi } from '../shared/contracts/resumeProgress';
 import type { ResumeFilesApi } from '../shared/contracts/resumeFiles';
 import type { ApplicationApi } from '../shared/contracts/application';
@@ -7,6 +8,7 @@ import type { CvApi } from '../shared/contracts/cv';
 declare global {
   interface Window {
     readonly isDemoMode: boolean;
+    resumeLibrary: ResumeLibraryApi;
     resumeProgress: ResumeProgressApi;
     resumeFiles: ResumeFilesApi;
     applications: ApplicationApi;

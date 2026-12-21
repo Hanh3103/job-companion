@@ -5,7 +5,7 @@ import { useEffect, useRef, type JSX } from 'react';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
 import { ActivityPanel } from '../../activity/views/ActivityPanel';
-import { BaseCvPage } from '../../cv/views/BaseCvPage';
+import { ResumeLibraryPage } from '../../cv/views/ResumeLibraryPage';
 import { CvDraftPanel } from '../../cv/views/CvDraftPanel';
 import { useApplicationsPresenter } from '../presenters/useApplicationsPresenter';
 import type { ApplicationStatus } from '../models/applicationPipeline';
@@ -69,7 +69,7 @@ export function ApplicationsPage(): JSX.Element {
         isBaseCvCurrent={isBaseCv}
         isDisabled={isBusy || presenter.isLoading}
         onPipeline={presenter.returnToPipeline}
-        onBaseCv={presenter.openBaseCv}
+        onBaseCv={isBaseCv ? () => undefined : presenter.openBaseCv}
       />
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
@@ -124,7 +124,7 @@ export function ApplicationsPage(): JSX.Element {
             />
           )}
           {isBaseCv && (
-            <BaseCvPage
+            <ResumeLibraryPage
               isDisabled={isBusy || presenter.isLoading}
               onGuardChange={presenter.setCvGuard}
             />

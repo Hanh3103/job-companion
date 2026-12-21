@@ -2,6 +2,10 @@
 
 Status: Proposed (not implemented).
 
+## SPEC-008 integration
+
+When implementing this proposed extraction feature, populate the chosen master's reviewed-text editor under SPEC-008, not the legacy global base_cv slot. Keep PDF bytes and raw LaTeX separate from reviewed text, and require explicit review and Save. SPEC-008 does not implement extraction.
+
 ## Outcome
 
 Allow users to place a master resume into the app with reduced personal data exposure for future workflows (and, separately, manage **target roles** in a Profile area in a future spec, not inside the Resume text flow):

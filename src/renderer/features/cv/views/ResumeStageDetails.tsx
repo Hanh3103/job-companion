@@ -8,6 +8,7 @@ import type { ResumeFile, ResumeFileTarget } from '../../../../shared/contracts/
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { useCvDraftPresenter } from '../presenters/useCvDraftPresenter';
 import { CvDraftContent } from './CvDraftPanel';
+import { MasterResumeSelector } from './MasterResumeSelector';
 import './resumeStage.css';
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   onOpenBaseCv: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onRecordApplied: (date: string) => Promise<boolean>;
+  onRecordApplied: (date: string, version: string) => Promise<boolean>;
 }
 export function ResumeProgressCard({ title, status, children, icon, statusControl }: {
   title: string; status: string; children: ReactNode; icon?: IconName; statusControl?: ReactNode;
@@ -34,7 +35,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const fitTab = useRef<HTMLButtonElement>(null);
   const statusFocus = useRef<HTMLSelectElement | null>(null);
   const [tab, setTab] = useState<'tailored' | 'fit'>('tailored');
-  const [master, setMaster] = useState<ResumeFile | null>(null);
+  const master = draft.selectedMaster;
   const [tailored, setTailored] = useState<ResumeFile | null>(null);
   const [fileBusy, setFileBusy] = useState(false);
   const [fileLoading, setFileLoading] = useState(true);
@@ -43,6 +44,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const [reload, setReload] = useState(0);
   const [completed, setCompleted] = useState<string[]>([]);
   const [confirmApply, setConfirmApply] = useState(false);
+  const [applyUploadVersion, setApplyUploadVersion] = useState('');
   const [appliedDate, setAppliedDate] = useState(() => {
     const now = new Date();
     return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
@@ -50,9 +52,9 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const initialAppliedDate = useRef(appliedDate);
   const applyDirty = confirmApply && appliedDate !== initialAppliedDate.current;
   const choosing = useRef(false);
-  const busy = isDisabled || draftGuard.isBusy || fileBusy || fileLoading || progress.isLoading || progress.isSaving;
-  const canRecord = !busy && Boolean(tailored) && !fileError && !props.recordingDisabled && !draftGuard.isDirty && !progress.isDirty && !application.appliedDate;
-  const hasText = Boolean(draft.baseCv?.content.trim());
+  const busy = isDisabled || draftGuard.isBusy || draft.isMasterUnconfirmed || fileBusy || fileLoading || progress.isLoading || progress.isSaving;
+  const canRecord = !busy && Boolean(tailored?.version) && !fileError && !props.recordingDisabled && !draftGuard.isDirty && !progress.isDirty && !application.appliedDate;
+  const hasText = Boolean(!draft.isMasterUnconfirmed && !draft.isLoadingMaster && !draft.selectionError && draft.baseCv?.content.trim());
   const fit = draft.fitAssessment;
   useLayoutEffect(() => {
     onGuardChange({ isBusy: draftGuard.isBusy || fileBusy || fileLoading || progress.isLoading || progress.isSaving, isDirty: draftGuard.isDirty || applyDirty || progress.isDirty });
@@ -62,25 +64,25 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     let active = true;
     setFileLoading(true);
     setFileError('');
-    void Promise.all([window.resumeFiles.get({ slot: 'master' }), window.resumeFiles.get({ slot: 'tailored', applicationId: application.id })])
-      .then(([base, job]) => {
+    void window.resumeFiles.get({ slot: 'tailored', applicationId: application.id })
+      .then(job => {
         if (!active) return;
-        if (!base.ok || !job.ok) { setFileError(!base.ok ? base.message : !job.ok ? job.message : 'Cannot load files.'); return; }
-        setMaster(base.data); setTailored(job.data);
+        if (!job.ok) { setFileError(job.message); return; }
+        setTailored(job.data);
       }).catch(() => { if (active) setFileError('Cannot load saved resume files. Retry to reconnect to local storage.'); })
       .finally(() => { if (active) setFileLoading(false); });
     return () => { active = false; };
   }, [application.id, reload]);
   async function choose(target: ResumeFileTarget): Promise<void> {
-    if (busy || choosing.current || fileError) return;
+    if (target.slot !== 'tailored' || busy || choosing.current || fileError) return;
     choosing.current = true; setFileBusy(true); setSelectionError('');
     try {
-      const result = await window.resumeFiles.choose(target);
-      if (!result.ok) { setSelectionError(result.message); return; }
+      const result = await window.resumeFiles.choose(target, tailored?.version ?? null);
+      if (!result.ok) { setSelectionError(result.message); setTailored(null); setFileLoading(true); setReload(n => n + 1); return; }
       if (!result.data.cancelled) {
-        if (target.slot === 'master') setMaster(result.data.file); else setTailored(result.data.file);
+        setTailored(result.data.file);
       }
-    } catch { setSelectionError('Cannot save this resume. The previous file is unchanged.'); }
+    } catch { setSelectionError('The upload could not be confirmed. Reloading the saved file before continuing.'); setTailored(null); setFileLoading(true); setReload(n => n + 1); }
     finally { choosing.current = false; setFileBusy(false); }
   }
   function beginApply(): void {
@@ -89,6 +91,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     const date = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
     initialAppliedDate.current = date;
     setAppliedDate(date);
+    setApplyUploadVersion(tailored?.version ?? '');
     setConfirmApply(true);
   }
   useLayoutEffect(() => {
@@ -115,6 +118,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     (next === 'tailored' ? tailoredTab : fitTab).current?.focus();
   }
   function assess(): void { draft.runFitAssessment(); setCompleted([]); setTab('fit'); }
+  useEffect(() => { setCompleted([]); }, [master?.id, master?.revision]);
   const metadata = [
     ['Employment type', application.employmentType], ['Company type', application.companyType],
     ['Source', application.submissionRoute], ['Saved date', application.createdAt.slice(0, 10)],
@@ -128,8 +132,8 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       <p>Choose a master resume, assess fit, tailor your file, and record your application.</p>
       {fileLoading && <p role="status">Loading saved resume files…</p>}
       {fileBusy && <p role="status">Choosing and saving resume…</p>}
-      {selectionError && <p role="alert">{selectionError}</p>}
-      {draft.isLoading && <p role="status">Loading saved master text and draft…</p>}
+      {selectionError && <div role="alert"><p>{selectionError}</p><button type="button" className="secondary" disabled={fileBusy || fileLoading} onClick={() => { setSelectionError(''); setReload(n => n + 1); }}>Reload saved files</button></div>}
+      {(draft.isLoading || draft.isLoadingMaster) && <p role="status">Loading saved master text and draft…</p>}
       {draft.loadError && <div role="alert"><p>{draft.loadError}</p><button type="button" className="secondary" disabled={busy} onClick={() => void draft.load()}>Retry loading resume text</button></div>}
       {fileError && <div role="alert"><p>{fileError}</p><button type="button" className="secondary" disabled={fileBusy} onClick={() => setReload(n => n + 1)}>Retry loading files</button></div>}
       <p className="resume-status-help">Step statuses are your tracking labels. They do not upload files, run assessments, submit resumes, or change the pipeline stage.</p>
@@ -137,9 +141,10 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       {progress.loadError && <div role="alert"><p>{progress.loadError}</p><button type="button" className="secondary" disabled={busy} onClick={() => void progress.load()}>Retry loading statuses</button></div>}
       {progress.saveError && <div role="alert"><p>{progress.saveError}</p><div className="resume-actions"><button type="button" disabled={busy} onClick={progress.retry}>Retry status save</button><button type="button" className="secondary" disabled={busy} onClick={progress.discard}>Reload saved statuses</button></div></div>}
       <div className="resume-progress-grid">
-        <ResumeProgressCard icon="file" title="1. Master resume" status={master || hasText ? 'Selected' : 'Not selected'} statusControl={statusControl('master', master || hasText ? 'Selected' : 'Not selected')}>
-          <p>{master?.name ?? (hasText ? 'Current master resume text' : 'No master resume selected')}</p>
-          <div className="resume-actions"><button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'master' })}><Icon name={master ? 'replace' : 'upload'} />{master ? 'Replace master file' : 'Upload master'}</button><button type="button" className="secondary" disabled={busy} onClick={props.onOpenBaseCv}><Icon name="edit" />Edit master text</button></div>
+        <ResumeProgressCard icon="file" title="1. Master resume" status={master ? 'Selected' : 'Not selected'} statusControl={statusControl('master', master ? 'Selected' : 'Not selected')}>
+          <p>{master?.title ?? 'No master resume selected'}</p>
+          {master?.file && <p>{master.file.name}</p>}
+          <MasterResumeSelector presenter={draft} disabled={busy || confirmApply} onOpenLibrary={props.onOpenBaseCv} />
         </ResumeProgressCard>
         <ResumeProgressCard icon="assessment" title="2. Fit assessment" status={fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started'} statusControl={statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}>
           <p>{fit && fit.totalTerms > 0 ? fit.scorePercent + '% local keyword match' : 'Compare saved master text with this job.'}</p>
@@ -154,10 +159,14 @@ export function ResumeStageDetails(props: Props): JSX.Element {
           <button type="button" disabled={!canRecord || confirmApply} onClick={beginApply}><Icon name="check" />Record as applied</button>
         </ResumeProgressCard>
       </div>
-      {confirmApply && <form className="resume-apply-confirm" onSubmit={event => { event.preventDefault(); if (canRecord && appliedDate) void props.onRecordApplied(appliedDate).then(saved => { if (saved) setConfirmApply(false); }); }}>
+      {confirmApply && <form className="resume-apply-confirm" onSubmit={event => { event.preventDefault(); if (canRecord && appliedDate && tailored?.version === applyUploadVersion) void props.onRecordApplied(appliedDate, applyUploadVersion).then(saved => {
+        if (saved) setConfirmApply(false);
+        else { setFileLoading(true); setReload(n => n + 1); }
+      }); }}>
         <p>This records an application you already submitted. It does not send a resume, contact an employer, or move the pipeline stage.</p>
+        {!fileLoading && tailored?.version && tailored.version !== applyUploadVersion && <div role="alert"><p>The saved tailored upload changed. Your date is retained. Review the current file before confirming again.</p><button type="button" className="secondary" disabled={busy} onClick={() => setApplyUploadVersion(tailored.version ?? '')}>Use current upload: {tailored.name}</button></div>}
         <label>Applied date<input type="date" required value={appliedDate} disabled={busy} onChange={event => setAppliedDate(event.target.value)} /></label>
-        <div className="resume-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setConfirmApply(false)}>Cancel</button><button type="submit" disabled={!canRecord}><Icon name="check" />Confirm applied</button></div>
+        <div className="resume-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setConfirmApply(false)}>Cancel</button><button type="submit" disabled={!canRecord || tailored?.version !== applyUploadVersion}><Icon name="check" />Confirm applied</button></div>
       </form>}
     </section>
     <section className="resume-surface resume-workspace" aria-label="Resume tailoring workspace">
@@ -175,11 +184,11 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       </div>
       <div id="resume-panel-fit" role="tabpanel" aria-labelledby="resume-tab-fit" tabIndex={0} hidden={tab !== 'fit'}>
         <h3><Icon name="assessment" />Local keyword fit assessment</h3><p>Uses the saved master resume text, not uploaded file contents. This is not an AI evaluation or a hiring probability. PDF/DOC/DOCX files are stored unchanged and are not parsed.</p>
-        {!hasText && <p>Add master resume text using “Edit master text” before assessing fit.</p>}
+        {!hasText && <p>Select a master with reviewed text, or add reviewed text in the resume library, before assessing fit.</p>}
         <button type="button" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Run assessment</button>
         {fit && (fit.totalTerms === 0 ? <p>Not enough job text to calculate overlap.</p> : <div className="resume-fit-results"><strong>{fit.scorePercent}% keyword overlap across {fit.totalTerms} job terms</strong><p>Matched terms (up to 20): {fit.matchedTerms.join(', ') || 'None'}</p><p>Terms to review (up to 20): {fit.missingTerms.join(', ') || 'None'}</p></div>)}
       </div>
-      <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent application={application} isDisabled={isDisabled || fileBusy} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
+      <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent showMasterSelector={false} application={application} isDisabled={isDisabled || fileBusy} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
     </section>
     <section className="resume-surface" aria-labelledby="resume-job-heading"><header className="resume-section-heading"><div><h2 id="resume-job-heading"><Icon name="briefcase" size={20} />Job details</h2><p>Reference the saved posting and requirements while tailoring or preparing.</p></div><div className="resume-actions">{application.location && <span className="badge"><Icon name="pin" size={16} />{application.location}{application.workMode ? ' · ' + application.workMode : ''}</span>}<button type="button" className="secondary" disabled={busy} onClick={props.onEdit}><Icon name="edit" />Edit application</button><button type="button" className="secondary danger" disabled={busy} onClick={props.onDelete}><Icon name="trash" />Delete</button></div></header>
       <div className="resume-job-grid"><div><h3><Icon name="file" />Role summary</h3><p className="resume-job-text">{application.jobDescription || 'No job description saved.'}</p><h3><Icon name="checklist" />Key requirements</h3><p className="resume-job-text">{application.positionRequirement || 'No position requirements saved.'}</p></div><dl className="resume-posting-metadata">{metadata.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not specified'}</dd></div>)}</dl></div>

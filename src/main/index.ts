@@ -1,3 +1,6 @@
+import { getResumeFile } from './features/cv/resumeFileStorage';
+import { OperationError } from './infrastructure/ipc/operationError';
+import { registerResumeLibraryHandlers } from './features/cv/resumeLibraryHandlers';
 import { registerResumeProgressHandlers } from './features/cv/resumeProgressHandlers';
 import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
 import { readDemoOptions } from './features/demo/demoOptions';
@@ -73,7 +76,13 @@ async function initializeApplication(): Promise<void> {
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
     const cvRepository = new SqliteCvRepository(database);
-    const service = new ApplicationService(repository, activityRepository);
+    const activeDatabase = database;
+    const service = new ApplicationService(repository, activityRepository, {
+      verifyTailoredUpload: (applicationId, version) => {
+        const file = getResumeFile(activeDatabase, { slot: 'tailored', applicationId });
+        if (!file || file.version !== version) throw new OperationError('VALIDATION', 'The tailored upload changed or was removed. Reload the saved files before recording the date.');
+      },
+    });
     const activity = new ActivityService(repository, activityRepository);
     const cv = new CvService(repository, cvRepository);
     const removeApplications = registerApplicationHandlers(service, isTrustedSender);
@@ -81,7 +90,9 @@ async function initializeApplication(): Promise<void> {
     const removeCv = registerCvHandlers(cv, isTrustedSender);
     const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender);
     const removeProgress = registerResumeProgressHandlers(database, isTrustedSender);
+    const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service);
     removeHandlers = () => {
+      removeLibrary();
       removeProgress();
       removeResumeFiles();
       removeCv();

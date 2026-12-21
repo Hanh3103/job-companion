@@ -1,0 +1,15 @@
+export const resumeLibraryChannels = {
+  list: 'resume-library:list',
+  listMasters: 'resume-library:list-masters',
+  get: 'resume-library:get',
+  chooseFile: 'resume-library:choose-file',
+  releaseFile: 'resume-library:release-file',
+  save: 'resume-library:save',
+  remove: 'resume-library:remove',
+  restore: 'resume-library:restore',
+  copyTailored: 'resume-library:copy-tailored',
+  removeTailored: 'resume-library:remove-tailored',
+  recordApplied: 'resume-library:record-applied',
+  getSelection: 'resume-library:get-selection',
+  select: 'resume-library:select',
+} as const;

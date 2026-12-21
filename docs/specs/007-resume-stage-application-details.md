@@ -3,6 +3,12 @@
 Status: source implemented; local verification pending.
 Branch: feat/spec-007-resume-stage-details.
 
+## SPEC-008 integration
+
+SPEC-008 supersedes the profile-global master selection described below. The current screen selects a named library master per application; Auto master status follows that link, and fit/copy uses only its saved reviewed text. Master files are managed in the library, while tailored uploads remain application-owned. Upload versions protect replacement/removal/copy. Saved manual statuses, drafts, applied dates, and activity remain unchanged by selection. Schema seven is current; the demo guard/reset includes library sources and links. Older schema-six builds cannot open an upgraded profile.
+
+The file/global-master and version-six passages below describe SPEC-007's original baseline; SPEC-008 defines the current master-selection behavior.
+
 ## Outcome and entry
 
 Double-click a Resume-stage application in the pipeline, or activate its accessible title button, to open the dedicated resume preparation screen. Dashboard and application-selector entry use the same route. Other stages retain their existing details and CV draft screen. Back, edit, delete, application switching, unsaved-change confirmation, and activity planning remain available.
