@@ -75,3 +75,5 @@ import './pipelineMigration.test';
 import './demoMode.test';
 
 import './resumeFiles.test';
+
+import './resumeProgress.test';

@@ -28,6 +28,7 @@ export function ApplicationsPage(): JSX.Element {
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
+    const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
   let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : 'Pipeline';
   let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
@@ -60,7 +61,7 @@ export function ApplicationsPage(): JSX.Element {
   }
 
   return (
-    <div className="app-shell">
+    <div className={isResumeDetails ? 'app-shell is-resume-details' : 'app-shell'}>
       <AppSidebar
         isDashboardCurrent={isDashboard}
         onDashboard={presenter.openDashboard}
@@ -72,7 +73,7 @@ export function ApplicationsPage(): JSX.Element {
       />
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
-        <header className="pipeline-page-header">
+        <header className={isResumeDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
             {!isPipeline && !isDashboard && !isBaseCv && (
               <button
@@ -81,12 +82,19 @@ export function ApplicationsPage(): JSX.Element {
                 disabled={isBusy}
                 onClick={presenter.returnToPipeline}
               >
-                <Icon name="arrowLeft" size={16} /> Back to pipeline
+                <Icon name="arrowLeft" size={16} /> {isResumeDetails ? 'Pipeline' : 'Back to pipeline'}
               </button>
             )}
-            <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
-            <p>{subtitle}</p>
-            {presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume' && <div className="resume-detail-header-meta"><span className="badge">Resume</span><span><Icon name="calendar" size={16} />Deadline: {presenter.selectedApplication.deadline || 'Not specified'}</span><span><Icon name="shield" size={16} />Offline desktop mode</span></div>}
+              <div className={isResumeDetails ? 'resume-context-copy' : undefined}>
+                <div className={isResumeDetails ? 'resume-context-title' : undefined}>
+                  <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
+                  {isResumeDetails && <span className="resume-stage-pill">Resume</span>}
+                </div>
+                <p className={isResumeDetails ? 'resume-context-subtitle' : undefined}>
+                  <span>{subtitle}</span>
+                  {isResumeDetails && <><span><Icon name="calendar" size={16} />Deadline: <strong>{presenter.selectedApplication?.deadline || 'Not specified'}</strong></span><span><Icon name="shield" size={16} />Offline desktop mode</span></>}
+                </p>
+              </div>
           </div>
           {presenter.screen === 'details' && presenter.selectedApplication && <label className="resume-application-selector">Application<select value={presenter.selectedApplication.id} disabled={isBusy} onChange={event => { const selected = presenter.applications.find(item => item.id === event.target.value); if (selected) presenter.selectApplication(selected); }}>{presenter.applications.map(item => <option key={item.id} value={item.id}>{item.position} — {item.company}</option>)}</select></label>}
           {isPipeline && (

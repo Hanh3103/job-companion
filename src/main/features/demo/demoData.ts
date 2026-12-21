@@ -58,7 +58,8 @@ export function initializeDemoData(
     if (seeded && !options.reset) return;
     if (!seeded && !options.reset && (repository.list().length > 0
       || database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count !== 0
-      || database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count !== 0)) {
+      || database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM resume_progress').get()?.count !== 0)) {
       throw new Error('Unrecognized demo data. Explicitly reset this isolated profile to replace it.');
     }
     if (options.reset) {

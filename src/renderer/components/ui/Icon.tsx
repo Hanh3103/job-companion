@@ -3,6 +3,7 @@ import './icon.css';
 
 const shapes = {
   file: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>,
+  folder: <><path d="M3 8V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 8h18l-3 12H3Z"/></>,
   upload: <><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></>,
   assessment: <><path d="M4 19V5m0 14h10M8 15v-4m4 2V7"/><circle cx="17" cy="15" r="4"/><path d="m20 18 2 3"/></>,
   checklist: <><path d="m3 6 2 2 3-4m-5 9 2 2 3-4m3-5h10m-10 7h10m-10 7h10M4 20h2"/></>,

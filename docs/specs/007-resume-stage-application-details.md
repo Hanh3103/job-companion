@@ -23,6 +23,29 @@ Use the shared local SVG Icon component for consistent rounded stroke icons. Pro
 
 Icons are decorative, aria-hidden, non-focusable, and always accompany existing text labels. Do not replace status text, navigation labels, or action names with icon-only controls. Local verification should check contrast, wrapping at 360 px, keyboard focus, native high-contrast mode, and both enabled and disabled actions. Icon updates do not change storage, file selection, assessment, or application-recording behavior.
 
+## Step statuses and HTML reference alignment
+
+The supplied pasted.html is the visual reference for a compact header, cream surfaces, crimson actions, colored native status pills, underlined tabs, the 5/7 tailoring split, and posting metadata. Keep local SVG icons and the existing local/system font stack. Do not import its CDN scripts/fonts, direct-DOM demo handlers, sample records, hard-coded percentages, or simulated AI feedback. Interview-specific controls remain outside this Resume-stage spec.
+
+Each card has a labeled native dropdown saved separately for each application.
+
+| Step | Manual choices |
+| --- | --- |
+| Master resume | Not selected, Selected, Passed, Failed |
+| Fit assessment | Not started, Assessed, Passed, Failed |
+| Tailored resume | Not started, In progress, Uploaded, Passed, Failed |
+| Apply resume | Not applied, Applied, Passed, Failed |
+
+Each dropdown also has an Auto option showing its current workflow-derived value. Auto clears that step's manual override. Without an override, master follows available master text/file, fit follows the current visit's actual assessment, tailored follows the saved file, and apply follows the saved applied date. Assessment results remain transient; an automatic Assessed label resets on a new visit unless a new assessment is run. Explicit manual labels persist across visits.
+
+Selected, Uploaded, and Passed use green; Failed uses red; Assessed and Applied use yellow; In progress uses peach; unstarted/not-applied labels use neutral colors. Readable labels accompany every color.
+
+Manual labels do not upload files, run assessments, populate scores, record applied dates, submit resumes, move pipeline stages, or change interview records. Actual actions still depend on real saved files, text, and dates.
+
+Changes autosave through validated trusted IPC. A failed save retains the selection with retry or reload-saved controls and participates in navigation/window-close dirty guards. Saving blocks conflicting actions. Focus returns to the originating dropdown only if the user has not moved elsewhere. Read failures show an unavailable state rather than guessed saved labels.
+
+Workspace tabs use tablist/tab/tabpanel semantics, Arrow Left/Right and Home/End navigation, roving focus, and mounted contents. The optional text editor, activity planning, and global navigation remain available.
+
 ## Resume files and local assessment
 
 There is one current master file for the profile and one current tailored file per application. Choose or replace PDF, DOC, or DOCX using the native picker. The app copies bounded bytes into its own SQLite database; no renderer-provided filesystem path is accepted or returned. Cancelling preserves the existing file. Failed replacement leaves both old metadata and old bytes intact. Files persist across reopen. No file is executed, rendered, parsed, sent to a provider, or uploaded to an employer.
@@ -52,11 +75,11 @@ flowchart LR
 
 ## Storage and compatibility
 
-Schema version five adds resume_files. Master bytes are profile-scoped; tailored rows reference applications with cascading deletion. A single upsert replaces bytes and metadata atomically. Existing application JSON, timestamps, audit history, interviews, notes, and text resumes are not rewritten by this migration. No new dependency is required.
+Schema version five adds resume_files; version six adds resume_progress for manual tracking overrides. Master bytes are profile-scoped; tailored rows reference applications with cascading deletion. A single upsert replaces bytes and metadata atomically. Existing application JSON, timestamps, audit history, interviews, notes, and text resumes are not rewritten by this migration. No new dependency is required.
 
-Back up the normal profile before local verification. Prefer launching with npm start -- --demo first. The previous main version supports schema four and cannot reopen a database upgraded to five; switching Git branches does not downgrade the database. Return to a compatible app version or restore a pre-upgrade backup, never manually lower user_version.
+Back up the normal profile before local verification. Prefer launching with npm start -- --demo first. Versions supporting only schema four or five cannot reopen a database upgraded to six; switching Git branches does not downgrade the database. Return to a compatible app version or restore a pre-upgrade backup, never manually lower user_version.
 
-The feature branch includes the earlier Demo mode commit but does not change main. The demo schema guard accepts version five, reset removes master and tailored file bytes in its existing atomic transaction, and normal-profile separation remains unchanged. One freshly seeded Resume example has no applied date so the recording flow can be tried; existing demo edits remain unchanged until explicit reset.
+The feature branch includes the earlier Demo mode commit but does not change main. The demo schema guard accepts version six, reset removes master and tailored file bytes plus saved tracking statuses in its existing atomic transaction, and normal-profile separation remains unchanged. One freshly seeded Resume example has no applied date so the recording flow can be tried; existing demo edits remain unchanged until explicit reset.
 
 ## Acceptance and local verification
 
@@ -68,5 +91,7 @@ The feature branch includes the earlier Demo mode commit but does not change mai
 - Verify local fit labels and missing-text behavior, checklist visit lifetime, saved-job details, and no invented AI or salary information.
 - Verify date confirmation, cancellation, errors, repeated clicks, audit refresh, and dirty guards for text, activity, and changed confirmation dates.
 - Verify layout at 360 px, stacked layouts, scrolling, filename wrapping, keyboard focus, screen-reader labels, and the persistent Demo indicator.
+
+Regression source also covers per-step choices, clearing back to Auto, status persistence/isolation, failed writes, cascades, schema-five-to-six preservation, and demo reset/rollback. Local checks must cover retry/reload, navigation/native-close guards, keyboard focus, tab navigation, and 360 px wrapping.
 
 Regression-test source is included. No installation, test, type check, build, or app launch was performed during implementation. Native picker behavior, layout, and all runtime acceptance checks require local verification.
