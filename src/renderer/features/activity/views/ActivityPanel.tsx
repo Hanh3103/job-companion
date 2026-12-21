@@ -10,12 +10,19 @@ import './activity.css';
 
 interface ActivityPanelProps {
   applicationId: string;
+  refreshToken?: string;
   isDisabled: boolean;
   onGuardChange: (guard: ActivityGuard) => void;
 }
 
-export function ActivityPanel({ applicationId, isDisabled, onGuardChange }: ActivityPanelProps): JSX.Element {
+export function ActivityPanel({ applicationId, refreshToken, isDisabled, onGuardChange }: ActivityPanelProps): JSX.Element {
   const presenter = useActivityPresenter(applicationId, onGuardChange);
+  const lastRefresh = useRef(refreshToken);
+  useEffect(() => {
+    if (lastRefresh.current === refreshToken || presenter.isLoading || presenter.isBusy) return;
+    lastRefresh.current = refreshToken;
+    void presenter.load();
+  }, [refreshToken, presenter.isLoading, presenter.isBusy, presenter.load]);
   const editorRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const editorWasOpen = useRef(false);

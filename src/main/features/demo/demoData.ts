@@ -57,20 +57,21 @@ export function initializeDemoData(
     if (seeded && seeded.value !== '1') throw new Error('Unsupported demo seed version.');
     if (seeded && !options.reset) return;
     if (!seeded && !options.reset && (repository.list().length > 0
-      || database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count !== 0)) {
+      || database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count !== 0)) {
       throw new Error('Unrecognized demo data. Explicitly reset this isolated profile to replace it.');
     }
     if (options.reset) {
       // This connection was verified against the marked demo profile, never a renderer-supplied path.
       // Foreign keys remove demo events, entries, interviews, and resume drafts together.
-      database.exec('DELETE FROM applications; DELETE FROM base_cv; DELETE FROM demo_metadata;');
+      database.exec('DELETE FROM applications; DELETE FROM base_cv; DELETE FROM resume_files; DELETE FROM demo_metadata;');
     }
     definitions.forEach(([status, interviewStage, position, company, location, workMode, locationCategory, due], index) => {
       const application = applications.create({
         ...emptyApplication(), position, company: '[Demo] ' + company, status, interviewStage,
         location, workMode, locationCategory,
         submissionRoute: index % 2 ? 'Third-party recruitment site' : 'Company HR portal',
-        appliedDate: status === 'Backlog' ? '' : calendarDay(now, -7 - index),
+        appliedDate: status === 'Backlog' || index === 2 ? '' : calendarDay(now, -7 - index),
         deadline: due === null ? '' : calendarDay(now, due),
         companyType: index % 2 ? 'Consulting' : 'In-house',
         employmentType: index === 11 ? 'Part-time' : 'Full-time',

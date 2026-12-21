@@ -1,3 +1,4 @@
+import { ResumeStageDetails } from '../../cv/views/ResumeStageDetails';
 import { DemoBanner } from '../../../components/layout/DemoBanner';
 import { useEffect, useRef, type JSX } from 'react';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
@@ -84,7 +85,9 @@ export function ApplicationsPage(): JSX.Element {
             )}
             <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
             <p>{subtitle}</p>
+            {presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume' && <div className="resume-detail-header-meta"><span className="badge">Resume</span><span>Deadline: {presenter.selectedApplication.deadline || 'Not specified'}</span><span>Offline desktop mode</span></div>}
           </div>
+          {presenter.screen === 'details' && presenter.selectedApplication && <label className="resume-application-selector">Application<select value={presenter.selectedApplication.id} disabled={isBusy} onChange={event => { const selected = presenter.applications.find(item => item.id === event.target.value); if (selected) presenter.selectApplication(selected); }}>{presenter.applications.map(item => <option key={item.id} value={item.id}>{item.position} — {item.company}</option>)}</select></label>}
           {isPipeline && (
             <button
               type="button"
@@ -194,6 +197,18 @@ export function ApplicationsPage(): JSX.Element {
           )}
           {presenter.screen === 'details' && presenter.selectedApplication && (
             <>
+                {presenter.saveError && <p className="alert" role="alert">{presenter.saveError}</p>}
+                {presenter.selectedApplication.status === 'Resume' ? <ResumeStageDetails
+                  key={'resume-' + presenter.selectedApplication.id}
+                  application={presenter.selectedApplication}
+                  isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy}
+                  recordingDisabled={presenter.activityGuard.isDirty}
+                  onGuardChange={presenter.setCvGuard}
+                  onOpenBaseCv={presenter.openBaseCv}
+                  onEdit={presenter.editApplication}
+                  onDelete={presenter.requestDelete}
+                  onRecordApplied={presenter.recordApplied}
+                /> : <>
               <ApplicationDetails
                 application={presenter.selectedApplication}
                 isDisabled={isBusy}
@@ -207,9 +222,11 @@ export function ApplicationsPage(): JSX.Element {
                 onGuardChange={presenter.setCvGuard}
                 onOpenBaseCv={presenter.openBaseCv}
               />
+                </>}
               <ActivityPanel
                 key={presenter.selectedApplication.id}
                 applicationId={presenter.selectedApplication.id}
+                  refreshToken={presenter.selectedApplication.updatedAt}
                 isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
                 onGuardChange={presenter.setActivityGuard}
               />

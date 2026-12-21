@@ -45,11 +45,11 @@ test('version-four migration maps legacy stages and preserves dates, history, an
     }), first.createdAt, first.updatedAt);
     const beforeHistory = history.events(first.id);
     const beforeDraft = database.prepare('SELECT * FROM cv_drafts WHERE application_id=?').get(first.id);
-    database.exec('PRAGMA user_version=3');
+    database.exec('DROP TABLE resume_files; PRAGMA user_version=3');
     database.close();
     database = undefined;
     database = openDatabase(filename);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 4);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 5);
     const reopened = new SqliteApplicationRepository(database);
     for (const { record, expected } of records) {
       const actual = reopened.findById(record.id);
@@ -80,7 +80,7 @@ test('an unsupported stored stage rolls back all earlier status mappings and lea
     const firstData = JSON.stringify({ ...input, status: 'Applied' });
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('first', firstData, 'created', 'updated');
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('second', JSON.stringify({ ...input, status: 'Unknown' }), 'created', 'updated');
-    database.exec('PRAGMA user_version=3');
+    database.exec('DROP TABLE resume_files; PRAGMA user_version=3');
     database.close();
     database = undefined;
     assert.throws(() => openDatabase(filename));

@@ -22,7 +22,7 @@ export function openDatabase(filename: string): DatabaseSync {
     database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
     const row = database.prepare('PRAGMA user_version').get();
     let version = row?.user_version;
-    if (typeof version !== 'number' || version < 0 || version > 4) {
+    if (typeof version !== 'number' || version < 0 || version > 5) {
       throw new Error('Unsupported database version');
     }
     if (version < 2) {
@@ -61,6 +61,14 @@ export function openDatabase(filename: string): DatabaseSync {
         database.exec('ROLLBACK');
         throw error;
       }
+    }
+    if (version < 5) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        database.exec("CREATE TABLE resume_files (id TEXT PRIMARY KEY NOT NULL, application_id TEXT UNIQUE REFERENCES applications(id) ON DELETE CASCADE, name TEXT NOT NULL, size INTEGER NOT NULL CHECK(size BETWEEN 1 AND 8388608), content BLOB NOT NULL, updated_at TEXT NOT NULL, CHECK((id='master' AND application_id IS NULL) OR (application_id IS NOT NULL AND id=application_id)))");
+        database.exec('PRAGMA user_version=5');
+        database.exec('COMMIT');
+      } catch (error) { database.exec('ROLLBACK'); throw error; }
     }
     return database;
   } catch (error) {

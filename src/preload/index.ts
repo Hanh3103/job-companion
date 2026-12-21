@@ -1,3 +1,4 @@
+import { createResumeFilesBridge } from './resumeFilesBridge';
 import { demoRendererFlag } from '../shared/contracts/demoMode';
 import { contextBridge } from 'electron';
 import { createApplicationBridge } from './applicationBridge';
@@ -9,3 +10,5 @@ contextBridge.exposeInMainWorld('activity', Object.freeze(createActivityBridge()
 contextBridge.exposeInMainWorld('cv', Object.freeze(createCvBridge()));
 
 contextBridge.exposeInMainWorld('isDemoMode', process.argv.includes(demoRendererFlag));
+
+contextBridge.exposeInMainWorld('resumeFiles', Object.freeze(createResumeFilesBridge()));

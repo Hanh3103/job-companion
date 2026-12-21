@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { languageOptions, type Application } from '../../../../shared/contracts/application';
 import { Modal } from '../../../components/ui/Modal';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
-import { useCvDraftPresenter } from '../presenters/useCvDraftPresenter';
+import { type CvDraftPresenter, useCvDraftPresenter } from '../presenters/useCvDraftPresenter';
 import './cv.css';
 
 interface CvDraftPanelProps {
@@ -12,13 +12,13 @@ interface CvDraftPanelProps {
   onOpenBaseCv: () => void;
 }
 
-export function CvDraftPanel({
-  application,
-  isDisabled,
-  onGuardChange,
-  onOpenBaseCv,
-}: CvDraftPanelProps): JSX.Element {
-  const presenter = useCvDraftPresenter(application, onGuardChange);
+export function CvDraftPanel(props: CvDraftPanelProps): JSX.Element {
+  const presenter = useCvDraftPresenter(props.application, props.onGuardChange);
+  return <CvDraftContent {...props} presenter={presenter} />;
+}
+
+export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presenter }:
+  CvDraftPanelProps & { presenter: CvDraftPresenter }): JSX.Element {
   const busy = isDisabled || presenter.isSaving || presenter.isDeleting;
   const hasMasterCv = Boolean(presenter.baseCv && presenter.baseCv.content.trim().length > 0);
 

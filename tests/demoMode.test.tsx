@@ -1,3 +1,4 @@
+import { saveResumeFile } from '../src/main/features/cv/resumeFileStorage';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -92,6 +93,8 @@ test('reset replaces only demo data and cascades demo resume drafts', () => {
   withFixture(({ database, profile, normalPath, normalBytes }) => {
     initializeDemoData(database, profile, { reset: false, now: clock });
     const old = activity(database).dashboard().applications[0]!;
+    saveResumeFile(database, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
+    saveResumeFile(database, { slot: 'tailored', applicationId: old.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
     database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Demo resume', notes: '' }), clock().toISOString());
     database.prepare('INSERT INTO cv_drafts VALUES(?,?,?,?)').run(old.id, JSON.stringify({ title: 'Demo draft', content: 'Demo', targetRole: '', language: 'English', notes: '' }), old.createdAt, old.updatedAt);
     initializeDemoData(database, profile, { reset: true, now: clock });
@@ -99,6 +102,7 @@ test('reset replaces only demo data and cascades demo resume drafts', () => {
     assert.equal(new SqliteApplicationRepository(database).findById(old.id), null);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM cv_drafts').get()?.count, 0);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count, 0);
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(readFileSync(normalPath), normalBytes);
   });
@@ -108,9 +112,16 @@ test('a failed reset restores previous demo records and metadata atomically', ()
   withFixture(({ database, profile }) => {
     initializeDemoData(database, profile, { reset: false, now: clock });
     const before = activity(database).dashboard();
+    database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Keep demo master text', notes: '' }), clock().toISOString());
+    saveResumeFile(database, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
+    saveResumeFile(database, { slot: 'tailored', applicationId: before.applications[0]!.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
+    const filesBefore = database.prepare('SELECT * FROM resume_files ORDER BY id').all();
+    const masterBefore = database.prepare('SELECT * FROM base_cv').all();
     database.exec("CREATE TRIGGER reject_demo_events BEFORE INSERT ON application_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
     assert.throws(() => initializeDemoData(database, profile, { reset: true, now: clock }));
     assert.deepEqual(activity(database).dashboard(), before);
+    assert.deepEqual(database.prepare('SELECT * FROM resume_files ORDER BY id').all(), filesBefore);
+    assert.deepEqual(database.prepare('SELECT * FROM base_cv').all(), masterBefore);
     assert.equal(database.prepare('SELECT value FROM demo_metadata WHERE key=?').get('seed-version')?.value, '1');
   });
 });

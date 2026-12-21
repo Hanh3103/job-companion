@@ -1,0 +1,66 @@
+# SPEC-007 · Resume-stage application details
+
+Status: source implemented; local verification pending.
+Branch: feat/spec-007-resume-stage-details.
+
+## Outcome and entry
+
+Double-click a Resume-stage application in the pipeline, or activate its accessible title button, to open the dedicated resume preparation screen. Dashboard and application-selector entry use the same route. Other stages retain their existing details and CV draft screen. Back, edit, delete, application switching, unsaved-change confirmation, and activity planning remain available.
+
+The reference screenshot defines the visual arrangement, not example records or calculated results. The header shows the saved position, company, stage, deadline, offline indicator, and application selector. There are no invented salaries, experience levels, fit percentages, employer facts, or prior events.
+
+## Screen
+
+1. Application progress uses four cards for master resume, fit assessment, tailored file, and recording an application.
+2. The workspace switches between tailored resume upload and fit assessment. Both sections remain mounted. A locally derived tailoring checklist and a native-file-picker upload area sit side by side on wide screens and stack on narrow screens.
+3. The optional existing text draft editor remains mounted below the workspace. Its existing save, delete, validation, and dirty guards are retained through a shared controlled presenter.
+4. Job details show saved description, requirements, location/work mode, employment/company type, source, inert application URL, location category, required languages, applied date, and saved date. Unsupported salary and experience fields are not fabricated.
+5. Activity and planning follow the new screen. Saving an applied date refreshes its timeline without remounting its editor.
+
+## Resume files and local assessment
+
+There is one current master file for the profile and one current tailored file per application. Choose or replace PDF, DOC, or DOCX using the native picker. The app copies bounded bytes into its own SQLite database; no renderer-provided filesystem path is accepted or returned. Cancelling preserves the existing file. Failed replacement leaves both old metadata and old bytes intact. Files persist across reopen. No file is executed, rendered, parsed, sent to a provider, or uploaded to an employer.
+
+The maximum is 8 MiB per file. The main process checks a strict destination, trusted sender before and after asynchronous I/O, regular-file status, bounded descriptor reads, extension, and matching leading bytes. These are intake checks, not full document validation or antivirus scanning. DOCX acceptance checks the ZIP header without decompressing it. Only name, byte count, and save time cross to the renderer.
+
+The saved master text and uploaded master file are separate. Edit master text through the existing Resume page. Uploading a file does not extract or replace text. SPEC-006 PDF text extraction and sanitization remain proposed. Multiple named master resumes, file preview/export, drag-and-drop paths, and automatic parsing are outside this spec.
+
+Fit assessment uses the existing offline keyword matcher against saved master text and saved job text. Results are labeled local keyword overlap, never AI or hiring probability. Insufficient text has an explicit state. No score appears until the user assesses fit. Matched and missing term lists show at most 20 each. Checklist suggestions ask users to review missing terms and add truthful evidence only. Checklist ticks and assessment results last for this screen visit, not across navigation or restart.
+
+## Record as applied
+
+The user submits the resume outside the app, then chooses Record as applied and confirms an applied date. A saved tailored file is required. An existing applied date is shown as Applied and disables duplicate recording. This action updates the existing applied-date field through validated application services and retains the Resume stage. The app does not submit files, open a recruitment site, send messages, or infer Interview status.
+
+Changed date input participates in navigation/window-close dirty guards. Saving and file selection block conflicting actions; an unsaved text draft or activity edit must be resolved before recording. Failed saves retain the date and provide retry/cancel. Already-applied records can be corrected through Edit application.
+
+~~~mermaid
+flowchart LR
+  Pipeline[Pipeline Resume application] --> Details[Resume-stage details]
+  Details --> Files[Local master and tailored files]
+  Details --> Fit[Optional saved-text keyword assessment]
+  Details --> Job[Saved job details]
+  Files --> External[User submits outside the app]
+  External --> Confirm[Confirm applied date]
+  Confirm --> Saved[Save date and audit event, retain Resume stage]
+~~~
+
+## Storage and compatibility
+
+Schema version five adds resume_files. Master bytes are profile-scoped; tailored rows reference applications with cascading deletion. A single upsert replaces bytes and metadata atomically. Existing application JSON, timestamps, audit history, interviews, notes, and text resumes are not rewritten by this migration. No new dependency is required.
+
+Back up the normal profile before local verification. Prefer launching with npm start -- --demo first. The previous main version supports schema four and cannot reopen a database upgraded to five; switching Git branches does not downgrade the database. Return to a compatible app version or restore a pre-upgrade backup, never manually lower user_version.
+
+The feature branch includes the earlier Demo mode commit but does not change main. The demo schema guard accepts version five, reset removes master and tailored file bytes in its existing atomic transaction, and normal-profile separation remains unchanged. One freshly seeded Resume example has no applied date so the recording flow can be tried; existing demo edits remain unchanged until explicit reset.
+
+## Acceptance and local verification
+
+- Resume cards open this screen through double-click and keyboard-accessible title activation. Other stages are unchanged.
+- All displayed facts come from the selected saved application; switching applications preserves the existing dirty-change confirmation.
+- Loading, empty, failure, cancellation, successful upload, replacement, and reload states are distinct. Test native pickers on the target OS, including slow filesystems and app closure during selection/read.
+- Verify exact file headers, oversized/empty inputs, invalid destinations, stale/untrusted frames, missing applications, atomic replacement, reopen persistence, application-delete cascades, and master-file retention.
+- Verify version-four migration preserves real existing rows and a backup can be restored. Demo reset/rollback must cover both file slots without altering normal records.
+- Verify local fit labels and missing-text behavior, checklist visit lifetime, saved-job details, and no invented AI or salary information.
+- Verify date confirmation, cancellation, errors, repeated clicks, audit refresh, and dirty guards for text, activity, and changed confirmation dates.
+- Verify layout at 360 px, stacked layouts, scrolling, filename wrapping, keyboard focus, screen-reader labels, and the persistent Demo indicator.
+
+Regression-test source is included. No installation, test, type check, build, or app launch was performed during implementation. Native picker behavior, layout, and all runtime acceptance checks require local verification.

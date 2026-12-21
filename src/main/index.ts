@@ -1,3 +1,4 @@
+import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
 import { readDemoOptions } from './features/demo/demoOptions';
 import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
 import { initializeDemoData } from './features/demo/demoData';
@@ -77,7 +78,9 @@ async function initializeApplication(): Promise<void> {
     const removeApplications = registerApplicationHandlers(service, isTrustedSender);
     const removeActivity = registerActivityHandlers(activity, isTrustedSender);
     const removeCv = registerCvHandlers(cv, isTrustedSender);
+    const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender);
     removeHandlers = () => {
+      removeResumeFiles();
       removeCv();
       removeActivity();
       removeApplications();

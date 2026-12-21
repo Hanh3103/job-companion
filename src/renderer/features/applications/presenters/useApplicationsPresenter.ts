@@ -78,6 +78,7 @@ export interface ApplicationsPresenter {
   editApplication: () => void;
   changeField: ChangeApplicationField;
   saveApplication: () => Promise<void>;
+  recordApplied: (date: string) => Promise<boolean>;
   changeApplicationStatus: (id: string, status: ApplicationStatus) => Promise<void>;
   cancelEditing: () => void;
   requestDelete: () => void;
@@ -295,6 +296,23 @@ export function useApplicationsPresenter(
     }
   }
 
+  async function recordApplied(date: string): Promise<boolean> {
+    if (!selectedApplication || screen !== 'details' || isRequestInFlight.current || isChildBusy() || activityGuard.isDirty) return false;
+    const parsed = applicationInput.safeParse({ ...getApplicationInput(selectedApplication), appliedDate: date });
+    if (!parsed.success || !date) { setSaveError('Enter a valid applied date.'); return false; }
+    isRequestInFlight.current = true;
+    setIsSaving(true); setSaveError('');
+    try {
+      const result = await client.update(selectedApplication.id, parsed.data);
+      if (!result.ok) { setSaveError(result.message); return false; }
+      replaceSavedApplication(result.data);
+      setSelectedApplication(result.data);
+      setNotice('Applied date saved locally. No resume was submitted by the app.');
+      return true;
+    } catch { setSaveError('Could not record the applied date. Retry or cancel.'); return false; }
+    finally { isRequestInFlight.current = false; setIsSaving(false); }
+  }
+
   async function confirmDelete(): Promise<void> {
     if (!selectedApplication || isRequestInFlight.current || isChildBusy()) return;
     isRequestInFlight.current = true;
@@ -410,6 +428,7 @@ export function useApplicationsPresenter(
     },
     changeField,
     saveApplication,
+    recordApplied,
     changeApplicationStatus,
     cancelEditing: () => guardUnsavedChanges(() => {
       setFormValues(savedFormValues);
