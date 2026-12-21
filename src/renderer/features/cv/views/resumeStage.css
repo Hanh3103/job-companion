@@ -33,3 +33,14 @@
 .resume-application-selector { max-width:340px; min-width:0; }
 @media(max-width:800px) { .resume-tailoring-grid, .resume-job-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:480px) { .resume-progress-grid, .resume-posting-metadata { grid-template-columns:minmax(0,1fr); } .resume-surface { padding:14px; } }
+
+/* Text remains the label; restrained icon accents mirror the design reference. */
+.resume-stage h2, .resume-stage h3 { display:flex; align-items:center; gap:8px; }
+.resume-stage button { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.resume-stage .badge { display:inline-flex; align-items:center; gap:5px; }
+.resume-stage h2 > .app-icon, .resume-stage h3 > .app-icon { color:var(--primary); }
+.resume-step-icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; flex-shrink:0; border-radius:10px; color:var(--primary); background:var(--surface-container-lowest); border:1px solid var(--outline-variant); }
+.resume-upload-emblem { display:inline-flex; align-items:center; justify-content:center; width:60px; height:60px; border-radius:50%; color:var(--primary); background:var(--surface-container-lowest); border:1px solid var(--outline-variant); }
+.resume-file-label { display:inline-flex; align-items:center; gap:9px; min-width:0; }
+.resume-file-label > .app-icon { color:var(--primary); }
+.resume-detail-header-meta > span { display:inline-flex; align-items:center; gap:5px; }

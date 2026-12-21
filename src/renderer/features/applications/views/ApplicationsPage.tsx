@@ -1,3 +1,4 @@
+import { Icon } from '../../../components/ui/Icon';
 import { ResumeStageDetails } from '../../cv/views/ResumeStageDetails';
 import { DemoBanner } from '../../../components/layout/DemoBanner';
 import { useEffect, useRef, type JSX } from 'react';
@@ -76,16 +77,16 @@ export function ApplicationsPage(): JSX.Element {
             {!isPipeline && !isDashboard && !isBaseCv && (
               <button
                 type="button"
-                className="secondary back-to-pipeline"
+                className="secondary back-to-pipeline icon-label"
                 disabled={isBusy}
                 onClick={presenter.returnToPipeline}
               >
-                Back to pipeline
+                <Icon name="arrowLeft" size={16} /> Back to pipeline
               </button>
             )}
             <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
             <p>{subtitle}</p>
-            {presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume' && <div className="resume-detail-header-meta"><span className="badge">Resume</span><span>Deadline: {presenter.selectedApplication.deadline || 'Not specified'}</span><span>Offline desktop mode</span></div>}
+            {presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume' && <div className="resume-detail-header-meta"><span className="badge">Resume</span><span><Icon name="calendar" size={16} />Deadline: {presenter.selectedApplication.deadline || 'Not specified'}</span><span><Icon name="shield" size={16} />Offline desktop mode</span></div>}
           </div>
           {presenter.screen === 'details' && presenter.selectedApplication && <label className="resume-application-selector">Application<select value={presenter.selectedApplication.id} disabled={isBusy} onChange={event => { const selected = presenter.applications.find(item => item.id === event.target.value); if (selected) presenter.selectApplication(selected); }}>{presenter.applications.map(item => <option key={item.id} value={item.id}>{item.position} — {item.company}</option>)}</select></label>}
           {isPipeline && (

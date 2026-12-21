@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import type { JSX } from 'react';
 import './sidebar.css';
 
@@ -25,7 +26,7 @@ export function AppSidebar({
           disabled={isDisabled}
           onClick={onDashboard}
         >
-          Dashboard
+          <Icon name="dashboard" /> Dashboard
         </button>
         <button
           type="button"
@@ -34,7 +35,7 @@ export function AppSidebar({
           disabled={isDisabled}
           onClick={onPipeline}
         >
-          Pipeline
+          <Icon name="pipeline" /> Pipeline
         </button>
         {onBaseCv && (
           <button
@@ -44,7 +45,7 @@ export function AppSidebar({
             disabled={isDisabled}
             onClick={onBaseCv}
           >
-            Resume
+            <Icon name="file" /> Resume
           </button>
         )}
       </nav>

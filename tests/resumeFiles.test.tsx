@@ -1,3 +1,4 @@
+import { Icon, iconNames } from '../src/renderer/components/ui/Icon';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -78,4 +79,25 @@ test('progress cards render real status without fabricated fit scores', () => {
   const markup = renderToStaticMarkup(<ResumeProgressCard title="Fit assessment" status="Not assessed"><p>Run a local assessment.</p></ResumeProgressCard>);
   assert.ok(markup.includes('Not assessed'));
   assert.equal(markup.includes('76%'), false);
+});
+
+test('local icons remain decorative and retain accompanying text labels', () => {
+  for (const name of iconNames) {
+    const markup = renderToStaticMarkup(<button type="button"><Icon name={name} />Upload resume</button>);
+    assert.ok(markup.includes('aria-hidden="true"'));
+    assert.ok(markup.includes('focusable="false"'));
+    assert.ok(markup.includes('viewBox="0 0 24 24"'));
+    assert.ok(markup.includes('stroke="currentColor"'));
+    assert.ok(markup.includes('Upload resume'));
+    assert.equal(markup.includes('href='), false);
+    assert.equal(markup.includes('<image'), false);
+    assert.equal(markup.includes('<script'), false);
+  }
+});
+
+test('progress cards can show an icon without replacing title or status', () => {
+  const markup = renderToStaticMarkup(<ResumeProgressCard icon="assessment" title="Fit assessment" status="Not assessed"><p>Run a local assessment.</p></ResumeProgressCard>);
+  assert.ok(markup.includes('<svg'));
+  assert.ok(markup.includes('Fit assessment'));
+  assert.ok(markup.includes('Not assessed'));
 });

@@ -17,6 +17,12 @@ The reference screenshot defines the visual arrangement, not example records or 
 4. Job details show saved description, requirements, location/work mode, employment/company type, source, inert application URL, location category, required languages, applied date, and saved date. Unsupported salary and experience fields are not fabricated.
 5. Activity and planning follow the new screen. Saving an applied date refreshes its timeline without remounting its editor.
 
+## Visual icons
+
+Use the shared local SVG Icon component for consistent rounded stroke icons. Progress cards, file/upload/replace actions, assessment and workspace controls, checklist, job-detail headings, location, header metadata, and sidebar navigation use the same visual language. The upload area has a larger accent-colored emblem; compact actions use 16–20 px icons. Icons inherit existing theme colors and disabled button styling; there are no external icon fonts, network requests, or new dependencies.
+
+Icons are decorative, aria-hidden, non-focusable, and always accompany existing text labels. Do not replace status text, navigation labels, or action names with icon-only controls. Local verification should check contrast, wrapping at 360 px, keyboard focus, native high-contrast mode, and both enabled and disabled actions. Icon updates do not change storage, file selection, assessment, or application-recording behavior.
+
 ## Resume files and local assessment
 
 There is one current master file for the profile and one current tailored file per application. Choose or replace PDF, DOC, or DOCX using the native picker. The app copies bounded bytes into its own SQLite database; no renderer-provided filesystem path is accepted or returned. Cancelling preserves the existing file. Failed replacement leaves both old metadata and old bytes intact. Files persist across reopen. No file is executed, rendered, parsed, sent to a provider, or uploaded to an employer.
