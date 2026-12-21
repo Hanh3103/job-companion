@@ -17,16 +17,8 @@ export function CvDraftPanel(props: CvDraftPanelProps): JSX.Element {
   return <CvDraftContent {...props} presenter={presenter} />;
 }
 
-interface CvDraftContentProps extends CvDraftPanelProps {
-  presenter: CvDraftPresenter;
-}
-
-export function CvDraftContent({
-  application,
-  isDisabled,
-  onOpenBaseCv,
-  presenter,
-}: CvDraftContentProps): JSX.Element {
+export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presenter }:
+  CvDraftPanelProps & { presenter: CvDraftPresenter }): JSX.Element {
   const busy = isDisabled || presenter.isSaving || presenter.isDeleting;
   const hasMasterCv = Boolean(presenter.baseCv && presenter.baseCv.content.trim().length > 0);
 

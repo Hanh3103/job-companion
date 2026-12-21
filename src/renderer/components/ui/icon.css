@@ -1,12 +1,2 @@
-.app-icon {
-  display: inline-block;
-  flex-shrink: 0;
-  vertical-align: middle;
-  pointer-events: none;
-}
-
-.icon-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
+.app-icon { display:inline-block; flex-shrink:0; vertical-align:middle; pointer-events:none; }
+.icon-label { display:inline-flex; align-items:center; gap:8px; }

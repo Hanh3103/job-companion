@@ -28,7 +28,7 @@ export function ApplicationsPage(): JSX.Element {
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
-  const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
+    const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
   let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : 'Pipeline';
   let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
@@ -60,11 +60,6 @@ export function ApplicationsPage(): JSX.Element {
     void presenter.changeApplicationStatus(id, status);
   }
 
-  function handleApplicationSwitch(id: string): void {
-    const selected = presenter.applications.find((application) => application.id === id);
-    if (selected) presenter.selectApplication(selected);
-  }
-
   return (
     <div className={isResumeDetails ? 'app-shell is-resume-details' : 'app-shell'}>
       <AppSidebar
@@ -87,49 +82,21 @@ export function ApplicationsPage(): JSX.Element {
                 disabled={isBusy}
                 onClick={presenter.returnToPipeline}
               >
-                <Icon name="arrowLeft" size={16} />
-                {isResumeDetails ? 'Pipeline' : 'Back to pipeline'}
+                <Icon name="arrowLeft" size={16} /> {isResumeDetails ? 'Pipeline' : 'Back to pipeline'}
               </button>
             )}
-            <div className={isResumeDetails ? 'resume-context-copy' : undefined}>
-              <div className={isResumeDetails ? 'resume-context-title' : undefined}>
-                <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
-                {isResumeDetails && <span className="resume-stage-pill">Resume</span>}
+              <div className={isResumeDetails ? 'resume-context-copy' : undefined}>
+                <div className={isResumeDetails ? 'resume-context-title' : undefined}>
+                  <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
+                  {isResumeDetails && <span className="resume-stage-pill">Resume</span>}
+                </div>
+                <p className={isResumeDetails ? 'resume-context-subtitle' : undefined}>
+                  <span>{subtitle}</span>
+                  {isResumeDetails && <><span><Icon name="calendar" size={16} />Deadline: <strong>{presenter.selectedApplication?.deadline || 'Not specified'}</strong></span><span><Icon name="shield" size={16} />Offline desktop mode</span></>}
+                </p>
               </div>
-              <p className={isResumeDetails ? 'resume-context-subtitle' : undefined}>
-                <span>{subtitle}</span>
-                {isResumeDetails && (
-                  <>
-                    <span>
-                      <Icon name="calendar" size={16} />
-                      Deadline:{' '}
-                      <strong>{presenter.selectedApplication?.deadline || 'Not specified'}</strong>
-                    </span>
-                    <span>
-                      <Icon name="shield" size={16} />
-                      Offline desktop mode
-                    </span>
-                  </>
-                )}
-              </p>
-            </div>
           </div>
-          {presenter.screen === 'details' && presenter.selectedApplication && (
-            <label className="resume-application-selector">
-              Application
-              <select
-                value={presenter.selectedApplication.id}
-                disabled={isBusy}
-                onChange={(event) => handleApplicationSwitch(event.target.value)}
-              >
-                {presenter.applications.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.position} — {item.company}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {presenter.screen === 'details' && presenter.selectedApplication && <label className="resume-application-selector">Application<select value={presenter.selectedApplication.id} disabled={isBusy} onChange={event => { const selected = presenter.applications.find(item => item.id === event.target.value); if (selected) presenter.selectApplication(selected); }}>{presenter.applications.map(item => <option key={item.id} value={item.id}>{item.position} — {item.company}</option>)}</select></label>}
           {isPipeline && (
             <button
               type="button"
@@ -239,50 +206,37 @@ export function ApplicationsPage(): JSX.Element {
           )}
           {presenter.screen === 'details' && presenter.selectedApplication && (
             <>
-              {presenter.saveError && <p className="alert" role="alert">{presenter.saveError}</p>}
-              {presenter.selectedApplication.status === 'Resume' ? (
-                <ResumeStageDetails
+                {presenter.saveError && <p className="alert" role="alert">{presenter.saveError}</p>}
+                {presenter.selectedApplication.status === 'Resume' ? <ResumeStageDetails
                   key={'resume-' + presenter.selectedApplication.id}
                   application={presenter.selectedApplication}
-                  isDisabled={
-                    presenter.isSaving
-                    || presenter.isDeleting
-                    || presenter.isChangingStatus
-                    || presenter.activityGuard.isBusy
-                  }
+                  isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy}
                   recordingDisabled={presenter.activityGuard.isDirty}
                   onGuardChange={presenter.setCvGuard}
                   onOpenBaseCv={presenter.openBaseCv}
                   onEdit={presenter.editApplication}
                   onDelete={presenter.requestDelete}
                   onRecordApplied={presenter.recordApplied}
-                />
-              ) : (
-                <>
-                  <ApplicationDetails
-                    application={presenter.selectedApplication}
-                    isDisabled={isBusy}
-                    onEdit={presenter.editApplication}
-                    onDelete={presenter.requestDelete}
-                  />
-                  <CvDraftPanel
-                    key={'cv-' + presenter.selectedApplication.id}
-                    application={presenter.selectedApplication}
-                    isDisabled={
-                      presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus
-                    }
-                    onGuardChange={presenter.setCvGuard}
-                    onOpenBaseCv={presenter.openBaseCv}
-                  />
-                </>
-              )}
+                /> : <>
+              <ApplicationDetails
+                application={presenter.selectedApplication}
+                isDisabled={isBusy}
+                onEdit={presenter.editApplication}
+                onDelete={presenter.requestDelete}
+              />
+              <CvDraftPanel
+                key={'cv-' + presenter.selectedApplication.id}
+                application={presenter.selectedApplication}
+                isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
+                onGuardChange={presenter.setCvGuard}
+                onOpenBaseCv={presenter.openBaseCv}
+              />
+                </>}
               <ActivityPanel
                 key={presenter.selectedApplication.id}
                 applicationId={presenter.selectedApplication.id}
-                refreshToken={presenter.selectedApplication.updatedAt}
-                isDisabled={
-                  presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus
-                }
+                  refreshToken={presenter.selectedApplication.updatedAt}
+                isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
                 onGuardChange={presenter.setActivityGuard}
               />
             </>

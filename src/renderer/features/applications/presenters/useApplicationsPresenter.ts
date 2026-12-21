@@ -297,49 +297,20 @@ export function useApplicationsPresenter(
   }
 
   async function recordApplied(date: string): Promise<boolean> {
-    if (
-      !selectedApplication
-      || screen !== 'details'
-      || isRequestInFlight.current
-      || isChildBusy()
-      || activityGuard.isDirty
-    ) {
-      return false;
-    }
-
-    const parsed = applicationInput.safeParse({
-      ...getApplicationInput(selectedApplication),
-      appliedDate: date,
-    });
-
-    if (!parsed.success || !date) {
-      setSaveError('Enter a valid applied date.');
-      return false;
-    }
-
+    if (!selectedApplication || screen !== 'details' || isRequestInFlight.current || isChildBusy() || activityGuard.isDirty) return false;
+    const parsed = applicationInput.safeParse({ ...getApplicationInput(selectedApplication), appliedDate: date });
+    if (!parsed.success || !date) { setSaveError('Enter a valid applied date.'); return false; }
     isRequestInFlight.current = true;
-    setIsSaving(true);
-    setSaveError('');
-
+    setIsSaving(true); setSaveError('');
     try {
       const result = await client.update(selectedApplication.id, parsed.data);
-
-      if (!result.ok) {
-        setSaveError(result.message);
-        return false;
-      }
-
+      if (!result.ok) { setSaveError(result.message); return false; }
       replaceSavedApplication(result.data);
       setSelectedApplication(result.data);
       setNotice('Applied date saved locally. No resume was submitted by the app.');
       return true;
-    } catch {
-      setSaveError('Could not record the applied date. Retry or cancel.');
-      return false;
-    } finally {
-      isRequestInFlight.current = false;
-      setIsSaving(false);
-    }
+    } catch { setSaveError('Could not record the applied date. Retry or cancel.'); return false; }
+    finally { isRequestInFlight.current = false; setIsSaving(false); }
   }
 
   async function confirmDelete(): Promise<void> {
