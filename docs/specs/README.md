@@ -9,5 +9,6 @@
 | [SPEC-005](005-base-cv-and-job-drafts.md) | Resume, target roles, per-application CV drafts, and local fit assessment (offline) | Source implemented; local verification pending |
 | [SPEC-006](006-master-resume-import-pdf-sanitized.md) | Import master resume from PDF (PII-scrubbed, offline); LaTeX via copy-paste only | Proposed (not implemented) |
 | [SPEC-007](007-resume-stage-application-details.md) | Resume-stage details, local resume files, saved step statuses, tailoring workspace, and recording applied dates | Source implemented; local verification pending |
+| [SPEC-009](009-interview-application-progress.md) | Interview-stage progress, per-round preparation notes, local mock-interview practice, and saved-fact job details | Proposed (not implemented) |
 
-The [design-reference contract](../../design/SPEC-002-003.md) explains how the supplied dashboard/pipeline and application-detail references map to these specs. Mock-interview workflows remain separate future work.
+The [design-reference contract](../../design/SPEC-002-003.md) explains how the supplied dashboard/pipeline and application-detail references map to these specs. SPEC-009 proposes the Interview-stage progress and mock-preparation workflow.
