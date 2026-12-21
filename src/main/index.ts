@@ -1,3 +1,6 @@
+import { readDemoOptions } from './features/demo/demoOptions';
+import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
+import { initializeDemoData } from './features/demo/demoData';
 import { app, dialog, session, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +18,17 @@ import { SqliteCvRepository } from './features/cv/sqliteCvRepository';
 import { CvService } from './features/cv/cvService';
 import { registerCvHandlers } from './features/cv/cvHandlers';
 
+const demoOptions = readDemoOptions(process.argv, app.isPackaged);
+let demoStartupError = demoOptions.error;
+let demoProfile: DemoProfile | undefined;
+if (demoOptions.enabled) {
+  try {
+    demoProfile = configureDemoProfile(app);
+  } catch {
+    demoStartupError = 'The isolated demo profile could not be prepared. No normal database was opened.';
+  }
+}
+
 let applicationWindow: BrowserWindow | null = null;
 let database: DatabaseSync | undefined;
 let removeHandlers: (() => void) | undefined;
@@ -31,10 +45,29 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
 }
 
 async function initializeApplication(): Promise<void> {
-  configureSession(session.defaultSession);
-
   try {
-    database = openDatabase(path.join(app.getPath('userData'), 'applications.sqlite'));
+    if (demoStartupError) {
+      dialog.showErrorBox('Cannot start Demo mode', demoStartupError);
+      app.quit();
+      return;
+    }
+    if (demoOptions.enabled && !demoProfile) throw new Error('Isolated demo profile is required.');
+    if (demoProfile && demoOptions.reset) {
+      const confirmation = await dialog.showMessageBox({
+        type: 'warning', title: 'Reset demo data',
+        buttons: ['Cancel', 'Reset demo data'], defaultId: 0, cancelId: 0,
+        message: 'Delete all changes in the isolated demo database and restore fictional examples?',
+        detail: 'Demo applications, interviews, notes, and resumes will be replaced. Your normal database and master resume are not part of this operation.',
+      });
+      if (confirmation.response !== 1) {
+        app.quit();
+        return;
+      }
+    }
+    configureSession(session.defaultSession);
+    if (demoProfile) assertDemoProfile(demoProfile);
+    database = openDatabase(demoProfile?.databasePath ?? path.join(app.getPath('userData'), 'applications.sqlite'));
+    if (demoProfile) initializeDemoData(database, demoProfile, { reset: demoOptions.reset });
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
     const cvRepository = new SqliteCvRepository(database);
@@ -50,7 +83,7 @@ async function initializeApplication(): Promise<void> {
       removeApplications();
     };
 
-    applicationWindow = createApplicationWindow();
+    applicationWindow = createApplicationWindow({ demoMode: Boolean(demoProfile) });
     applicationWindow.on('closed', () => { applicationWindow = null; });
     await applicationWindow.loadFile(rendererPath);
 
@@ -63,8 +96,10 @@ async function initializeApplication(): Promise<void> {
     }
   } catch {
     dialog.showErrorBox(
-      'Cannot start Job Companion',
-      'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
+      demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
+      demoProfile
+        ? 'The demo profile could not start. A confirmed demo reset may already have completed. Normal records are not part of demo resets. Check disk access and available space.'
+        : 'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
     );
     app.quit();
   }

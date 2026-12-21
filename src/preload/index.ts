@@ -1,3 +1,4 @@
+import { demoRendererFlag } from '../shared/contracts/demoMode';
 import { contextBridge } from 'electron';
 import { createApplicationBridge } from './applicationBridge';
 import { createActivityBridge } from './activityBridge';
@@ -6,3 +7,5 @@ import { createCvBridge } from './cvBridge';
 contextBridge.exposeInMainWorld('applications', Object.freeze(createApplicationBridge()));
 contextBridge.exposeInMainWorld('activity', Object.freeze(createActivityBridge()));
 contextBridge.exposeInMainWorld('cv', Object.freeze(createCvBridge()));
+
+contextBridge.exposeInMainWorld('isDemoMode', process.argv.includes(demoRendererFlag));

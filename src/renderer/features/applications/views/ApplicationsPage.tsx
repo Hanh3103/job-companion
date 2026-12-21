@@ -1,3 +1,4 @@
+import { DemoBanner } from '../../../components/layout/DemoBanner';
 import { useEffect, useRef, type JSX } from 'react';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
@@ -68,6 +69,7 @@ export function ApplicationsPage(): JSX.Element {
         onBaseCv={presenter.openBaseCv}
       />
       <div className="app-main">
+        <DemoBanner enabled={window.isDemoMode} />
         <header className="pipeline-page-header">
           <div>
             {!isPipeline && !isDashboard && !isBaseCv && (

@@ -1,0 +1,180 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { emptyApplication } from '../src/shared/contracts/application';
+import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { ApplicationService } from '../src/main/features/applications/applicationService';
+import { SqliteApplicationRepository } from '../src/main/features/applications/sqliteApplicationRepository';
+import { SqliteActivityRepository } from '../src/main/features/activity/sqliteActivityRepository';
+import { ActivityService } from '../src/main/features/activity/activityService';
+import { readDemoOptions } from '../src/main/features/demo/demoOptions';
+import { configureDemoProfile, type DemoProfile } from '../src/main/features/demo/demoProfile';
+import { initializeDemoData } from '../src/main/features/demo/demoData';
+import { DemoBanner } from '../src/renderer/components/layout/DemoBanner';
+
+const clock = () => new Date('2026-12-21T12:00:00.000Z');
+
+function applicationPaths(directory: string) {
+  const paths = { userData: directory, sessionData: directory };
+  return {
+    paths,
+    getPath: (name: keyof typeof paths) => paths[name],
+    setPath: (name: keyof typeof paths, value: string) => { paths[name] = value; },
+  };
+}
+
+interface Fixture {
+  database: DatabaseSync;
+  profile: DemoProfile;
+  normalPath: string;
+  normalBytes: Buffer;
+}
+
+function withFixture(run: (fixture: Fixture) => void): void {
+  const directory = mkdtempSync(path.join(tmpdir(), 'job-companion-demo-'));
+  let database: DatabaseSync | undefined;
+  try {
+    const normalPath = path.join(directory, 'applications.sqlite');
+    database = openDatabase(normalPath);
+    const applications = new ApplicationService(new SqliteApplicationRepository(database), new SqliteActivityRepository(database));
+    applications.create({ ...emptyApplication(), position: 'Private role', company: 'Private company' });
+    database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Private master resume', notes: 'Private notes' }), clock().toISOString());
+    database.close();
+    database = undefined;
+    const normalBytes = readFileSync(normalPath);
+    const application = applicationPaths(directory);
+    const profile = configureDemoProfile(application);
+    assert.equal(application.paths.userData, profile.directory);
+    assert.equal(application.paths.sessionData, path.join(profile.directory, 'session'));
+    database = openDatabase(profile.databasePath);
+    run({ database, profile, normalPath, normalBytes });
+  } finally {
+    database?.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function activity(database: DatabaseSync): ActivityService {
+  return new ActivityService(new SqliteApplicationRepository(database), new SqliteActivityRepository(database));
+}
+
+test('demo and reset require explicit development-only flags', () => {
+  assert.deepEqual(readDemoOptions([], false), { enabled: false, reset: false, error: null });
+  assert.deepEqual(readDemoOptions(['--demo'], false), { enabled: true, reset: false, error: null });
+  assert.deepEqual(readDemoOptions(['--demo', '--reset-demo'], false), { enabled: true, reset: true, error: null });
+  assert.equal(readDemoOptions(['--reset-demo'], false).enabled, false);
+  assert.ok(readDemoOptions(['--reset-demo'], false).error);
+  assert.equal(readDemoOptions(['--demo', '--reset-demo'], true).reset, false);
+  assert.ok(readDemoOptions(['--demo'], true).error);
+});
+
+test('demo seeding is isolated, validated, and idempotent', () => {
+  withFixture(({ database, profile, normalPath, normalBytes }) => {
+    initializeDemoData(database, profile, { reset: false, now: clock });
+    const snapshot = activity(database).dashboard();
+    assert.equal(snapshot.applications.length, 13);
+    assert.equal(snapshot.interviews.length, 3);
+    assert.equal(snapshot.entries.length, 18);
+    assert.ok(snapshot.applications.every((record) => record.company.startsWith('[Demo]')));
+    assert.deepEqual(new Set(snapshot.applications.map((record) => record.status)), new Set(['Backlog', 'Resume', 'Interview', 'Offer', 'Rejected', 'Discard']));
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM application_events').get()?.count, 34);
+    initializeDemoData(database, profile, { reset: false, now: () => new Date('2027-01-01T00:00:00.000Z') });
+    assert.deepEqual(activity(database).dashboard(), snapshot);
+    assert.deepEqual(readFileSync(normalPath), normalBytes);
+  });
+});
+
+test('reset replaces only demo data and cascades demo resume drafts', () => {
+  withFixture(({ database, profile, normalPath, normalBytes }) => {
+    initializeDemoData(database, profile, { reset: false, now: clock });
+    const old = activity(database).dashboard().applications[0]!;
+    database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Demo resume', notes: '' }), clock().toISOString());
+    database.prepare('INSERT INTO cv_drafts VALUES(?,?,?,?)').run(old.id, JSON.stringify({ title: 'Demo draft', content: 'Demo', targetRole: '', language: 'English', notes: '' }), old.createdAt, old.updatedAt);
+    initializeDemoData(database, profile, { reset: true, now: clock });
+    assert.equal(activity(database).dashboard().applications.length, 13);
+    assert.equal(new SqliteApplicationRepository(database).findById(old.id), null);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count, 0);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM cv_drafts').get()?.count, 0);
+    assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
+    assert.deepEqual(readFileSync(normalPath), normalBytes);
+  });
+});
+
+test('a failed reset restores previous demo records and metadata atomically', () => {
+  withFixture(({ database, profile }) => {
+    initializeDemoData(database, profile, { reset: false, now: clock });
+    const before = activity(database).dashboard();
+    database.exec("CREATE TRIGGER reject_demo_events BEFORE INSERT ON application_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
+    assert.throws(() => initializeDemoData(database, profile, { reset: true, now: clock }));
+    assert.deepEqual(activity(database).dashboard(), before);
+    assert.equal(database.prepare('SELECT value FROM demo_metadata WHERE key=?').get('seed-version')?.value, '1');
+  });
+});
+
+test('demo helpers refuse a normal database connection', () => {
+  withFixture(({ profile, normalPath, normalBytes }) => {
+    const normal = openDatabase(normalPath);
+    try {
+      assert.throws(() => initializeDemoData(normal, profile, { reset: true, now: clock }));
+      assert.equal(normal.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name='demo_metadata'").get()?.count, 0);
+      assert.equal(new SqliteApplicationRepository(normal).list().length, 1);
+    } finally { normal.close(); }
+    assert.deepEqual(readFileSync(normalPath), normalBytes);
+  });
+});
+
+test('an existing unmarked demo database is not adopted or reset', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'job-companion-unmarked-'));
+  try {
+    const demoDirectory = path.join(directory, 'demo-profile-v1');
+    mkdirSync(demoDirectory);
+    const databasePath = path.join(demoDirectory, 'applications.sqlite');
+    writeFileSync(databasePath, 'Do not modify');
+    assert.throws(() => configureDemoProfile(applicationPaths(directory)));
+    assert.equal(readFileSync(databasePath, 'utf8'), 'Do not modify');
+    assert.equal(existsSync(path.join(demoDirectory, 'demo-profile.marker')), false);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('dangling database links are refused before SQLite opens them', { skip: process.platform === 'win32' }, () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'job-companion-demo-link-'));
+  try {
+    const profile = configureDemoProfile(applicationPaths(directory));
+    symlinkSync(profile.productionDatabasePath, profile.databasePath);
+    assert.throws(() => configureDemoProfile(applicationPaths(directory)));
+    assert.equal(existsSync(profile.productionDatabasePath), false);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the demo banner is persistent in demo mode and absent in normal mode', () => {
+  assert.equal(renderToStaticMarkup(<DemoBanner enabled={false} />), '');
+  const markup = renderToStaticMarkup(<DemoBanner enabled />);
+  assert.ok(markup.includes('Demo data'));
+  assert.ok(markup.includes('Isolated from your real applications'));
+  assert.equal(markup.includes('<button'), false);
+});
+
+test('hard-linked SQLite sidecars are rejected before opening or resetting a demo database', () => {
+  withFixture(({ profile, normalPath, normalBytes }) => {
+    const sidecar = profile.databasePath + '-journal';
+    linkSync(normalPath, sidecar);
+    try {
+      assert.throws(() => configureDemoProfile(applicationPaths(path.dirname(normalPath))));
+      assert.deepEqual(readFileSync(normalPath), normalBytes);
+    } finally { rmSync(sidecar); }
+  });
+});
+
+test('non-file SQLite sidecars are rejected', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'job-companion-demo-sidecar-'));
+  try {
+    const profile = configureDemoProfile(applicationPaths(directory));
+    mkdirSync(profile.databasePath + '-wal');
+    assert.throws(() => configureDemoProfile(applicationPaths(directory)));
+    assert.equal(existsSync(profile.databasePath), false);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

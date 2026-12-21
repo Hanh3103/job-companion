@@ -1,8 +1,14 @@
+import { demoRendererFlag } from '../shared/contracts/demoMode';
 import { BrowserWindow, dialog } from 'electron';
 import path from 'node:path';
 
-export function createApplicationWindow(): BrowserWindow {
+interface WindowOptions {
+  demoMode?: boolean;
+}
+
+export function createApplicationWindow({ demoMode = false }: WindowOptions = {}): BrowserWindow {
   const window = new BrowserWindow({
+    title: demoMode ? 'Job Companion — DEMO DATA' : 'Job Companion',
     width: 1180,
     height: 850,
     minWidth: 360,
@@ -10,6 +16,7 @@ export function createApplicationWindow(): BrowserWindow {
     backgroundColor: '#FAF9F5',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: demoMode ? [demoRendererFlag] : [],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -17,6 +24,9 @@ export function createApplicationWindow(): BrowserWindow {
     },
   });
 
+  if (demoMode) {
+    window.on('page-title-updated', (event) => event.preventDefault());
+  }
   window.removeMenu();
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());

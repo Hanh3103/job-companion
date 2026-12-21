@@ -1,0 +1,18 @@
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gutter-xs) var(--gutter-md);
+  padding: var(--gutter-md) var(--gutter-lg);
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+  font-size: var(--body-sm);
+  overflow-wrap: anywhere;
+}
+
+.demo-banner strong {
+  text-transform: uppercase;
+}
