@@ -10,4 +10,8 @@
   }
 }
 
-.app-sidebar .sidebar-link { display:flex; align-items:center; gap:10px; }
+.app-sidebar .sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
