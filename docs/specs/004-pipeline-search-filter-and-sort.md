@@ -11,7 +11,7 @@ Help users locate saved applications quickly in both Board and List views using 
 ### Search and filtering
 
 - **Search**: Case-insensitive substring search across `company`, `position`, and `location`. Leading and trailing whitespace is ignored; an empty or whitespace-only query matches all applications.
-- **Status filter**: Retain the existing `All` and six contract statuses (`Wishlist`, `Applied`, `Interviewing`, `Offer`, `Rejected`, `Withdrawn`).
+- **Status filter**: Retain the existing `All` and six contract statuses (`Backlog`, `Resume`, `Interview`, `Offer`, `Rejected`, `Discard`).
 - **Work mode filter**: `All`, `Remote`, `Onsite`, `Hybrid`.
 - **Location scope filter**: `All`, `Domestic`, `Overseas`.
 - **Language filter**: `All`, `Vietnamese`, `English`, `Japanese`, `Other`.

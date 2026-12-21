@@ -18,16 +18,16 @@ Apply [the shared design system](../../design/DESIGN.md), not the screenshots' b
 
 - Add a compact application sidebar with a working Pipeline destination. Do not display a Dashboard destination until SPEC-003 is implemented.
 - Open the pipeline in Board view by default. Offer a List view over the same records.
-- Show the existing statuses in their contract order: Saved, Applied, Interviewing, Offer, Rejected, and Withdrawn.
+- Show six statuses in contract order: Backlog, Resume, Interview, Offer, Rejected, and Discard. Rejected is the company's decision; Discard is the user's decision not to continue.
 - Each board column has its actual record count and an explicit empty state. The All filter shows all six columns, including empty columns. A specific status filter shows only its matching column and records.
 - Reuse the existing status filter. Keep deadline-ascending order, no-deadline records last, and UUID ordering for equal deadlines. The list uses this order across its visible records; each board column uses it within that column.
-- Cards show the saved company, position, status, deadline or No deadline, and optional location/work mode when present.
+- Compact cards show position first, company second, and the saved deadline or No deadline. The column gives the main stage. Interview cards show HR, Behavioral, and Technical badges, with only the explicitly saved current interview stage highlighted. Do not copy example fit scores or invent assessment results.
 - Opening a card shows the record's detail screen. Keep the selected board/list view and filter when returning during the same app session. On restart, default to Board and All; saved application data persists.
 - Keep loading, initial empty, filtered empty, and storage failure states distinguishable. Provide a working load retry.
 
 ### Changing status
 
-- Provide a labeled status selector on each board/list card. Drag-and-drop is not part of this spec.
+- Desktop users can drag a card into another column. Preserve a labeled native stage selector inside each card's Move menu for keyboard and touch use. The title button opens details; double-clicking noninteractive card content also opens details. Ignore external or canceled drags and same-stage drops.
 - Save through the existing typed update operation and validated main-process boundary. Do not include record metadata in the strict input payload.
 - Keep the card in its saved column until persistence succeeds. Then use the returned canonical record, update counts, and apply the active filter. A card moved out of a filtered status may disappear from that view.
 - On failure, retain the saved record and stage, show a clear error, and allow selecting the intended status again to retry.
@@ -46,8 +46,8 @@ Apply [the shared design system](../../design/DESIGN.md), not the screenshots' b
 ### Accessibility and responsive behavior
 
 - Use real buttons, labeled selects, visible focus, textual status labels, and accessible dialogs. Do not nest a select inside a card button.
-- Put focus on the new screen heading after in-app navigation. After a stage operation, restore focus to its selector, or the pipeline heading when the filter removes the card.
-- Keep all stages reachable through a labeled, keyboard-focusable horizontally scrolling board. Offer List as an alternative presentation.
+- Put focus on the new screen heading after navigation. After a stage operation, focus its visible selector or title button; use the heading if the filter removes the card. Never focus a control inside a closed Move menu.
+- Use six equal-width columns across a wide content area with no horizontal board scrolling. At content widths of 1080px, 680px, and 420px or below, wrap to three, two, and one columns respectively. Keep stage order and allow vertical scrolling rather than squeezing text or hiding stages. The desktop window minimum width is 360px. Offer List as an alternative.
 - Use a compact top navigation arrangement at narrow widths. Long Vietnamese text and long URLs must wrap without forcing the whole window wider.
 - Use existing local fonts/fallbacks and tokens. No new remote assets, font requests, motion requirement, or dependencies.
 
@@ -65,11 +65,11 @@ stateDiagram-v2
   Details --> Pipeline: Back or confirmed deletion
 ```
 
-No new IPC capability, schema version, migration, database location, provider, or network permission is needed. Existing version-one records remain the source of truth. Stage updates change the existing updatedAt timestamp; they do not create an activity log in SPEC-002.
+The original SPEC-002 reused the application update contract. The pipeline redesign now uses schema version four to map legacy names atomically. See [database migrations](../database-migrations.md). Record IDs, application dates, timestamps, interview/entry data, resume drafts, and existing event text remain intact. No event is invented for a migration. User-driven stage and current interview-stage edits retain SPEC-003's atomic history behavior. No new IPC channel, dependency, permission, or network access is added.
 
 ## Out of scope
 
-Dashboard charts and aggregates, historical trends, activity logs, interviews and reminders, next-step/follow-up fields, compensation and recruiter data, search, custom stages, manual card ordering, drag-and-drop, accounts, sync, CV processing, ATS/resume scores, AI tailoring, and interview preparation. Do not render nonfunctional buttons or invented metrics for these features.
+Dashboard charts and aggregates, historical trends, activity logs, interviews and reminders, next-step/follow-up fields, compensation and recruiter data, search, custom stages, manual card ordering, accounts, sync, CV processing, ATS/resume scores, AI tailoring, and interview preparation. Do not render nonfunctional buttons or invented metrics for these features.
 
 ## Acceptance and verification
 
@@ -83,3 +83,11 @@ Dashboard charts and aggregates, historical trends, activity logs, interviews an
 8. Narrow and wide windows remain usable, including the six-stage board, long text, loading/errors, and empty views.
 
 Regression-test source covers the pure pipeline model, status-update payload/results, and server-rendered view semantics. Manual checks are still required for native selectors/dialogs, focus, asynchronous transitions, restart persistence, and visual layout. No dependencies were installed and no tests, type check, build, or app runtime were executed during this implementation, per the code-only instruction.
+
+## Current interview stage and remaining workflow scope
+
+The application has an optional explicit current interview stage, HR, Behavioral, or Technical, editable from its application form. Existing records default to unspecified rather than an inferred HR round. Moving the application between main stages preserves this field; it is shown as badges only in Interview. It is separate from scheduled/completed/canceled interview records and does not imply a round is complete.
+
+This board change does not implement mock practice, round-specific preparation notes, or resume-step completion tracking. Their planned detail-screen workflows remain separate follow-up work. The Resume workflow is choose a master resume, fit assessment, and tailoring; the Interview workflow should eventually associate optional/repeatable rounds with mock practice and editable preparation notes. No nonfunctional buttons are added here.
+
+Source regression coverage includes renamed stages, badges, disabled dragging, legacy status mapping, preserved dates/history/resume drafts, reopening, and migration rollback. No checks or app execution were performed for this redesign.

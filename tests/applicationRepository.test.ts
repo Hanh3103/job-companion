@@ -25,7 +25,8 @@ test('existing version-one records remain readable and writable without changing
       ' PRAGMA user_version=1;',
     );
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run(
-      id, JSON.stringify(input), createdAt, createdAt,
+      id, JSON.stringify(Object.fromEntries(Object.entries({ ...input, status: 'Saved' })
+        .filter(([key]) => key !== 'interviewStage'))), createdAt, createdAt,
     );
     database.close();
     database = undefined;
@@ -37,10 +38,10 @@ test('existing version-one records remain readable and writable without changing
     assert.deepEqual(getApplicationInput(existing), input);
     assert.equal(existing.createdAt, createdAt);
 
-    const updated = service.update(id, { ...input, status: 'Applied' });
+    const updated = service.update(id, { ...input, status: 'Resume' });
     assert.equal(updated.createdAt, createdAt);
     assert.deepEqual(repository.findById(id), updated);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 3);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 4);
 
     const row = database.prepare('SELECT data FROM applications WHERE id=?').get(id);
     assert.equal(typeof row?.data, 'string');

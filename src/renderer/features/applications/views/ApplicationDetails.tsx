@@ -15,6 +15,7 @@ export function ApplicationDetails({
     { label: 'Position', value: application.position },
     { label: 'Company', value: application.company },
     { label: 'Status', value: application.status },
+    { label: 'Current interview stage', value: application.interviewStage },
     { label: 'Location', value: application.location },
     { label: 'Location category', value: application.locationCategory },
     { label: 'Work mode', value: application.workMode },

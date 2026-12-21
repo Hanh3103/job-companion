@@ -74,7 +74,7 @@ test('details preserve Unicode, show optional blanks, and escape untrusted text'
 test('toolbar exposes the selected view, filters, and actual record counts', () => {
   const markup = renderToStaticMarkup(
     <PipelineToolbar
-      query={{ ...defaultPipelineQuery, status: 'Applied', workMode: 'Remote' }}
+      query={{ ...defaultPipelineQuery, status: 'Resume', workMode: 'Remote' }}
       view="list"
       visibleCount={2}
       totalCount={5}
@@ -92,7 +92,7 @@ test('toolbar exposes the selected view, filters, and actual record counts', () 
   );
   assert.match(markup, /2 of 5 applications/);
   assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1);
-  assert.match(markup, /value="Applied" selected=""/);
+  assert.match(markup, /value="Resume" selected=""/);
   assert.match(markup, /value="Remote" selected=""/);
   assert.match(markup, /Clear filters/);
 });
@@ -105,4 +105,33 @@ test('sidebar exposes Dashboard and Pipeline without account actions', () => {
   assert.match(markup, /Pipeline/);
   assert.equal(markup.includes('Dashboard'), true);
   assert.equal(markup.includes('Signed in'), false);
+});
+
+ test('interview cards show explicit current-stage badges and desktop dragging is disabled while busy', () => {
+  const application = makeApplication({ status: 'Interview', interviewStage: 'Technical' });
+  const markup = renderToStaticMarkup(
+    <ApplicationBoard columns={buildPipelineColumns([application])} isDisabled={false}
+      updatingApplicationId={null} onSelect={noAction} onStatusChange={noAction} />,
+  );
+  assert.ok(markup.includes('draggable="true"'));
+  assert.ok(markup.includes('HR'));
+  assert.ok(markup.includes('Behavioral'));
+  assert.ok(markup.includes('aria-current="step">Technical'));
+  assert.equal(markup.includes('scroll horizontally'), false);
+  const disabled = renderToStaticMarkup(
+    <ApplicationBoard columns={buildPipelineColumns([application])} isDisabled
+      updatingApplicationId={application.id} onSelect={noAction} onStatusChange={noAction} />,
+  );
+  assert.equal(disabled.includes('draggable="true"'), false);
+  assert.ok(disabled.includes('Saving status'));
+});
+
+test('single-stage filtering offers Move without advertising unavailable drag targets', () => {
+  const markup = renderToStaticMarkup(
+    <ApplicationBoard columns={buildPipelineColumns([makeApplication()], 'Backlog')} isDisabled={false}
+      updatingApplicationId={null} onSelect={noAction} onStatusChange={noAction} />,
+  );
+  assert.equal(markup.includes('draggable="true"'), false);
+  assert.equal(markup.includes('Drag cards to move stages'), false);
+  assert.ok(markup.includes('Use Move to choose another stage'));
 });

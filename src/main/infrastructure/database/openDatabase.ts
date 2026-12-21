@@ -1,3 +1,4 @@
+import { migratePipelineStatuses } from './pipelineMigration';
 import { DatabaseSync } from 'node:sqlite';
 
 const versionTwoSchema = [
@@ -14,14 +15,14 @@ const versionThreeSchema = [
   'CREATE TABLE cv_drafts (application_id TEXT PRIMARY KEY NOT NULL REFERENCES applications(id) ON DELETE CASCADE, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
 ];
 
-/** Migrations are atomic; existing application rows and timestamps are never rewritten. */
+/** Each migration is atomic; status migration preserves application timestamps and history. */
 export function openDatabase(filename: string): DatabaseSync {
   const database = new DatabaseSync(filename);
   try {
     database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
     const row = database.prepare('PRAGMA user_version').get();
     let version = row?.user_version;
-    if (typeof version !== 'number' || version < 0 || version > 3) {
+    if (typeof version !== 'number' || version < 0 || version > 4) {
       throw new Error('Unsupported database version');
     }
     if (version < 2) {
@@ -44,6 +45,17 @@ export function openDatabase(filename: string): DatabaseSync {
       try {
         for (const statement of versionThreeSchema) database.exec(statement);
         database.exec('PRAGMA user_version=3');
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+    }
+    if (version < 4) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        migratePipelineStatuses(database);
+        database.exec('PRAGMA user_version=4');
         database.exec('COMMIT');
       } catch (error) {
         database.exec('ROLLBACK');

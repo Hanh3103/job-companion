@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import {
-  applicationInput, statuses, locationCategories, workModes, submissionRoutes,
+  applicationInput, statuses, interviewStages, locationCategories, workModes, submissionRoutes,
   companyTypes, employmentTypes, languageOptions, type ApplicationInput,
 } from '../../../../shared/contracts/application';
 import { TextField } from '../../../components/ui/TextField';
@@ -74,6 +74,16 @@ export function ApplicationForm({
             error={errors.status}
             onChange={(value) => onChange('status', applicationInput.shape.status.parse(value))}
           />
+          {values.status === 'Interview' && (
+            <SelectField
+              name="interviewStage"
+              label="Current interview stage"
+              value={values.interviewStage}
+              options={interviewStages}
+              error={errors.interviewStage}
+              onChange={(value) => onChange('interviewStage', applicationInput.shape.interviewStage.parse(value))}
+            />
+          )}
           <TextField
             name="location"
             label="Location"

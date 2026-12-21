@@ -32,10 +32,10 @@ test('each saved application appears once and counts match the dataset', () => {
 });
 
 test('a specific status filter shows only its column and matching list records', () => {
-  const applied = makeApplication({ status: 'Applied' });
-  const records = [applied, makeApplication({ id: secondId, status: 'Withdrawn' })];
-  assert.deepEqual(buildPipelineColumns(records, 'Applied'), [{ status: 'Applied', applications: [applied] }]);
-  assert.deepEqual(selectApplications(records, 'Applied'), [applied]);
+  const applied = makeApplication({ status: 'Resume' });
+  const records = [applied, makeApplication({ id: secondId, status: 'Discard' })];
+  assert.deepEqual(buildPipelineColumns(records, 'Resume'), [{ status: 'Resume', applications: [applied] }]);
+  assert.deepEqual(selectApplications(records, 'Resume'), [applied]);
   assert.deepEqual(buildPipelineColumns(records, 'Offer'), [{ status: 'Offer', applications: [] }]);
 });
 
@@ -70,14 +70,14 @@ test('search matches company, position, or location case-insensitively with trim
 
 test('multi-attribute filters combine with logical AND and detect active state', () => {
   const target = makeApplication({
-    status: 'Applied',
+    status: 'Resume',
     workMode: 'Remote',
     locationCategory: 'Overseas',
     requiredLanguages: ['English', 'Japanese'],
   });
   const other = makeApplication({
     id: secondId,
-    status: 'Applied',
+    status: 'Resume',
     workMode: 'Onsite',
     locationCategory: 'Domestic',
     requiredLanguages: ['Vietnamese'],
@@ -87,14 +87,14 @@ test('multi-attribute filters combine with logical AND and detect active state',
   assert.equal(hasActivePipelineFilters(defaultPipelineQuery), false);
   const query = {
     ...defaultPipelineQuery,
-    status: 'Applied' as const,
+    status: 'Resume' as const,
     workMode: 'Remote' as const,
     locationCategory: 'Overseas' as const,
     language: 'Japanese' as const,
   };
   assert.equal(hasActivePipelineFilters(query), true);
   assert.deepEqual(selectApplications(records, query), [target]);
-  assert.deepEqual(buildPipelineColumns(records, query), [{ status: 'Applied', applications: [target] }]);
+  assert.deepEqual(buildPipelineColumns(records, query), [{ status: 'Resume', applications: [target] }]);
 });
 
 test('sort orders support updated-desc, applied-desc, and company-asc', () => {

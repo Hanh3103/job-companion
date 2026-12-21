@@ -18,7 +18,7 @@ function validApplication() {
 
 test('minimal application preserves Unicode and Saved default', () => {
   const result = applicationInput.parse(validApplication());
-  assert.equal(result.status, 'Wishlist');
+  assert.equal(result.status, 'Backlog');
   assert.equal(result.position, 'Nhân viên đấu thầu');
 });
 
@@ -69,3 +69,5 @@ test('duplicate languages and unknown properties are rejected', () => {
 test('long fields are rejected without truncating', () => {
   assert.equal(applicationInput.safeParse({ ...validApplication(), position: 'x'.repeat(201) }).success, false);
 });
+
+import './pipelineMigration.test';

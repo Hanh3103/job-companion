@@ -46,12 +46,12 @@ function createService(repository: ApplicationRepository): ApplicationService {
 
 test('service filters status and sorts deadlines with missing dates last', () => {
   const repository = memoryRepository([
-    application({ id: secondId, status: 'Applied', deadline: '' }),
-    application({ status: 'Applied', deadline: '2026-02-01' }),
-    application({ id: '00000000-0000-4000-8000-000000000003', status: 'Wishlist', deadline: '2026-01-01' }),
+    application({ id: secondId, status: 'Resume', deadline: '' }),
+    application({ status: 'Resume', deadline: '2026-02-01' }),
+    application({ id: '00000000-0000-4000-8000-000000000003', status: 'Backlog', deadline: '2026-01-01' }),
   ]);
   const service = createService(repository);
-  assert.deepEqual(service.list('Applied').map((record) => record.id), [applicationId, secondId]);
+  assert.deepEqual(service.list('Resume').map((record) => record.id), [applicationId, secondId]);
   assert.equal(service.list('All').length, 3);
 });
 
@@ -74,11 +74,11 @@ test('create validates input and returns persisted metadata', () => {
 
 test('update preserves id and creation time', () => {
   const repository = memoryRepository([application()]);
-  const record = createService(repository).update(applicationId, { ...validInput(), status: 'Applied' });
+  const record = createService(repository).update(applicationId, { ...validInput(), status: 'Resume' });
   assert.equal(record.id, applicationId);
   assert.equal(record.createdAt, originalTimestamp);
   assert.equal(record.updatedAt, updatedTimestamp);
-  assert.equal(record.status, 'Applied');
+  assert.equal(record.status, 'Resume');
   assert.deepEqual(repository.findById(applicationId), record);
 });
 
@@ -99,7 +99,7 @@ test('missing update and delete report not found', () => {
 
 test('a record removed between lookup and update does not report success', () => {
   const repository = { ...memoryRepository([application()]), update: () => false };
-  assert.throws(() => createService(repository).update(applicationId, { ...validInput(), status: 'Applied' }), ApplicationNotFoundError);
+  assert.throws(() => createService(repository).update(applicationId, { ...validInput(), status: 'Resume' }), ApplicationNotFoundError);
 });
 
 test('storage failures propagate instead of returning successful writes', () => {
@@ -110,7 +110,7 @@ test('storage failures propagate instead of returning successful writes', () => 
   };
   const service = createService(repository);
   assert.throws(() => service.create(validInput()), (error) => error === storageError);
-  assert.throws(() => service.update(applicationId, { ...validInput(), status: 'Applied' }), (error) => error === storageError);
+  assert.throws(() => service.update(applicationId, { ...validInput(), status: 'Resume' }), (error) => error === storageError);
   assert.throws(() => service.remove(applicationId), (error) => error === storageError);
 });
 

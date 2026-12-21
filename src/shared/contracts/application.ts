@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const statuses = ['Wishlist', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'] as const;
+export const statuses = ['Backlog', 'Resume', 'Interview', 'Offer', 'Rejected', 'Discard'] as const;
+export const interviewStages = ['HR', 'Behavioral', 'Technical'] as const;
 export const locationCategories = ['Domestic', 'Overseas'] as const;
 export const workModes = ['Remote', 'Onsite', 'Hybrid'] as const;
 export const submissionRoutes = ['Company HR portal', 'Third-party recruitment site'] as const;
@@ -35,6 +36,7 @@ export const applicationInput = z.object({
   position: z.string().trim().min(1, 'Position is required.').max(200),
   company: z.string().trim().min(1, 'Company is required.').max(200),
   status: z.enum(statuses),
+  interviewStage: optionalChoice(interviewStages).default(''),
   location: z.string().max(300),
   locationCategory: optionalChoice(locationCategories),
   workMode: optionalChoice(workModes),
@@ -79,7 +81,8 @@ export function emptyApplication(): ApplicationInput {
   return {
     position: '',
     company: '',
-    status: 'Wishlist',
+    status: 'Backlog',
+    interviewStage: '',
     location: '',
     locationCategory: '',
     workMode: '',

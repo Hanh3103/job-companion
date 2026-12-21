@@ -58,7 +58,7 @@ export function PipelineToolbar({
 }: PipelineToolbarProps): JSX.Element {
   const isAllChip = !hasActiveFilters;
   const isRemoteChip = query.workMode === 'Remote' && query.status === 'All' && query.locationCategory === 'All' && query.language === 'All';
-  const isInterviewChip = query.status === 'Interviewing' && query.workMode === 'All' && query.locationCategory === 'All' && query.language === 'All';
+  const isInterviewChip = query.status === 'Interview' && query.workMode === 'All' && query.locationCategory === 'All' && query.language === 'All';
   const isOfferChip = query.status === 'Offer' && query.workMode === 'All' && query.locationCategory === 'All' && query.language === 'All';
 
   return (
@@ -108,7 +108,7 @@ export function PipelineToolbar({
             disabled={isDisabled}
             onClick={() => {
               onClearFilters();
-              if (!isInterviewChip) onStatusChange('Interviewing');
+              if (!isInterviewChip) onStatusChange('Interview');
             }}
           >
             Active Interviews

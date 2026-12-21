@@ -43,7 +43,10 @@ export function ApplicationsPage(): JSX.Element {
   useEffect(() => {
     if (presenter.isChangingStatus || !pendingStatusFocus.current) return;
     const control = document.getElementById('application-status-' + pendingStatusFocus.current);
-    if (control instanceof HTMLElement) control.focus();
+    const menu = control?.closest('details');
+    const target = menu && !menu.open
+      ? document.getElementById('application-open-' + pendingStatusFocus.current) : control;
+    if (target instanceof HTMLElement) target.focus();
     else headingRef.current?.focus();
     pendingStatusFocus.current = null;
   }, [presenter.isChangingStatus, presenter.visibleApplications]);
@@ -168,6 +171,7 @@ export function ApplicationsPage(): JSX.Element {
                   {presenter.pipelineView === 'board' ? (
                     <ApplicationBoard
                       columns={presenter.pipelineColumns}
+                      selectedApplicationId={presenter.selectedApplication?.id}
                       isDisabled={isBusy}
                       updatingApplicationId={presenter.updatingApplicationId}
                       onSelect={presenter.selectApplication}

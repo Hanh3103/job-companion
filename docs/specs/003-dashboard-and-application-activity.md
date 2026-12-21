@@ -10,7 +10,7 @@ Provide a truthful overview of saved applications, scheduled interviews, and ope
 
 ### Dashboard
 
-Dashboard is the initial destination, alongside Pipeline. Totals include every tracked application, including rejected and withdrawn applications. Counts and percentage shares use all six saved statuses, with zero shares for an empty dataset. No active-only definition, goals, trends, or scores are inferred.
+Dashboard is the initial destination, alongside Pipeline. Totals include every tracked application, including Rejected and Discard applications. Counts and percentage shares use all six saved statuses, with zero shares for an empty dataset. No active-only definition, goals, trends, or scores are inferred.
 
 Upcoming means every scheduled interview whose saved UTC instant is at or after the computer's current time, without a fixed future cutoff. Completed, canceled, past, and orphaned entries are excluded. Open next steps and follow-ups include overdue and undated entries, ordered by due date with undated entries last. Personal notes and done entries are excluded. Changing an application's status does not implicitly cancel interviews or complete follow-ups.
 
@@ -50,3 +50,7 @@ CV intake, AI-provider configuration, fit/ATS scoring, CV tailoring, question ge
 
 For the later mock-interview feature, preserve the user's requirement for two question sources: developer-supplied built-in common questions available by default, and personal questions users can add, edit, and delete. Users can practice questions from either source and retain editable STAR answers. Built-in content must remain separate so app updates do not overwrite personal questions or answers. This requirement is not implemented by SPEC-002 or SPEC-003.
 
+
+## Pipeline redesign compatibility
+
+Dashboard stage counts and filters use Backlog, Resume, Interview, Offer, Rejected, and Discard from the shared contract. Version-four migration retains old event summaries verbatim; historical references to old stage names remain historical facts. The optional current interview-stage field is explicit application progress, not a scheduled interview state or a claim of completed practice.

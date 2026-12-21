@@ -5,7 +5,7 @@ export function createApplicationWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1180,
     height: 850,
-    minWidth: 640,
+    minWidth: 360,
     minHeight: 560,
     backgroundColor: '#FAF9F5',
     webPreferences: {
