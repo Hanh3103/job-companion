@@ -5,6 +5,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Override the shared form card without changing other application forms. */
+.resume-library .master-resume-editor {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.master-resume-editor > .resume-library-heading { padding: var(--gutter-sm) var(--gutter-lg); }
+.master-resume-editor > footer { padding: var(--gutter-lg); background: transparent; }
+.master-resume-editor > footer > span { margin-inline-end: auto; }
 .resume-library h2,
 .resume-library h3,
 .resume-library p { margin: 0; }
@@ -77,9 +89,19 @@
 .resume-library-empty { padding: var(--gutter-xl); border: 1px dashed var(--outline-variant); border-radius: var(--radius); text-align: center; }
 .master-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .master-metadata legend { padding: 0 var(--gutter-xs); font-size: 12px; font-weight: 600; }
-.master-source-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gutter-lg); }
+.master-source-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: var(--gutter-lg); }
 .master-pdf-picker { display: grid; justify-items: center; gap: var(--gutter-md); padding: 32px 16px; border: 2px dashed var(--outline-variant); border-radius: var(--radius-md); background: var(--surface-container-low); text-align: center; }
-.master-latex-input { font-family: var(--font-mono, monospace); font-size: 13px; line-height: 1.6; resize: vertical; }
+.resume-library .master-latex-input {
+  height: clamp(12rem, 32vh, 22rem);
+  min-height: 12rem;
+  max-height: 28rem;
+  overflow-y: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  resize: vertical;
+}
 .resume-library label { min-width: 0; }
 .resume-library input,
 .resume-library textarea { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -91,6 +113,8 @@
 }
 @media (max-width: 600px) {
   .master-metadata { grid-template-columns: minmax(0, 1fr); }
+  .master-resume-editor > .resume-library-heading { padding-inline: var(--gutter-md); }
+  .master-resume-editor > footer { padding: var(--gutter-md); }
   .resume-library-section { padding: var(--gutter-md); }
   .resume-library-row { align-items: flex-start; }
   .resume-library-actions { width: 100%; }

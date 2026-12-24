@@ -33,3 +33,9 @@ The suite covers strict payloads/limits, separate raw/reviewed sources, metadata
 Additional source review addressed late Strict Mode draft reads, options-list failure blocking a confirmed master, retry-history reconciliation, and stale file metadata enabling Record as applied. New-date writes now verify the current upload UUID within the application/audit transaction; regression source checks missing/stale file rejection and unchanged application dates on failure.
 
 A rejected recorded-applied write reloads file metadata without clearing the entered date. If the upload changed, the UI requires an explicit acknowledgement of the current file before enabling another confirmation.
+
+## Editor layout correction, Dec 24
+
+Scoped CSS removes the shared outer form card, adds header/footer inset spacing, stops the PDF card from stretching to the LaTeX card height, and bounds the LaTeX textarea with internal scrolling and vertical resizing. Source typography overrides the later shared textarea rule. Existing section padding and responsive column breakpoints remain in place; no editor behavior or persistence code changed.
+
+This correction was reviewed from source only. Local visual checks remain pending at desktop and narrow widths and increased zoom, including keyboard focus visibility, long LaTeX scrolling/resizing, and access to reviewed text and footer controls. No app, tests, type check, or build was run.
