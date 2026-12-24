@@ -1,3 +1,4 @@
+import { createResumeImportBridge } from './resumeImportBridge';
 import { createResumeLibraryBridge } from './resumeLibraryBridge';
 import { createResumeProgressBridge } from './resumeProgressBridge';
 import { createResumeFilesBridge } from './resumeFilesBridge';
@@ -18,3 +19,5 @@ contextBridge.exposeInMainWorld('resumeFiles', Object.freeze(createResumeFilesBr
 contextBridge.exposeInMainWorld('resumeProgress', Object.freeze(createResumeProgressBridge()));
 
 contextBridge.exposeInMainWorld('resumeLibrary', Object.freeze(createResumeLibraryBridge()));
+
+contextBridge.exposeInMainWorld('resumeImport', Object.freeze(createResumeImportBridge()));

@@ -7,7 +7,7 @@
 | [SPEC-003](003-dashboard-and-application-activity.md) | Dashboard, application activity, interview scheduling, and follow-ups | Source implemented; local verification pending |
 | [SPEC-004](004-pipeline-search-filter-and-sort.md) | Pipeline search, multi-filter (work mode, location, language), and sorting | Source implemented; local verification pending |
 | [SPEC-005](005-base-cv-and-job-drafts.md) | Resume, target roles, per-application CV drafts, and local fit assessment (offline) | Source implemented; local verification pending |
-| [SPEC-006](006-master-resume-import-pdf-sanitized.md) | Import master resume from PDF (PII-scrubbed, offline); LaTeX via copy-paste only | Proposed (not implemented) |
+| [SPEC-006](006-master-resume-import-pdf-sanitized.md) | Import master resume from PDF (PII-scrubbed, offline); LaTeX via copy-paste only | Source implemented; dependency audit and local verification pending |
 | [SPEC-007](007-resume-stage-application-details.md) | Resume-stage details, local resume files, saved step statuses, tailoring workspace, and recording applied dates | Source implemented; local verification pending |
 | [SPEC-008](008-resume-library.md) | Resume library, PDF/LaTeX master editor, reviewed text, safe reuse/removal, and application master selection | Source implemented; local verification pending |
 

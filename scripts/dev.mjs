@@ -55,7 +55,7 @@ function watchPlugin(name) {
         if (!initialized) {
           initialized = true;
           readyCount += 1;
-          if (readyCount === 2) startElectron();
+          if (readyCount === 3) startElectron();
           return;
         }
         restartElectron();
@@ -72,6 +72,16 @@ const mainContext = await esbuild.context({
   external: ['electron', 'node:sqlite'],
   outfile: 'dist/main/index.cjs',
   plugins: [watchPlugin('main')],
+});
+
+const pdfImportContext = await esbuild.context({
+  entryPoints: ['src/main/features/cv/pdfImportWorker.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  external: ['pdfjs-dist', 'pdfjs-dist/*'],
+  outfile: 'dist/main/pdfImportWorker.mjs',
+  plugins: [watchPlugin('pdf-import')],
 });
 
 const preloadContext = await esbuild.context({
@@ -104,6 +114,7 @@ if ('on' in rendererWatcher) {
 
 await mainContext.watch();
 await preloadContext.watch();
+await pdfImportContext.watch();
 
 async function shutdown(code = 0) {
   if (isShuttingDown) return;
@@ -112,6 +123,7 @@ async function shutdown(code = 0) {
   await Promise.allSettled([
     mainContext.dispose(),
     preloadContext.dispose(),
+    pdfImportContext.dispose(),
     'close' in rendererWatcher ? rendererWatcher.close() : Promise.resolve(),
   ]);
   if (electronProcess) electronProcess.kill();

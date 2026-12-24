@@ -1,5 +1,6 @@
 import { getResumeFile } from './features/cv/resumeFileStorage';
 import { OperationError } from './infrastructure/ipc/operationError';
+import { registerResumeImportHandlers } from './features/cv/resumeImportHandlers';
 import { registerResumeLibraryHandlers } from './features/cv/resumeLibraryHandlers';
 import { registerResumeProgressHandlers } from './features/cv/resumeProgressHandlers';
 import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
@@ -91,7 +92,9 @@ async function initializeApplication(): Promise<void> {
     const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender);
     const removeProgress = registerResumeProgressHandlers(database, isTrustedSender);
     const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service);
+    const removePdfImport = registerResumeImportHandlers(isTrustedSender);
     removeHandlers = () => {
+      removePdfImport();
       removeLibrary();
       removeProgress();
       removeResumeFiles();

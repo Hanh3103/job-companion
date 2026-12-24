@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { pdfImportDraft, type ResumeImportApi } from '../../../../shared/contracts/resumeImport';
+import { resumeImportClient } from '../resumeImportClient';
+import { matchesPdfImportTarget } from '../models/pdfImportTarget';
 import type { Result } from '../../../../shared/contracts/application';
 import {
   emptyMasterFields, masterFields, type MasterFields, type MasterResume, type MasterSummary,
@@ -35,12 +38,18 @@ export function masterEditorIsDirty(editor: MasterEditorState | null, unconfirme
 export function useResumeLibraryPresenter(
   onGuardChange: (guard: ActivityGuard) => void,
   client: ResumeLibraryApi = resumeLibraryClient,
+  importer: ResumeImportApi = resumeImportClient,
 ) {
   const [snapshot, setSnapshot] = useState<ResumeLibrarySnapshot>({ masters: [], tailored: [] });
   const [editor, setEditor] = useState<MasterEditorState | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
+  const [isImportingPdf, setIsImportingPdf] = useState(false);
+  const editorRef = useRef(editor);
+  const importGeneration = useRef(0);
+  useLayoutEffect(() => { editorRef.current = editor; }, [editor]);
+  useEffect(() => () => { importGeneration.current += 1; }, []);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -247,6 +256,71 @@ export function useResumeLibraryPresenter(
     }
   }
 
+  async function performPdfImport(): Promise<void> {
+    const target = editorRef.current;
+    if (!alive.current || locked.current || !target) return;
+    const generation = importGeneration.current;
+    locked.current = true;
+    setIsBusy(true);
+    setIsImportingPdf(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await importer.choosePdf();
+      if (!alive.current || importGeneration.current !== generation) return;
+      if (!result.ok) { setError(result.message); return; }
+      if (!result.data) return;
+      const parsed = pdfImportDraft.safeParse(result.data);
+      if (!parsed.success) {
+        setError('The PDF import response was invalid. Your current text is unchanged.');
+        return;
+      }
+      if (!matchesPdfImportTarget(editorRef.current, target)) {
+        setError('The resume changed during import. Your current text was kept. Import again into the current editor.');
+        return;
+      }
+      setEditor(previous => previous && matchesPdfImportTarget(previous, target) ? {
+        ...previous,
+        operationId: crypto.randomUUID(),
+        fields: { ...previous.fields, text: parsed.data.text },
+      } : previous);
+      const counts = parsed.data.redactions;
+      const summary = 'Removed common details: ' + counts.email + ' email, ' + counts.phone
+        + ' phone, ' + counts.url + ' URL, ' + counts.address + ' address, ' + counts.id + ' ID matches.';
+      const lowText = parsed.data.warnings.includes('LOW_TEXT')
+        ? ' Very little text was found; check for missing or scanned pages.' : '';
+      setNotice('PDF text imported into the draft, not saved. Review all personal details and layout before Save. '
+        + summary + lowText);
+    } catch {
+      if (alive.current && importGeneration.current === generation) {
+        setError('PDF import could not be completed. Your existing text and saved resume are unchanged.');
+      }
+    } finally {
+      locked.current = false;
+      if (alive.current && importGeneration.current === generation) {
+        setIsBusy(false);
+        setIsImportingPdf(false);
+      }
+    }
+  }
+
+  function importPdf(): void {
+    if (locked.current || !editor) return;
+    if (editor.fields.text.trim()) {
+      setConfirmation({
+        title: 'Replace the reviewed-text draft from PDF?',
+        message: 'Import replaces only the reviewed text after successful extraction. Existing PDF attachments, LaTeX, and notes remain unchanged. Cancel or failure keeps the current text. Nothing is saved until Save.',
+        label: 'Choose PDF to import',
+        execute: () => {
+          setConfirmation(null);
+          void performPdfImport();
+        },
+      });
+      return;
+    }
+    void performPdfImport();
+  }
+
   async function copyLatex(): Promise<void> {
     if (!editor?.fields.latex.trim() || locked.current) return;
     try {
@@ -286,6 +360,7 @@ export function useResumeLibraryPresenter(
   return {
     snapshot, editor, confirmation, isLoading, isBusy, isDirty, loadError, error, notice,
     refresh, add, edit, back, change, clearSource, choosePdf, clearPdf, save, copyLatex, checkSaved,
+    importPdf, isImportingPdf,
     canCheckSaved: unconfirmed && attempts.current.some(attempt => attempt.id === editor?.id),
     refreshLibrary: () => { if (!locked.current) { setConfirmation(null); setError(''); void refresh(); } },
     requestRemoveMaster, requestRemoveTailored, copyTailored,

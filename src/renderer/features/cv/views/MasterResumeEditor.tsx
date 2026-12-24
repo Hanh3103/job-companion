@@ -26,7 +26,7 @@ export function MasterResumeEditor({ presenter, disabled, headingRef }: {
         <header className="resume-library-heading"><h3 id="master-pdf-heading"><Icon name="file" />PDF file</h3><span className={'resume-source-pill' + (file ? '' : ' is-neutral')}>{file ? editor.staged ? 'Staged · Not saved' : 'Saved file' : 'None'}</span></header>
         <div className="master-pdf-picker"><span className="resume-library-icon"><Icon name="upload" size={32} /></span><strong>Choose a master resume PDF</strong><p>PDF only · Up to 8 MiB · Stored locally after Save</p><button type="button" className="secondary" disabled={disabled} onClick={() => { void presenter.choosePdf(); }}><Icon name="folder" />{file ? 'Choose replacement PDF' : 'Choose PDF file'}</button></div>
         {file && <div className="resume-library-row"><div className="resume-library-copy"><strong>{file.name}</strong><p>{fileDescription(file)}</p></div><button type="button" className="secondary danger" disabled={disabled} onClick={presenter.clearPdf}><Icon name="trash" />Clear</button></div>}
-        <p>A file is stored unchanged. It is not parsed or used directly for fit assessment. Previously saved DOC/DOCX files are retained unchanged.</p>
+        <p>An attached file is stored unchanged and is not used directly for fit assessment. Use Import from PDF in the reviewed-text section to extract a separate draft. Previously saved DOC/DOCX files are retained unchanged.</p>
       </section>
       <section className="resume-library-section" aria-labelledby="master-latex-heading">
         <header className="resume-library-heading"><h3 id="master-latex-heading"><Icon name="edit" />LaTeX source <span className="resume-source-pill is-neutral">{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span></h3><div className="resume-library-actions"><button type="button" className="secondary" disabled={disabled || !editor.fields.latex} onClick={() => presenter.clearSource('latex')}><Icon name="trash" />Clear</button><button type="button" className="secondary" disabled={disabled || !editor.fields.latex.trim()} onClick={() => { void presenter.copyLatex(); }}><Icon name="file" />Copy LaTeX</button></div></header>
@@ -35,8 +35,30 @@ export function MasterResumeEditor({ presenter, disabled, headingRef }: {
       </section>
     </div>
     <section className="resume-library-section" aria-labelledby="master-reviewed-heading">
-      <header className="resume-library-heading"><h3 id="master-reviewed-heading"><Icon name="assessment" />Reviewed text for fit assessment</h3><span className={'resume-source-pill' + (editor.fields.text.trim() ? '' : ' is-neutral')}>{editor.fields.text.trim() ? 'Text entered' : 'Text needed for fit'}</span></header>
-      <p>Paste plain resume text and review its accuracy and personal information. Only this saved text is matched against job terms. PDF/LaTeX extraction is not included yet.</p>
+      <header className="resume-library-heading">
+        <h3 id="master-reviewed-heading"><Icon name="assessment" />Reviewed text for fit assessment</h3>
+        <div className="resume-library-actions">
+          <span className={'resume-source-pill' + (editor.fields.text.trim() ? '' : ' is-neutral')}>
+            {editor.fields.text.trim() ? 'Text entered' : 'Text needed for fit'}
+          </span>
+          <button
+            type="button"
+            className="secondary"
+            disabled={disabled}
+            aria-describedby="pdf-import-disclosure"
+            onClick={presenter.importPdf}
+          >
+            <Icon name="upload" />{presenter.isImportingPdf ? 'Importing PDF…' : 'Import from PDF…'}
+          </button>
+        </div>
+      </header>
+      <p id="pdf-import-disclosure">
+        PDF text is processed locally to remove common emails, phone numbers, links, and confidently detected addresses and IDs.
+        Detection is best effort: names and some personal details may remain. Review and edit before Save.
+        Layout and columns may be imperfect; scanned or image-only PDFs may yield little or no text. No OCR or network service is used.
+        Encrypted PDFs are not supported. Limits: 8 MiB and 50 pages.
+      </p>
+      <p>Only saved reviewed text is matched against job terms. For LaTeX, manually copy the plain resume text you want to keep and paste it here; .tex file import and compilation are not supported.</p>
       <label htmlFor="master-resume-text">Reviewed resume text<textarea id="master-resume-text" rows={9} maxLength={60000} disabled={disabled} value={editor.fields.text} onChange={event => presenter.change('text', event.target.value)} /></label>
       <button type="button" className="secondary" disabled={disabled || !editor.fields.text} onClick={() => presenter.clearSource('text')}><Icon name="trash" />Clear reviewed text</button>
       <label htmlFor="master-resume-notes">Notes<textarea id="master-resume-notes" rows={3} maxLength={10000} disabled={disabled} value={editor.fields.notes} onChange={event => presenter.change('notes', event.target.value)} /></label>

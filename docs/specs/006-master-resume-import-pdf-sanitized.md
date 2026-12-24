@@ -1,10 +1,10 @@
 # SPEC-006 — Import master resume from PDF (PII-scrubbed, offline) and LaTeX via copy-paste
 
-Status: Proposed (not implemented).
+Status: Source implemented; dependency audit and local runtime verification pending.
 
 ## SPEC-008 integration
 
-When implementing this proposed extraction feature, populate the chosen master's reviewed-text editor under SPEC-008, not the legacy global base_cv slot. Keep PDF bytes and raw LaTeX separate from reviewed text, and require explicit review and Save. SPEC-008 does not implement extraction.
+This feature populates the chosen master's reviewed-text editor under SPEC-008, not the legacy global base_cv slot. PDF attachment bytes and raw LaTeX remain separate from the imported reviewed-text draft. Import never persists the selected PDF or extracted text; explicit review and Save remain required. PDF attachments are independently managed by SPEC-008.
 
 ## Outcome
 
@@ -69,3 +69,14 @@ This feature performs **no network calls**, uses **no AI providers or keys**, an
 ## Verification notes (when implemented)
 
 - Manual checks: PDF with emails/phones/links/addresses yields sanitized output with placeholders and no raw PII in the editor result shown; scanned PDF shows clear “no/selectable text” or low-text warning as designed; oversized sanitized output is blocked with a clear message; unsaved-changes guard still works; no network traffic from this feature.
+
+## Implementation decisions, Dec 24, 2026
+
+- Use exactly pdfjs-dist 6.5.438, reviewed against the official v6.5.438 source and Apache-2.0 license. This is not a vulnerability-audit clearance. Preserve package and third-party notices when distributing.
+- Main owns the native picker and bounded file read. PDF.js runs in a main-process-owned Node worker thread for responsiveness, bounded heap, and termination. A worker thread is not an OS sandbox. No renderer filesystem access, remote server, viewer, document actions, OCR, AI, or LaTeX file import is added.
+- Pass bytes only; deny supplemental PDF resource reads through a custom data factory, turn off worker fetching and Wasm/image-decoder paths, and resolve the matching installed PDF.js worker locally. No obsolete evaluation flag is assumed to protect the reviewed 6.5 API.
+- Reject encrypted PDFs both on password requests and non-null EncryptFilterName metadata; fail closed when the reviewed metadata signal is missing. No passwords are requested or retried.
+- Bound files to 8 MiB, documents to 50 pages, raw text work to 250,000 characters, and sanitized output to 60,000 characters. File-read wait and parser execution each have a 15-second deadline. Timeouts never return partial text. An OS file operation may finish later; only one underlying read may remain outstanding, and its handle is closed in finally. Mapped/network-mounted filesystem behavior remains a local verification concern.
+- Apply NFKC and invisible-character normalization, then labeled email, URL/domain, high-confidence address, explicit ID/SSN, and phone-run redaction. Contact details split into contiguous PDF glyph runs are joined before scrubbing. Counts are returned without raw matches. Heuristics intentionally favor privacy over preserving ambiguous numeric contact runs; names and locale/obfuscation variants can remain. User review is mandatory.
+- Confirm before replacing nonempty reviewed text. Return only schema-validated sanitized draft text/counts/warnings to the originating editor operation. Cancel, errors, reload, or stale editor identity keep current values unchanged. Only an explicit existing Save persists the master.
+- No schema change is needed. See [verification evidence](../verification/spec-006.md) for unexecuted checks and dependency-lock completion.
