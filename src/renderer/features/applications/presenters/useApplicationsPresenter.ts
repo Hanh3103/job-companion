@@ -438,8 +438,11 @@ export function useApplicationsPresenter(
     }),
     requestDelete: () => {
       if (!selectedApplication || isRequestInFlight.current || isChildBusy()) return;
-      setDeleteError('');
-      setIsDeleteDialogOpen(true);
+      guardUnsavedChanges(() => {
+        if (!selectedApplication) return;
+        setDeleteError('');
+        setIsDeleteDialogOpen(true);
+      });
     },
     confirmDelete,
     cancelDelete: () => {

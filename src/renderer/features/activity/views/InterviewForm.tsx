@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
-import { interviewInput, interviewStatuses, type InterviewInput } from '../../../../shared/contracts/activity';
+import { interviewFields, interviewInput, interviewStatuses, type InterviewInput } from '../../../../shared/contracts/activity';
+import { interviewStages } from '../../../../shared/contracts/application';
 import { TextField } from '../../../components/ui/TextField';
 import { SelectField } from '../../../components/ui/SelectField';
 import { DateTimeField } from '../../../components/ui/DateTimeField';
@@ -41,6 +42,14 @@ export function InterviewForm({
             optional={false}
             error={errors.status}
             onChange={(value) => onChange({ ...values, status: interviewInput.shape.status.parse(value) })}
+          />
+          <SelectField
+            name="interview-round"
+            label="Interview round (optional)"
+            value={values.round}
+            options={interviewStages}
+            error={errors.round}
+            onChange={(value) => onChange({ ...values, round: interviewFields.shape.round.parse(value) })}
           />
           <DateTimeField
             name="interview-date"

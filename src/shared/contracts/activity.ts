@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { applicationId, applicationInput, type Application, type Result } from './application';
+import { applicationId, applicationInput, interviewStages, type Application, type Result } from './application';
 import { currentUtcOffset, defaultInterviewTimeZone, resolveInterviewTime } from '../time/interviewTime';
 
 export const interviewStatuses = ['scheduled', 'completed', 'canceled'] as const;
@@ -17,6 +17,7 @@ export const interviewFields = z.object({
   timeZone: z.string().trim().min(1).max(100),
   utcOffset: z.string().regex(/^[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00)$/, 'Use an offset such as +01:00.'),
   status: z.enum(interviewStatuses),
+  round: z.union([z.literal(''), z.enum(interviewStages)]).default(''),
   notes: z.string().max(10000),
 }).strict();
 
@@ -77,7 +78,7 @@ export interface ActivityApi {
 export function emptyInterview(): InterviewInput {
   return {
     title: '', localDate: '', localTime: '', timeZone: defaultInterviewTimeZone(),
-    utcOffset: currentUtcOffset(), status: 'scheduled', notes: '',
+    utcOffset: currentUtcOffset(), status: 'scheduled', round: '', notes: '',
   };
 }
 

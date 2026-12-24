@@ -13,10 +13,11 @@ interface ActivityPanelProps {
   refreshToken?: string;
   isDisabled: boolean;
   onGuardChange: (guard: ActivityGuard) => void;
+  onInterviewChange?: () => void;
 }
 
-export function ActivityPanel({ applicationId, refreshToken, isDisabled, onGuardChange }: ActivityPanelProps): JSX.Element {
-  const presenter = useActivityPresenter(applicationId, onGuardChange);
+export function ActivityPanel({ applicationId, refreshToken, isDisabled, onGuardChange, onInterviewChange }: ActivityPanelProps): JSX.Element {
+  const presenter = useActivityPresenter(applicationId, onGuardChange, undefined, onInterviewChange);
   const lastRefresh = useRef(refreshToken);
   useEffect(() => {
     if (lastRefresh.current === refreshToken || presenter.isLoading || presenter.isBusy) return;
@@ -106,6 +107,7 @@ export function ActivityPanel({ applicationId, refreshToken, isDisabled, onGuard
                 <div>
                   <strong>{interview.title}</strong>
                   <span className="badge">{interview.status}</span>
+                  {interview.round && <span className="badge">{interview.round} round</span>}
                   <p>{interview.localDate} {interview.localTime} · {interview.timeZone} (UTC{interview.utcOffset})</p>
                   {interview.notes && <p className="preserve-text">{interview.notes}</p>}
                 </div>

@@ -20,6 +20,7 @@ export function useActivityPresenter(
   applicationId: string,
   onGuardChange: (guard: ActivityGuard) => void,
   client: ActivityApi = activityClient,
+  onInterviewChange?: () => void,
 ) {
   const [bundle, setBundle] = useState<ActivityBundle | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -103,10 +104,12 @@ export function useActivityPresenter(
         return;
       }
       saved = true;
+      const savedInterview = editor.type === 'interview';
       setEditor(null);
       setFieldErrors({});
       setNotice('Saved locally.');
       await load();
+      if (savedInterview) onInterviewChange?.();
     } catch {
       setSaveError('Could not save. Your input is retained; retry or cancel.');
     } finally {

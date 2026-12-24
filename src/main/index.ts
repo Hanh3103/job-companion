@@ -1,4 +1,5 @@
 import { registerResumeProgressHandlers } from './features/cv/resumeProgressHandlers';
+import { registerInterviewPrepHandlers } from './features/interview/interviewHandlers';
 import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
 import { readDemoOptions } from './features/demo/demoOptions';
 import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
@@ -81,7 +82,9 @@ async function initializeApplication(): Promise<void> {
     const removeCv = registerCvHandlers(cv, isTrustedSender);
     const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender);
     const removeProgress = registerResumeProgressHandlers(database, isTrustedSender);
+    const removeInterviewPrep = registerInterviewPrepHandlers(database, isTrustedSender);
     removeHandlers = () => {
+      removeInterviewPrep();
       removeProgress();
       removeResumeFiles();
       removeCv();
