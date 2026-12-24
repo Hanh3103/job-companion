@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { applicationInput, type Result, type Application, type ApplicationInput } from './application';
 import type { ResumeFile } from './resumeFiles';
+import type { LibraryFileMatch } from './libraryPdfFiles';
 
 export const masterFields = z.object({
   title: z.string().trim().min(1, 'Enter a master resume title.').max(200),
@@ -65,6 +66,7 @@ export interface ResumeLibrarySnapshot {
 export interface StagedMasterFile {
   token: string;
   file: ResumeFile;
+  conflicts?: LibraryFileMatch[];
 }
 export interface ResumeLibraryApi {
   list(): Promise<Result<ResumeLibrarySnapshot>>;

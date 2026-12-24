@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { maxResumeFileBytes, type ResumeFile, type ResumeFileTarget } from '../../../shared/contracts/resumeFiles';
 import { OperationError } from '../../infrastructure/ipc/operationError';
+import { assertLibraryFileChoice, findLibraryFileMatches, type LibraryFileApproval } from './libraryFileMatches';
 
 export function validateResumeFile(name: string, bytes: Uint8Array): void {
   const ext = path.extname(name).toLowerCase();
@@ -22,7 +23,7 @@ export function getResumeFile(database: DatabaseSync, target: ResumeFileTarget):
   return row ? { name: String(row.name), size: Number(row.size), updatedAt: String(row.updated_at), version: String(row.version) } : null;
 }
 /** expectedVersion is mandatory at IPC; trusted seed/test callers may omit it. */
-export function saveResumeFile(database: DatabaseSync, target: ResumeFileTarget, filename: string, bytes: Uint8Array, expectedVersion?: string | null): ResumeFile {
+export function saveResumeFile(database: DatabaseSync, target: ResumeFileTarget, filename: string, bytes: Uint8Array, expectedVersion?: string | null, approval?: LibraryFileApproval): ResumeFile {
   validateResumeFile(filename, bytes);
   const basename = path.basename(filename);
   const extension = path.extname(basename);
@@ -35,6 +36,13 @@ export function saveResumeFile(database: DatabaseSync, target: ResumeFileTarget,
     }
     if (target.slot === 'tailored' && !database.prepare('SELECT id FROM applications WHERE id=?').get(target.applicationId)) {
       throw new OperationError('NOT_FOUND', 'This application no longer exists.');
+    }
+    if (expectedVersion !== undefined && extension.toLowerCase() === '.pdf') {
+      if (target.slot === 'tailored') {
+        assertLibraryFileChoice(database, name, bytes.length, { kind: 'tailored', applicationId: target.applicationId, version: previous?.version ?? '' }, approval);
+      } else if (findLibraryFileMatches(database, name, bytes.length).length) {
+        throw new OperationError('VALIDATION', 'A matching PDF exists. Use the Resume library to replace or rename it.');
+      }
     }
     const updatedAt = new Date().toISOString();
     const version = randomUUID();

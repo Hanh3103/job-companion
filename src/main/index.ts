@@ -1,3 +1,6 @@
+import { LibraryPdfStages } from './features/cv/libraryPdfStages';
+import { LibraryPdfViewer } from './features/cv/libraryPdfViewer';
+import { registerLibraryPdfFileHandlers } from './features/cv/libraryPdfFileHandlers';
 import { getResumeFile } from './features/cv/resumeFileStorage';
 import { OperationError } from './infrastructure/ipc/operationError';
 import { registerResumeImportHandlers } from './features/cv/resumeImportHandlers';
@@ -7,7 +10,7 @@ import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
 import { readDemoOptions } from './features/demo/demoOptions';
 import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
 import { initializeDemoData } from './features/demo/demoData';
-import { app, dialog, session, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, dialog, session, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
@@ -89,11 +92,15 @@ async function initializeApplication(): Promise<void> {
     const removeApplications = registerApplicationHandlers(service, isTrustedSender);
     const removeActivity = registerActivityHandlers(activity, isTrustedSender);
     const removeCv = registerCvHandlers(cv, isTrustedSender);
-    const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender);
+    const stages = new LibraryPdfStages();
+    const viewer = new LibraryPdfViewer(path.join(app.getPath('userData'), 'pdf-viewer'), filename => shell.openPath(filename));
+    const removePdfFiles = registerLibraryPdfFileHandlers(database, isTrustedSender, stages, viewer);
+    const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender, stages);
     const removeProgress = registerResumeProgressHandlers(database, isTrustedSender);
-    const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service);
+    const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service, stages);
     const removePdfImport = registerResumeImportHandlers(isTrustedSender);
     removeHandlers = () => {
+      removePdfFiles();
       removePdfImport();
       removeLibrary();
       removeProgress();

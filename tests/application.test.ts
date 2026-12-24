@@ -81,3 +81,4 @@ import './resumeProgress.test';
 import './resumeLibrary.test';
 
 import './resumeImport.test';
+import './libraryPdfFiles.test';

@@ -57,7 +57,7 @@ Demo profile validation moves to version seven. Explicit demo reset clears the l
 
 ## Trust boundary
 
-Use strict Zod request validation, UUID-only references, trusted sender/frame checks, a frozen narrow preload API, and parameterized SQL. Renderer requests never supply filesystem paths or binary bytes. File metadata validation includes bounded regular-file reads and an exact PDF leading signature, not a claim of complete PDF validation. Recheck the sender after dialog and asynchronous I/O. Stage tokens are opaque UUIDs, bound to the originating webContents, bounded to one live staged file, expire after 15 minutes, and are released on discard/unmount, expiry, reload, or renderer destruction. File contents, raw sources, and private paths must not appear in errors or logs. No dependency, network destination, parser, compiler, or AI provider is added.
+Use strict Zod request validation, UUID-only references, trusted sender/frame checks, a frozen narrow preload API, and parameterized SQL. Renderer requests never supply filesystem paths or binary bytes. File metadata validation includes bounded regular-file reads and an exact PDF leading signature, not a claim of complete PDF validation. Recheck the sender after dialog and asynchronous I/O. Stage tokens are opaque UUIDs, bound to the originating webContents, bounded to two live staged files (the editor attachment and one candidate), expire after 15 minutes, and are released on discard/unmount, expiry, reload, or renderer destruction. File contents, raw sources, and private paths must not appear in errors or logs. No dependency, network destination, parser, compiler, or AI provider is added.
 
 ## Acceptance and verification
 
@@ -67,8 +67,38 @@ Local verification must exercise both HTML-derived screens, keyboard/focus/dialo
 
 ## Out of scope
 
-SPEC-006 PDF extraction/redaction, OCR, automatic LaTeX conversion, AI rewriting, compiled/exported PDFs, previewing documents, opening external links, file-version history, and Profile target roles. A saved PDF/LaTeX source alone is not ready for fit assessment. SPEC-005's reviewed-text editing and SPEC-007's manual statuses remain conceptually separate.
+SPEC-006 PDF extraction/redaction, OCR, automatic LaTeX conversion, AI rewriting, compiled/exported PDFs, embedded document previews, opening external links, file-version history, and Profile target roles. A saved PDF/LaTeX source alone is not ready for fit assessment. SPEC-005's reviewed-text editing and SPEC-007's manual statuses remain conceptually separate.
 
 Selection and master-option reads are separate from draft loading. Reloading selection never resets the draft editor, and a library read error must not hide a healthy saved draft.
 
 Recording a new applied date checks the current tailored-upload UUID inside the application/audit transaction. A conflict or uncertain file write reloads actual saved file metadata before enabling recording. Draft/master reads are fenced against late responses, including development Strict Mode. All unresolved save identities remain available for reconciliation if later edits and retries occur.
+
+## PDF reopening and whole-library duplicate choices
+
+Both PDF upload entry points, master editing and application-tailored uploads, check all active and archived master PDFs and all current tailored uploads. The hidden compatibility `resume_files` master row is not a second visible library entry. Filename comparison uses NFKC normalization, trimming, and case folding, paired with exact byte length. This deliberately conservative metadata match is not a content hash or proof of identical bytes. Existing intentional duplicates from Copy to Master remain independent; there is no global uniqueness migration or automatic consolidation.
+
+When matches exist, show every matching owner, its kind, archived state, filename, and exact byte size. The user can cancel, enter a new safe basename ending in `.pdf`, or explicitly choose an existing saved file to replace. Renaming changes only incoming library metadata, not the original disk file, resume title, or application. Recheck collisions within the eventual database transaction, not only after choosing a file. If a chosen name also collides, keep the dialog open with refreshed choices.
+
+For the current master, Replace on Save approves a staged file and preserves existing draft content until explicit Save. Approval binds the owner revision and complete matching-owner snapshot; changes before Save reject safely and permit choosing again after a definite failed save. A candidate never discards a previous editor stage until accepted. Unconfirmed saves must be reconciled before choosing another PDF.
+
+For a different saved entry, Replace saved file now is immediate and explicitly described as independent of later editor Save/Cancel. It replaces only that selected owner's bytes and timestamp, rotates its master revision or tailored upload UUID, and preserves its stored filename, size, text, notes, archive state, title, application links, application dates, drafts, and statuses. It does not attach the file to the open master editor or merge resumes. Replacing the current application's tailored upload is immediate, matching its existing upload workflow. A stage selected for a tailored application cannot be consumed by the master-save endpoint or committed to a different application/version.
+
+All staged files are sender-bound and expire after 15 minutes, including wall-clock checks before use. Reload, renderer loss, and window destruction invalidate stages. Cancel releases only the candidate. Immediate mutation receipts retain the exact operation/request identity for bounded session retry without writing twice; committed stages release their bytes and cannot be renamed, opened as staged files, or reused as a different operation. Receipts are session-only, not a durable file history. Immediate master-file replacement invalidates the old last-save receipt so it cannot falsely confirm earlier PDF bytes. Copy to Master retains its separate existing idempotence behavior.
+
+Open PDF is available on master and tailored PDF rows, saved or staged editor PDFs, and application resume cards. It accepts only validated owner identities with revision/version or an opaque sender-owned staged token. Main reads bounded PDF bytes, validates the filename extension and leading signature, writes a randomly named `.pdf` copy beneath a dedicated profile-specific viewer directory, and asks the OS default PDF viewer to open that copy. No arbitrary path, PDF bytes, shell arguments, new renderer permissions, webview, dependency, or CSP exception is exposed.
+
+Opening is an explicit user action. This is the unchanged, unsanitized original, not SPEC-006's reviewed/redacted text. The external viewer is outside Electron's sandbox and may have its own editing/network behavior. Temporary copies are not immediately unlinked on launch; they remain readable until app exit cleanup where possible. POSIX directory/file modes are 0700/0600; Windows ACLs and viewer file locks require local verification, and no encryption or forensic deletion is claimed. Up to 32 successful open copies are retained per app session. On a later PDF open, cleanup considers only old generated session directories with a validated process marker and a process confirmed absent, never a live or unknown owner. Crashes, PID reuse, or locks can defer cleanup. File launch/setup failures are safe, fixed errors and can be retried. No schema change or new dependency is needed.
+
+```mermaid
+flowchart TD
+  Pick[Choose PDF] --> Match{Same normalized filename and exact byte size?}
+  Match -->|No| Attach[Attach master draft or save tailored upload]
+  Match -->|Yes| Choice[Choose owner, rename, or cancel]
+  Choice -->|Rename| Match
+  Choice -->|Current master| Stage[Replace only after explicit Save]
+  Choice -->|Other saved entry or tailored upload| Replace[Replace selected file now, with version guard]
+  Choice -->|Cancel| Keep[Keep previous editor attachment and saved files]
+  Attach --> Open[Open PDF through private temporary copy and OS viewer]
+  Stage --> Open
+  Replace --> Open
+```

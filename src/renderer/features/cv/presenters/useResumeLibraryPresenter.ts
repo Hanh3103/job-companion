@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { LibraryFileReplacement, LibraryPdfFilesApi, OpenLibraryPdfRequest } from '../../../../shared/contracts/libraryPdfFiles';
+import { libraryPdfFilesClient } from '../libraryPdfFilesClient';
 import { pdfImportDraft, type ResumeImportApi } from '../../../../shared/contracts/resumeImport';
 import { resumeImportClient } from '../resumeImportClient';
 import { matchesPdfImportTarget } from '../models/pdfImportTarget';
@@ -39,9 +41,12 @@ export function useResumeLibraryPresenter(
   onGuardChange: (guard: ActivityGuard) => void,
   client: ResumeLibraryApi = resumeLibraryClient,
   importer: ResumeImportApi = resumeImportClient,
+  pdfFiles: LibraryPdfFilesApi = libraryPdfFilesClient,
 ) {
   const [snapshot, setSnapshot] = useState<ResumeLibrarySnapshot>({ masters: [], tailored: [] });
   const [editor, setEditor] = useState<MasterEditorState | null>(null);
+  const [pendingPdf, setPendingPdf] = useState<StagedMasterFile | null>(null);
+  const pendingToken = useRef<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
@@ -62,14 +67,15 @@ export function useResumeLibraryPresenter(
   const isDirty = masterEditorIsDirty(editor, unconfirmed);
 
   useLayoutEffect(() => {
-    onGuardChange({ isBusy: isBusy || isLoading, isDirty });
-  }, [isBusy, isLoading, isDirty, onGuardChange]);
+    onGuardChange({ isBusy: isBusy || isLoading || Boolean(pendingPdf), isDirty });
+  }, [isBusy, isLoading, isDirty, pendingPdf, onGuardChange]);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
       onGuardChange({ isBusy: false, isDirty: false });
       if (token.current) void client.releaseFile(token.current).catch(() => undefined);
+      if (pendingToken.current) void client.releaseFile(pendingToken.current).catch(() => undefined);
     };
   }, [client, onGuardChange]);
 
@@ -166,8 +172,33 @@ export function useResumeLibraryPresenter(
     if (locked.current || !editor?.fields[field]) return;
     setConfirmation({ title: 'Clear this editor content?', message: 'This changes the draft only. The saved resume changes only after Save.', label: 'Clear content', execute: () => { change(field, ''); setConfirmation(null); } });
   }
+  function acceptPdf(staged: StagedMasterFile): void {
+    if (!alive.current || !editorRef.current) {
+      void client.releaseFile(staged.token).catch(() => undefined);
+      return;
+    }
+    const previousToken = token.current;
+    token.current = staged.token;
+    pendingToken.current = null;
+    setPendingPdf(null);
+    setEditor(previous => previous ? { ...previous, operationId: crypto.randomUUID(), staged,
+      fileChange: { action: 'staged', token: staged.token } } : null);
+    if (previousToken && previousToken !== staged.token) void client.releaseFile(previousToken).catch(() => undefined);
+  }
+  function cancelPendingPdf(): void {
+    if (pendingToken.current) void client.releaseFile(pendingToken.current).catch(() => undefined);
+    pendingToken.current = null;
+    setPendingPdf(null);
+    void refresh();
+  }
+  async function replacedPdf(_replacement: LibraryFileReplacement): Promise<void> {
+    cancelPendingPdf();
+    setNotice('The selected saved PDF was replaced. Current editor values, its attachment, resume text, and application links were kept.');
+  }
   async function choosePdf(): Promise<void> {
-    if (locked.current || !editor) return;
+    if (locked.current || pendingToken.current || !editor) return;
+    if (unconfirmed) { setError('Check the saved copy or retry Save before choosing another PDF. Your editor values are retained.'); return; }
+    const target = editorRef.current;
     locked.current = true;
     setIsBusy(true);
     setError('');
@@ -176,15 +207,43 @@ export function useResumeLibraryPresenter(
       if (!result.ok) { if (alive.current) setError(result.message); return; }
       const staged = result.data;
       if (!staged) return;
-      if (!alive.current) { void client.releaseFile(staged.token).catch(() => undefined); return; }
-      token.current = staged.token;
-      setEditor(previous => previous ? { ...previous, operationId: crypto.randomUUID(), staged, fileChange: { action: 'staged', token: staged.token } } : null);
+      if (!alive.current || editorRef.current?.id !== target?.id || editorRef.current?.operationId !== target?.operationId) {
+        void client.releaseFile(staged.token).catch(() => undefined);
+        return;
+      }
+      if (staged.conflicts?.length) {
+        pendingToken.current = staged.token;
+        setPendingPdf(staged);
+      } else acceptPdf(staged);
     } catch {
       if (alive.current) setError('Could not choose a PDF. The saved file and editor values are unchanged.');
     } finally {
       locked.current = false;
       if (alive.current) setIsBusy(false);
     }
+  }
+  async function openPdf(request: OpenLibraryPdfRequest): Promise<void> {
+    if (locked.current || pendingToken.current) return;
+    locked.current = true;
+    setIsBusy(true);
+    setError('');
+    try {
+      const result = await pdfFiles.open(request);
+      if (!alive.current) return;
+      if (!result.ok) setError(result.message);
+      else setNotice('Opened a temporary copy in your default PDF viewer. The original PDF is not sanitized.');
+    } catch {
+      if (alive.current) setError('Cannot open this PDF. The saved file and editor values are unchanged.');
+    } finally {
+      locked.current = false;
+      if (alive.current) setIsBusy(false);
+    }
+  }
+  async function openEditorPdf(): Promise<void> {
+    const current = editorRef.current;
+    if (!current || current.fileChange.action === 'clear') return;
+    if (current.staged) await openPdf({ kind: 'staged', token: current.staged.token });
+    else if (current.revision) await openPdf({ kind: 'master', id: current.id, revision: current.revision });
   }
   function clearPdf(): void {
     if (locked.current || !editor) return;
@@ -201,6 +260,7 @@ export function useResumeLibraryPresenter(
     locked.current = true;
     setIsBusy(true);
     setError('');
+    const wasUnconfirmed = unconfirmed;
     setUnconfirmed(true);
     try {
       const request: SaveMasterRequest = { operationId: editor.operationId, id: editor.id, revision: editor.revision, input: parsed.data, file: editor.fileChange };
@@ -209,7 +269,11 @@ export function useResumeLibraryPresenter(
       }
       const result = await client.save(request);
       if (!alive.current) return;
-      if (!result.ok) { setError(result.message); return; }
+      if (!result.ok) {
+        setError(result.message);
+        if (result.code !== 'STORAGE') setUnconfirmed(wasUnconfirmed);
+        return;
+      }
       releaseStage();
       attempts.current = [];
       setEditor(null);
@@ -358,7 +422,9 @@ export function useResumeLibraryPresenter(
     }, 'Copied to Master. The application upload is unchanged. Add reviewed text before assessing fit.');
   }
   return {
-    snapshot, editor, confirmation, isLoading, isBusy, isDirty, loadError, error, notice,
+    snapshot, editor, confirmation, isLoading, isBusy: isBusy || Boolean(pendingPdf), isDirty, loadError, error, notice,
+    pendingPdf, acceptPdf, replacedPdf, cancelPendingPdf, openPdf, openEditorPdf,
+    currentFileOwner: editor?.revision ? { kind: 'master' as const, id: editor.id, revision: editor.revision } : null,
     refresh, add, edit, back, change, clearSource, choosePdf, clearPdf, save, copyLatex, checkSaved,
     importPdf, isImportingPdf,
     canCheckSaved: unconfirmed && attempts.current.some(attempt => attempt.id === editor?.id),

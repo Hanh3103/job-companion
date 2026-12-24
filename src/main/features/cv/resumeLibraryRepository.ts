@@ -8,8 +8,9 @@ import {
 } from '../../../shared/contracts/resumeLibrary';
 import { OperationError } from '../../infrastructure/ipc/operationError';
 import { validateResumeFile } from './resumeFileStorage';
+import { assertLibraryFileChoice, type LibraryFileApproval } from './libraryFileMatches';
 
-export interface MasterFileBytes { name: string; bytes: Uint8Array }
+export interface MasterFileBytes { name: string; bytes: Uint8Array; approval?: LibraryFileApproval }
 const masterRow = z.object({
   id: z.string().uuid(), title: z.string(), focus: z.string(), latex: z.string(),
   text: z.string(), notes: z.string(), archived: z.number(), revision: z.number().int().positive(),
@@ -103,6 +104,10 @@ export function saveMaster(database: DatabaseSync, request: SaveMasterRequest, s
       assertRevision(previous, parsed.revision);
     } else if (parsed.revision !== null) {
       throw new OperationError('NOT_FOUND', 'This master resume no longer exists.');
+    }
+    if (parsed.file.action === 'staged' && staged) {
+      assertLibraryFileChoice(database, staged.name, staged.bytes.length,
+        { kind: 'master', id: parsed.id, revision: previous?.revision ?? 0 }, staged.approval);
     }
     const hasFile = parsed.file.action === 'staged' || (parsed.file.action === 'keep' && Boolean(previous?.file));
     const input = masterFields.parse(parsed.input);

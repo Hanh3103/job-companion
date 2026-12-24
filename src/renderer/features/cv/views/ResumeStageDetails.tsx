@@ -1,3 +1,8 @@
+import type { StagedMasterFile } from '../../../../shared/contracts/resumeLibrary';
+import type { LibraryFileReplacement, OpenLibraryPdfRequest } from '../../../../shared/contracts/libraryPdfFiles';
+import { libraryPdfFilesClient } from '../libraryPdfFilesClient';
+import { LibraryPdfConflictDialog } from './LibraryPdfConflictDialog';
+import { PdfChoiceError } from '../models/pdfChoiceError';
 import { useResumeProgressPresenter } from '../presenters/useResumeProgressPresenter';
 import { ResumeStatusControl } from './ResumeStatusControl';
 import type { ResumeStep } from '../../../../shared/contracts/resumeProgress';
@@ -41,6 +46,11 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const [fileLoading, setFileLoading] = useState(true);
   const [fileError, setFileError] = useState('');
   const [selectionError, setSelectionError] = useState('');
+  const [fileNotice, setFileNotice] = useState('');
+  const [pendingPdf, setPendingPdf] = useState<StagedMasterFile | null>(null);
+  const pending = useRef<{ token: string; applicationId: string; expectedVersion: string | null } | null>(null);
+  const fileSession = useRef({ active: true });
+  const [updatedMasterFile, setUpdatedMasterFile] = useState<{ id: string; baseline: number; revision: number } | null>(null);
   const [reload, setReload] = useState(0);
   const [completed, setCompleted] = useState<string[]>([]);
   const [confirmApply, setConfirmApply] = useState(false);
@@ -52,13 +62,27 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const initialAppliedDate = useRef(appliedDate);
   const applyDirty = confirmApply && appliedDate !== initialAppliedDate.current;
   const choosing = useRef(false);
-  const busy = isDisabled || draftGuard.isBusy || draft.isMasterUnconfirmed || fileBusy || fileLoading || progress.isLoading || progress.isSaving;
+  useLayoutEffect(() => {
+    const session = { active: true };
+    fileSession.current = session;
+    choosing.current = false;
+    setFileBusy(false);
+    setPendingPdf(null);
+    setFileNotice('');
+    setUpdatedMasterFile(null);
+    return () => {
+      session.active = false;
+      if (pending.current) void window.resumeLibrary.releaseFile(pending.current.token).catch(() => undefined);
+      pending.current = null;
+    };
+  }, [application.id]);
+  const busy = Boolean(pendingPdf) || isDisabled || draftGuard.isBusy || draft.isMasterUnconfirmed || fileBusy || fileLoading || progress.isLoading || progress.isSaving;
   const canRecord = !busy && Boolean(tailored?.version) && !fileError && !props.recordingDisabled && !draftGuard.isDirty && !progress.isDirty && !application.appliedDate;
   const hasText = Boolean(!draft.isMasterUnconfirmed && !draft.isLoadingMaster && !draft.selectionError && draft.baseCv?.content.trim());
   const fit = draft.fitAssessment;
   useLayoutEffect(() => {
-    onGuardChange({ isBusy: draftGuard.isBusy || fileBusy || fileLoading || progress.isLoading || progress.isSaving, isDirty: draftGuard.isDirty || applyDirty || progress.isDirty });
-  }, [draftGuard, fileBusy, fileLoading, applyDirty, progress.isLoading, progress.isSaving, progress.isDirty, onGuardChange]);
+    onGuardChange({ isBusy: Boolean(pendingPdf) || draftGuard.isBusy || fileBusy || fileLoading || progress.isLoading || progress.isSaving, isDirty: draftGuard.isDirty || applyDirty || progress.isDirty });
+  }, [draftGuard, fileBusy, fileLoading, pendingPdf, applyDirty, progress.isLoading, progress.isSaving, progress.isDirty, onGuardChange]);
   useEffect(() => () => onGuardChange({ isBusy: false, isDirty: false }), [onGuardChange]);
   useEffect(() => {
     let active = true;
@@ -74,16 +98,82 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     return () => { active = false; };
   }, [application.id, reload]);
   async function choose(target: ResumeFileTarget): Promise<void> {
-    if (target.slot !== 'tailored' || busy || choosing.current || fileError) return;
-    choosing.current = true; setFileBusy(true); setSelectionError('');
+    if (target.slot !== 'tailored' || busy || choosing.current || fileError || pending.current) return;
+    const session = fileSession.current;
+    const expectedVersion = tailored?.version ?? null;
+    choosing.current = true;
+    setFileBusy(true);
+    setSelectionError('');
+    setFileNotice('');
     try {
-      const result = await window.resumeFiles.choose(target, tailored?.version ?? null);
-      if (!result.ok) { setSelectionError(result.message); setTailored(null); setFileLoading(true); setReload(n => n + 1); return; }
-      if (!result.data.cancelled) {
-        setTailored(result.data.file);
+      const result = await window.resumeFiles.choose(target, expectedVersion);
+      if (!session.active || fileSession.current !== session) {
+        if (result.ok && result.data.pending) void window.resumeLibrary.releaseFile(result.data.pending.token).catch(() => undefined);
+        return;
       }
-    } catch { setSelectionError('The upload could not be confirmed. Reloading the saved file before continuing.'); setTailored(null); setFileLoading(true); setReload(n => n + 1); }
-    finally { choosing.current = false; setFileBusy(false); }
+      if (!result.ok) { setSelectionError(result.message); setFileLoading(true); setReload(n => n + 1); return; }
+      if (result.data.pending) {
+        pending.current = { token: result.data.pending.token, applicationId: target.applicationId, expectedVersion };
+        setPendingPdf(result.data.pending);
+      } else if (!result.data.cancelled) setTailored(result.data.file);
+    } catch {
+      if (session.active && fileSession.current === session) {
+        setSelectionError('The upload could not be confirmed. Reloading the saved file before continuing.');
+        setFileLoading(true);
+        setReload(n => n + 1);
+      }
+    } finally {
+      if (session.active && fileSession.current === session) { choosing.current = false; setFileBusy(false); }
+    }
+  }
+  function cancelPendingPdf(): void {
+    if (pending.current) void window.resumeLibrary.releaseFile(pending.current.token).catch(() => undefined);
+    pending.current = null;
+    setPendingPdf(null);
+    setFileLoading(true);
+    setReload(n => n + 1);
+  }
+  async function acceptPdf(stage: StagedMasterFile): Promise<void> {
+    const origin = pending.current;
+    const session = fileSession.current;
+    if (!origin || origin.token !== stage.token || origin.applicationId !== application.id) throw new Error('PDF destination changed');
+    const result = await libraryPdfFilesClient.commitTailored(origin);
+    if (!session.active || fileSession.current !== session) return;
+    if (!result.ok) throw new PdfChoiceError(result.message, result.code === 'STORAGE');
+    setTailored(result.data);
+    setFileNotice('Tailored PDF saved. Only the uploaded file changed.');
+    cancelPendingPdf();
+  }
+  function replacedPdf(replacement: LibraryFileReplacement): void {
+    if (!fileSession.current.active) return;
+    if (replacement.kind === 'tailored' && replacement.applicationId === application.id) setTailored(replacement.file);
+    if (replacement.kind === 'master' && replacement.master.id === master?.id) {
+      setUpdatedMasterFile({ id: master.id, baseline: master.revision, revision: replacement.master.revision });
+    }
+    setFileNotice('The selected saved PDF was replaced. Resume text, application links, dates, and statuses were kept.');
+    cancelPendingPdf();
+  }
+  async function openPdf(request: OpenLibraryPdfRequest): Promise<void> {
+    if (busy || choosing.current || pending.current) return;
+    const session = fileSession.current;
+    choosing.current = true;
+    setFileBusy(true);
+    setSelectionError('');
+    try {
+      const result = await libraryPdfFilesClient.open(request);
+      if (!session.active || fileSession.current !== session) return;
+      if (!result.ok) setSelectionError(result.message);
+      else setFileNotice('Opened an original, unsanitized temporary copy in your default PDF viewer.');
+    } catch {
+      if (session.active && fileSession.current === session) setSelectionError('Cannot open this PDF. The saved file is unchanged.');
+    } finally {
+      if (session.active && fileSession.current === session) { choosing.current = false; setFileBusy(false); }
+    }
+  }
+  async function openMasterPdf(): Promise<void> {
+    if (!master) return;
+    const revision = updatedMasterFile?.id === master.id && updatedMasterFile.baseline === master.revision ? updatedMasterFile.revision : master.revision;
+    await openPdf({ kind: 'master', id: master.id, revision });
   }
   function beginApply(): void {
     if (!canRecord || confirmApply) return;
@@ -130,6 +220,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     <section className="resume-surface" aria-labelledby="resume-progress-heading">
       <h2 id="resume-progress-heading"><Icon name="pipeline" size={20} />Application progress</h2>
       <p>Choose a master resume, assess fit, tailor your file, and record your application.</p>
+      {fileNotice && <p role="status">{fileNotice}</p>}
       {fileLoading && <p role="status">Loading saved resume files…</p>}
       {fileBusy && <p role="status">Choosing and saving resume…</p>}
       {selectionError && <div role="alert"><p>{selectionError}</p><button type="button" className="secondary" disabled={fileBusy || fileLoading} onClick={() => { setSelectionError(''); setReload(n => n + 1); }}>Reload saved files</button></div>}
@@ -144,6 +235,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
         <ResumeProgressCard icon="file" title="1. Master resume" status={master ? 'Selected' : 'Not selected'} statusControl={statusControl('master', master ? 'Selected' : 'Not selected')}>
           <p>{master?.title ?? 'No master resume selected'}</p>
           {master?.file && <p>{master.file.name}</p>}
+          {master?.file && /\.pdf$/i.test(master.file.name) && <button type="button" className="secondary" disabled={busy} onClick={() => void openMasterPdf()}>Open PDF</button>}
           <MasterResumeSelector presenter={draft} disabled={busy || confirmApply} onOpenLibrary={props.onOpenBaseCv} />
         </ResumeProgressCard>
         <ResumeProgressCard icon="assessment" title="2. Fit assessment" status={fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started'} statusControl={statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}>
@@ -152,6 +244,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
         </ResumeProgressCard>
         <ResumeProgressCard icon="upload" title="3. Tailored resume" status={tailored ? 'Uploaded' : 'Not started'} statusControl={statusControl('tailored', tailored ? 'Uploaded' : 'Not started')}>
           <p>{tailored?.name ?? 'No tailored file uploaded yet'}</p>
+          {tailored?.version && /\.pdf$/i.test(tailored.name) && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void openPdf({ kind: 'tailored', applicationId: application.id, version: tailored.version! })}>Open PDF</button>}
           <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name={tailored ? 'replace' : 'upload'} />{tailored ? 'Replace tailored file' : 'Upload tailored'}</button>
         </ResumeProgressCard>
         <ResumeProgressCard icon="check" title="4. Apply resume" status={application.appliedDate ? 'Applied' : 'Not applied'} statusControl={statusControl('apply', application.appliedDate ? 'Applied' : 'Not applied')}>
@@ -179,7 +272,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
           <section aria-labelledby="resume-checklist-heading"><h3 id="resume-checklist-heading"><Icon name="checklist" />Tailoring checklist</h3><p>Suggestions come from local keyword matching, not AI. Add evidence only where accurate. Checklist ticks last for this visit.</p>
             {!fit ? <p>Run a fit assessment to identify terms to review.</p> : fit.totalTerms === 0 ? <p>Add job text before assessing fit.</p> : fit.missingTerms.length === 0 ? <p>No missing terms in this assessment. Review the resume for accuracy before applying.</p> : <ul className="resume-checklist">{fit.missingTerms.map(term => <li key={term}><label><input type="checkbox" checked={completed.includes(term)} onChange={event => setCompleted(old => event.target.checked ? [...old, term] : old.filter(t => t !== term))} /><span>Review evidence for “{term}”</span></label></li>)}</ul>}
           </section>
-          <section aria-labelledby="resume-upload-heading"><h3 id="resume-upload-heading"><Icon name="upload" />Upload tailored resume</h3><p>Stored locally for this application</p><div className="resume-upload-zone"><span className="resume-upload-emblem"><Icon name="upload" size={24} /></span><strong>Upload your tailored resume file</strong><p>PDF, DOC, or DOCX tailored externally for this role. Maximum 8 MiB.</p><button type="button" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name="folder" />Choose tailored file</button></div><div className="resume-upload-summary"><span className="resume-file-label"><Icon name="file" />{tailored ? tailored.name + ' · ' + Math.ceil(tailored.size / 1024) + ' KiB' : 'No tailored file uploaded yet'}</span>{tailored && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name="replace" />Replace</button>}</div></section>
+          <section aria-labelledby="resume-upload-heading"><h3 id="resume-upload-heading"><Icon name="upload" />Upload tailored resume</h3><p>Stored locally for this application. Open PDF uses an original, unsanitized temporary copy in your default viewer outside the app. Copies are removed on app exit when possible.</p><div className="resume-upload-zone"><span className="resume-upload-emblem"><Icon name="upload" size={24} /></span><strong>Upload your tailored resume file</strong><p>PDF, DOC, or DOCX tailored externally for this role. Maximum 8 MiB.</p><button type="button" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name="folder" />Choose tailored file</button></div><div className="resume-upload-summary"><span className="resume-file-label"><Icon name="file" />{tailored ? tailored.name + ' · ' + Math.ceil(tailored.size / 1024) + ' KiB' : 'No tailored file uploaded yet'}</span>{tailored && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name="replace" />Replace</button>}</div></section>
         </div>
       </div>
       <div id="resume-panel-fit" role="tabpanel" aria-labelledby="resume-tab-fit" tabIndex={0} hidden={tab !== 'fit'}>
@@ -188,10 +281,13 @@ export function ResumeStageDetails(props: Props): JSX.Element {
         <button type="button" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Run assessment</button>
         {fit && (fit.totalTerms === 0 ? <p>Not enough job text to calculate overlap.</p> : <div className="resume-fit-results"><strong>{fit.scorePercent}% keyword overlap across {fit.totalTerms} job terms</strong><p>Matched terms (up to 20): {fit.matchedTerms.join(', ') || 'None'}</p><p>Terms to review (up to 20): {fit.missingTerms.join(', ') || 'None'}</p></div>)}
       </div>
-      <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent showMasterSelector={false} application={application} isDisabled={isDisabled || fileBusy} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
+      <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent showMasterSelector={false} application={application} isDisabled={isDisabled || fileBusy || Boolean(pendingPdf)} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
     </section>
     <section className="resume-surface" aria-labelledby="resume-job-heading"><header className="resume-section-heading"><div><h2 id="resume-job-heading"><Icon name="briefcase" size={20} />Job details</h2><p>Reference the saved posting and requirements while tailoring or preparing.</p></div><div className="resume-actions">{application.location && <span className="badge"><Icon name="pin" size={16} />{application.location}{application.workMode ? ' · ' + application.workMode : ''}</span>}<button type="button" className="secondary" disabled={busy} onClick={props.onEdit}><Icon name="edit" />Edit application</button><button type="button" className="secondary danger" disabled={busy} onClick={props.onDelete}><Icon name="trash" />Delete</button></div></header>
       <div className="resume-job-grid"><div><h3><Icon name="file" />Role summary</h3><p className="resume-job-text">{application.jobDescription || 'No job description saved.'}</p><h3><Icon name="checklist" />Key requirements</h3><p className="resume-job-text">{application.positionRequirement || 'No position requirements saved.'}</p></div><dl className="resume-posting-metadata">{metadata.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not specified'}</dd></div>)}</dl></div>
     </section>
+    {pendingPdf && <LibraryPdfConflictDialog key={pendingPdf.token} stage={pendingPdf}
+      currentOwner={pending.current?.expectedVersion ? { kind: 'tailored', applicationId: application.id, version: pending.current.expectedVersion } : null}
+      onAccept={acceptPdf} onReplaced={replacedPdf} onCancel={cancelPendingPdf} />}
   </div>;
 }
