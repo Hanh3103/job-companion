@@ -5,6 +5,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The editor supplies its own heading; keep the shared banner on other screens. */
+.app-main:has(.master-resume-editor) > .pipeline-page-header { display: none; }
 /* Override the shared form card without changing other application forms. */
 .resume-library .master-resume-editor {
   margin: 0;

@@ -39,3 +39,5 @@ A rejected recorded-applied write reloads file metadata without clearing the ent
 Scoped CSS removes the shared outer form card, adds header/footer inset spacing, stops the PDF card from stretching to the LaTeX card height, and bounds the LaTeX textarea with internal scrolling and vertical resizing. Source typography overrides the later shared textarea rule. Existing section padding and responsive column breakpoints remain in place; no editor behavior or persistence code changed.
 
 This correction was reviewed from source only. Local visual checks remain pending at desktop and narrow widths and increased zoom, including keyboard focus visibility, long LaTeX scrolling/resizing, and access to reviewed text and footer controls. No app, tests, type check, or build was run.
+
+The shared Resume heading, storage subtitle, and banner divider are hidden only while the master resume editor is present. The editor heading, Back/Save controls, Demo banner, Resume library header, and other page headers are unchanged. This is a source-only CSS change; local visual confirmation remains pending, and no app, tests, or build was run.
