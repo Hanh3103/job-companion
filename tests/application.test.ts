@@ -71,6 +71,7 @@ test('long fields are rejected without truncating', () => {
 });
 
 import './pipelineMigration.test';
+import './mergedSchemaMigration.test';
 
 import './demoMode.test';
 

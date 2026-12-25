@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { currentDatabaseVersion } from '../../infrastructure/database/openDatabase';
 
 const marker = 'Job Companion isolated demo profile v1';
 
@@ -82,7 +83,7 @@ export function configureDemoProfile(application: ProfileApplication): DemoProfi
 
 export function assertDemoDatabase(database: DatabaseSync, profile: DemoProfile): void {
   assertDemoProfile(profile);
-  if (database.prepare('PRAGMA user_version').get()?.user_version !== 7
+  if (database.prepare('PRAGMA user_version').get()?.user_version !== currentDatabaseVersion
     || database.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) {
     throw new Error('Demo operations require the current schema and enabled foreign keys.');
   }

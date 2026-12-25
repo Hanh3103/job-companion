@@ -2,6 +2,8 @@ import { migratePipelineStatuses } from './pipelineMigration';
 import { migrateResumeLibrary } from './resumeLibraryMigration';
 import { DatabaseSync } from 'node:sqlite';
 
+export const currentDatabaseVersion = 8;
+
 const versionTwoSchema = [
   'CREATE TABLE application_events (id TEXT PRIMARY KEY NOT NULL, application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, kind TEXT NOT NULL, summary TEXT NOT NULL, occurred_at TEXT NOT NULL)',
   'CREATE INDEX application_events_by_application ON application_events(application_id, occurred_at, id)',
@@ -16,12 +18,12 @@ const versionThreeSchema = [
   'CREATE TABLE cv_drafts (application_id TEXT PRIMARY KEY NOT NULL REFERENCES applications(id) ON DELETE CASCADE, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
 ];
 
-const versionSevenSchema = [
-  "CREATE TABLE interview_progress (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), status TEXT NOT NULL CHECK(status IN ('Not scheduled','Preparing','Coming up','Passed','Failed')), updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round))",
-  "CREATE TABLE interview_prep_notes (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), data TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round))",
-  "CREATE TABLE personal_questions (id TEXT PRIMARY KEY NOT NULL, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), prompt TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
-  'CREATE INDEX personal_questions_by_round ON personal_questions(round, created_at, id)',
-  "CREATE TABLE practice_answers (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, question_source, question_id))",
+const interviewSchema = [
+  "CREATE TABLE IF NOT EXISTS interview_progress (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), status TEXT NOT NULL CHECK(status IN ('Not scheduled','Preparing','Coming up','Passed','Failed')), updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round))",
+  "CREATE TABLE IF NOT EXISTS interview_prep_notes (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), data TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round))",
+  "CREATE TABLE IF NOT EXISTS personal_questions (id TEXT PRIMARY KEY NOT NULL, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), prompt TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  'CREATE INDEX IF NOT EXISTS personal_questions_by_round ON personal_questions(round, created_at, id)',
+  "CREATE TABLE IF NOT EXISTS practice_answers (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, question_source, question_id))",
 ];
 
 /** Each migration is atomic; status migration preserves application timestamps and history. */
@@ -31,7 +33,7 @@ export function openDatabase(filename: string): DatabaseSync {
     database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
     const row = database.prepare('PRAGMA user_version').get();
     let version = row?.user_version;
-    if (typeof version !== 'number' || version < 0 || version > 7) {
+    if (typeof version !== 'number' || version < 0 || version > currentDatabaseVersion) {
       throw new Error('Unsupported database version');
     }
     if (version < 2) {
@@ -87,20 +89,28 @@ export function openDatabase(filename: string): DatabaseSync {
         database.exec('COMMIT');
       } catch (error) { database.exec('ROLLBACK'); throw error; }
     }
-    if (version < 7) {
+    if (version < currentDatabaseVersion) {
       database.exec('BEGIN IMMEDIATE');
       try {
-        migrateResumeLibrary(database);
-        database.exec('PRAGMA user_version=7');
+        // Both pre-merge branches used version seven for different feature schemas.
+        const libraryTables = database.prepare(
+          "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('master_resumes','master_resume_files','application_master_resumes')",
+        ).all();
+        if (libraryTables.length === 0) {
+          migrateResumeLibrary(database);
+        } else if (libraryTables.length !== 3
+          || !database.prepare('PRAGMA table_info(resume_files)').all().some(column => column.name === 'version')) {
+          throw new Error('Incomplete resume library schema');
+        }
+        for (const statement of interviewSchema) {
+          database.exec(statement);
+        }
+        database.exec(`PRAGMA user_version=${currentDatabaseVersion}`);
         database.exec('COMMIT');
       } catch (error) {
         database.exec('ROLLBACK');
         throw error;
       }
-        for (const statement of versionSevenSchema) database.exec(statement);
-        database.exec('PRAGMA user_version=7');
-        database.exec('COMMIT');
-      } catch (error) { database.exec('ROLLBACK'); throw error; }
     }
     return database;
   } catch (error) {

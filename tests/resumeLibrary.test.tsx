@@ -40,7 +40,7 @@ function application(database: DatabaseSync) {
     .create({ ...emptyApplication(), company: 'Fictional Company', position: 'TypeScript Engineer', status: 'Resume' });
 }
 function downgradeToSix(database: DatabaseSync): void {
-  database.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=6');
+  database.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=6');
 }
 
 test('library contracts reject paths, unknown fields, oversized sources, and missing upload versions', () => {
@@ -148,7 +148,7 @@ test('stale versions cannot replace, delete, or copy a newer tailored file, even
   });
 });
 
-test('version-seven migration imports legacy text and file independently and reopens without duplicates', () => {
+test('merged-schema migration imports legacy text and file independently and reopens without duplicates', () => {
   fixture((database, filename) => {
     const app = application(database);
     const now = '2026-12-21T12:00:00.000Z';
@@ -160,7 +160,7 @@ test('version-seven migration imports legacy text and file independently and reo
     downgradeToSix(database);
     const migrated = openDatabase(filename);
     try {
-      assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, 7);
+      assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, 8);
       const library = listResumeLibrary(migrated);
       assert.equal(library.masters.length, 2);
       const text = library.masters.find(master => master.hasText)!;
@@ -177,7 +177,7 @@ test('version-seven migration imports legacy text and file independently and reo
   });
 });
 
-test('an invalid legacy import rolls back all schema-seven DDL and upload identity changes', () => {
+test('an invalid legacy import rolls back all merged-schema DDL and upload identity changes', () => {
   fixture((database, filename) => {
     database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'x'.repeat(60001), notes: '' }), '2026-12-21T12:00:00.000Z');
     downgradeToSix(database);

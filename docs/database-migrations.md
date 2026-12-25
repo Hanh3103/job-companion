@@ -43,3 +43,13 @@ All schema-seven DDL, upload-version backfill, independent legacy text/file impo
 Before local startup, fully close the app and make a consistent profile backup, including sidecars. Try isolated Demo mode first. Schema-six and older apps cannot open schema seven. Switching branches does not downgrade a database. Restore a matching pre-upgrade backup to return to an older app; never manually lower user_version or delete tables to bypass compatibility checks.
 
 No real/local database has been opened or migrated during this source-only change. Migration tests are source, not execution evidence.
+
+## Version eight, merged Resume library and Interview schemas
+
+The two pre-merge branches independently used version seven. One contains the Resume library tables and upload-version column; the other contains Interview progress, preparation notes, personal questions, and practice answers. Version eight completes both features in one transaction after the existing migrations through version six.
+
+An existing complete library is retained without rerunning its imports or changing master IDs, application links, file bytes, revisions, timestamps, or upload-version UUIDs. If the library is absent, the original library migration imports legacy text and files independently. An incomplete library schema fails without advancing the version. Interview tables and their index are created only if absent, preserving existing Interview records. Both features and user_version=8 commit together or roll back together. Reopening version eight does not repeat either migration.
+
+The demo database guard uses the same current-version constant as database startup. Demo reset clears both features inside the existing isolated-profile transaction. Older version-seven binaries cannot reopen version eight. Before first startup, close the app and make a consistent backup as described above; never lower user_version or delete tables to change branches.
+
+The added regression fixtures cover fresh databases, both version-seven histories, an already-combined version-seven database, reopen stability, rollback, incomplete schemas, and future-version rejection. No database, test, type check, build, or application was executed during this source-only repair.

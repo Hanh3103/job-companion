@@ -102,13 +102,12 @@ async function initializeApplication(): Promise<void> {
     const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service, stages);
     const removeDuplicates = registerResumeDuplicatesHandlers(database, isTrustedSender);
     const removePdfImport = registerResumeImportHandlers(isTrustedSender);
+    const removeInterviewPrep = registerInterviewPrepHandlers(database, isTrustedSender);
     removeHandlers = () => {
       removePdfFiles();
       removePdfImport();
       removeLibrary();
       removeDuplicates();
-    const removeInterviewPrep = registerInterviewPrepHandlers(database, isTrustedSender);
-    removeHandlers = () => {
       removeInterviewPrep();
       removeProgress();
       removeResumeFiles();
