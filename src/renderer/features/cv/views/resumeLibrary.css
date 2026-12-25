@@ -125,7 +125,17 @@ dialog:has(.duplicate-resume-dialog) { max-width: 760px; }
   background: var(--surface-container-low);
 }
 .duplicate-group-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gutter-sm); }
-.duplicate-group-confirm { display: inline-flex; align-items: center; gap: var(--gutter-sm); cursor: pointer; }
+.duplicate-resume-dialog .duplicate-group-confirm {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: flex-start;
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 24px;
+  gap: var(--gutter-sm);
+  cursor: pointer;
+}
+.duplicate-group-confirm > span { min-width: 0; line-height: 20px; }
 .duplicate-group-evidence,
 .duplicate-master-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gutter-sm); }
 .duplicate-master-list { display: grid; gap: var(--gutter-sm); margin: 0; padding: 0; list-style: none; }
@@ -143,6 +153,7 @@ dialog:has(.duplicate-resume-dialog) { max-width: 760px; }
 .duplicate-retain-group legend { padding: 0 var(--gutter-xs); font-weight: 600; }
 .duplicate-master-option {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: var(--gutter-sm);
   min-width: 0;
@@ -152,9 +163,21 @@ dialog:has(.duplicate-resume-dialog) { max-width: 760px; }
   background: var(--surface-container-lowest);
   cursor: pointer;
 }
+/* Override shared full-width text-field sizing without replacing native controls. */
 .duplicate-resume-dialog input[type="checkbox"],
-.duplicate-resume-dialog input[type="radio"] { width: auto; flex-shrink: 0; }
-.duplicate-master-option input { margin-top: 3px; }
+.duplicate-resume-dialog input[type="radio"] {
+  box-sizing: border-box;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.duplicate-resume-dialog input:disabled,
+.duplicate-resume-dialog label:has(input:disabled) { cursor: not-allowed; }
 .duplicate-master-option .duplicate-master-details { flex: 1; }
 .duplicate-confirm-group {
   display: grid;

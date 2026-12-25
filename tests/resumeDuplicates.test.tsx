@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -575,4 +575,35 @@ test('resume library header exposes Detect duplicates beside Refresh library and
   assert.ok(markup.includes('Add master resume'));
   assert.ok(markup.indexOf('Refresh library') < markup.indexOf('Detect duplicates'));
   assert.ok(markup.indexOf('Detect duplicates') < markup.indexOf('Add master resume'));
+});
+
+test('duplicate selection controls retain horizontal labels and native control dimensions', () => {
+  // Source-level guard only; actual CSS cascade, focus, and pointer behavior need Electron verification.
+  const css = readFileSync(path.join(process.cwd(), 'src/renderer/features/cv/views/resumeLibrary.css'), 'utf8');
+  const confirm = css.match(/\.duplicate-resume-dialog \.duplicate-group-confirm\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(confirm, /flex-direction:\s*row\s*;/);
+  assert.match(confirm, /align-items:\s*flex-start\s*;/);
+  assert.match(confirm, /min-height:\s*24px\s*;/);
+  const retain = css.match(/\.duplicate-master-option\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(retain, /flex-direction:\s*row\s*;/);
+  const controls = css.match(/\.duplicate-resume-dialog input\[type="checkbox"\],\s*\.duplicate-resume-dialog input\[type="radio"\]\s*\{([^}]+)\}/)?.[1] ?? '';
+  for (const rule of [/width:\s*18px\s*;/, /height:\s*18px\s*;/, /flex:\s*0 0 18px\s*;/, /padding:\s*0\s*;/]) assert.match(controls, rule);
+});
+
+test('group checkboxes stay inside clickable labels and only selected groups enable confirmation', () => {
+  const first: DuplicateGroupReview = {
+    key: 'checkbox-one', evidence: ['pdf'], masters: [summary(), summary()], confirmed: false, retainedId: null,
+  };
+  const second: DuplicateGroupReview = {
+    key: 'checkbox-two', evidence: ['text'], masters: [summary(), summary()], confirmed: false, retainedId: null,
+  };
+  const initial = renderToStaticMarkup(<ResumeDuplicateDialog presenter={fakePresenter({ groups: [first, second] })} />);
+  assert.match(initial, /<label class="duplicate-group-confirm"><input type="checkbox"\/><span>Confirm duplicate group 1 \(2 masters\)<\/span><\/label>/);
+  assert.match(initial, /<label class="duplicate-group-confirm"><input type="checkbox"\/><span>Confirm duplicate group 2 \(2 masters\)<\/span><\/label>/);
+  assert.match(initial, /<button[^>]*disabled=""[^>]*>Confirm selected groups<\/button>/);
+  const selected = renderToStaticMarkup(<ResumeDuplicateDialog presenter={fakePresenter({ groups: [{ ...first, confirmed: true }, second] })} />);
+  assert.equal((selected.match(/checked=""/g) ?? []).length, 1);
+  assert.doesNotMatch(selected, /<button[^>]*disabled=""[^>]*>Confirm selected groups<\/button>/);
+  const disabled = renderToStaticMarkup(<ResumeDuplicateDialog presenter={fakePresenter({ groups: [first, second], isBusy: true })} />);
+  assert.equal((disabled.match(/type="checkbox" disabled=""/g) ?? []).length, 2);
 });
