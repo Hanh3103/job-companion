@@ -147,9 +147,26 @@ dialog:has(.duplicate-resume-dialog) { max-width: 760px; }
   background: var(--surface-container-lowest);
 }
 .duplicate-master-details { display: grid; gap: var(--gutter-xs); min-width: 0; }
+.duplicate-master-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gutter-sm);
+  min-width: 0;
+}
 .duplicate-master-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gutter-sm); }
+.duplicate-master-heading > .duplicate-master-title { flex: 1 1 180px; min-width: 0; }
 .duplicate-master-meta { font-size: 12px; line-height: 1.5; color: var(--on-surface-variant); overflow-wrap: anywhere; }
-.duplicate-usage { font-size: 12px; color: var(--on-surface-variant); }
+.duplicate-usage {
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+  text-align: end;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--on-surface-variant);
+}
 .duplicate-retain-group legend { padding: 0 var(--gutter-xs); font-weight: 600; }
 .duplicate-master-option {
   display: flex;

@@ -607,3 +607,39 @@ test('group checkboxes stay inside clickable labels and only selected groups ena
   const disabled = renderToStaticMarkup(<ResumeDuplicateDialog presenter={fakePresenter({ groups: [first, second], isBusy: true })} />);
   assert.equal((disabled.match(/type="checkbox" disabled=""/g) ?? []).length, 2);
 });
+
+test('duplicate-master usage sits in the heading before metadata in results and retained selection', () => {
+  const zero = summary({ title: 'Unused fictional master', usageCount: 0 });
+  const one = summary({ title: 'Used fictional master', usageCount: 1 });
+  const group: DuplicateGroupReview = {
+    key: 'usage-position', evidence: ['pdf'], masters: [zero, one], confirmed: true, retainedId: one.id,
+  };
+  for (const step of ['results', 'retained'] as const) {
+    const markup = renderToStaticMarkup(<ResumeDuplicateDialog presenter={fakePresenter({ step, groups: [group] })} />);
+    const details = markup.split('<span class="duplicate-master-details">').slice(1);
+    assert.equal(details.length, 2);
+    for (const row of details) {
+      const heading = row.indexOf('<span class="duplicate-master-heading">');
+      const usage = row.indexOf('<span class="duplicate-usage">');
+      const metadata = row.indexOf('<span class="duplicate-master-meta">');
+      const pills = row.indexOf('<span class="duplicate-master-pills">');
+      assert.ok(heading >= 0 && heading < usage && usage < metadata && metadata < pills);
+      assert.equal((row.match(/class="duplicate-usage"/g) ?? []).length, 1);
+    }
+    assert.ok(markup.includes('Used in 0 apps'));
+    assert.ok(markup.includes('Used in 1 app'));
+  }
+});
+
+test('duplicate-master heading keeps usage trailing and permits wrapping on narrow screens', () => {
+  // Source-level guard, not a computed layout or visual test.
+  const css = readFileSync(path.join(process.cwd(), 'src/renderer/features/cv/views/resumeLibrary.css'), 'utf8');
+  const heading = css.match(/\.duplicate-master-heading\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(heading, /display:\s*flex\s*;/);
+  assert.match(heading, /flex-wrap:\s*wrap\s*;/);
+  assert.match(heading, /justify-content:\s*space-between\s*;/);
+  const usage = css.match(/\.duplicate-usage\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(usage, /margin-inline-start:\s*auto\s*;/);
+  assert.match(usage, /text-align:\s*end\s*;/);
+  assert.match(usage, /max-width:\s*100%\s*;/);
+});

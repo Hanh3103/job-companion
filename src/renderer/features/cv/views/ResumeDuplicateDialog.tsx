@@ -21,10 +21,15 @@ function formatUpdatedDate(value: string): string {
 function DuplicateMasterDetails({ master }: { master: DuplicateMasterSummary }): JSX.Element {
   return (
     <span className="duplicate-master-details">
-      <span className="duplicate-master-title">
-        <strong>{master.title}</strong>
-        <span className={'resume-source-pill' + (master.archived ? ' is-neutral' : '')}>
-          {master.archived ? 'Archived' : 'Active'}
+      <span className="duplicate-master-heading">
+        <span className="duplicate-master-title">
+          <strong>{master.title}</strong>
+          <span className={'resume-source-pill' + (master.archived ? ' is-neutral' : '')}>
+            {master.archived ? 'Archived' : 'Active'}
+          </span>
+        </span>
+        <span className="duplicate-usage">
+          Used in {master.usageCount} {master.usageCount === 1 ? 'app' : 'apps'}
         </span>
       </span>
       <span className="duplicate-master-meta">Updated {formatUpdatedDate(master.updatedAt)}</span>
@@ -37,9 +42,6 @@ function DuplicateMasterDetails({ master }: { master: DuplicateMasterSummary }):
         </span>
         <span className={'resume-source-pill' + (master.hasText ? '' : ' is-neutral')}>
           {master.hasText ? 'Reviewed text available' : 'No reviewed text'}
-        </span>
-        <span className="duplicate-usage">
-          Used in {master.usageCount} {master.usageCount === 1 ? 'app' : 'apps'}
         </span>
       </span>
     </span>
