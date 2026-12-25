@@ -243,3 +243,23 @@ test('recording an applied date checks the current upload inside the application
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM application_events WHERE application_id=?').get(app.id)?.count, events.length + 1);
   });
 });
+
+test('master library rows place usage before Open PDF, Edit, and removal actions', () => {
+  const now = '2026-12-25T01:00:00.000Z';
+  for (const usageCount of [0, 1, 2]) {
+    const master = {
+      id: randomUUID(), revision: 1, title: 'Fictional ordering fixture', focus: '', hasLatex: false,
+      hasText: true, archived: false, file: { name: 'fictional.pdf', size: 2048, updatedAt: now },
+      usageCount, createdAt: now, updatedAt: now,
+    };
+    const markup = renderToStaticMarkup(<MasterResumeRow master={master} disabled={false}
+      onEdit={() => undefined} onRemove={() => undefined} onRestore={() => undefined} onOpen={() => undefined} />);
+    const actions = markup.slice(markup.indexOf('<div class="resume-library-actions">'));
+    const usage = actions.indexOf(`Used in ${usageCount} ${usageCount === 1 ? 'app' : 'apps'}`);
+    const open = actions.indexOf('>Open PDF</button>');
+    const edit = actions.indexOf('aria-label="Edit ');
+    const removal = actions.indexOf(usageCount ? 'aria-label="Archive ' : 'aria-label="Delete ');
+    assert.ok(usage >= 0 && usage < open && open < edit && edit < removal);
+    assert.match(actions, /^<div class="resume-library-actions"><span>Used in /);
+  }
+});

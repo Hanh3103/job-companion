@@ -23,8 +23,8 @@ export function MasterResumeRow({ master, disabled, onEdit, onRemove, onRestore,
       <div className="resume-library-line"><span className={'resume-source-pill' + (master.hasLatex ? '' : ' is-neutral')}>{master.hasLatex ? 'LaTeX saved' : 'No LaTeX'}</span><span className={'resume-source-pill' + (master.hasText ? '' : ' is-neutral')}>{master.hasText ? 'Reviewed text available' : 'Reviewed text needed for fit'}</span></div>
     </div>
     <div className="resume-library-actions">
-      {master.file && /\.pdf$/i.test(master.file.name) && onOpen && <button type="button" className="secondary" disabled={disabled} onClick={onOpen} aria-label={'Open PDF for ' + master.title}>Open PDF</button>}
       <span>Used in {master.usageCount} {master.usageCount === 1 ? 'app' : 'apps'}</span>
+      {master.file && /\.pdf$/i.test(master.file.name) && onOpen && <button type="button" className="secondary" disabled={disabled} onClick={onOpen} aria-label={'Open PDF for ' + master.title}>Open PDF</button>}
       <button type="button" className="secondary" disabled={disabled} onClick={onEdit} aria-label={'Edit ' + master.title}><Icon name="edit" />Edit</button>
       {master.archived && <button type="button" className="secondary" disabled={disabled} onClick={onRestore} aria-label={'Restore ' + master.title}><Icon name="replace" />Restore</button>}
       {(!master.archived || master.usageCount === 0) && <button type="button" className="secondary danger" disabled={disabled} onClick={onRemove} aria-label={(master.usageCount > 0 ? 'Archive ' : 'Delete ') + master.title}><Icon name="trash" />{master.usageCount > 0 ? 'Archive' : 'Remove'}</button>}
