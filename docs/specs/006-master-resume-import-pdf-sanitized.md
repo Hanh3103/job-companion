@@ -80,3 +80,38 @@ This feature performs **no network calls**, uses **no AI providers or keys**, an
 - Apply NFKC and invisible-character normalization, then labeled email, URL/domain, high-confidence address, explicit ID/SSN, and phone-run redaction. Contact details split into contiguous PDF glyph runs are joined before scrubbing. Counts are returned without raw matches. Heuristics intentionally favor privacy over preserving ambiguous numeric contact runs; names and locale/obfuscation variants can remain. User review is mandatory.
 - Confirm before replacing nonempty reviewed text. Return only schema-validated sanitized draft text/counts/warnings to the originating editor operation. Cancel, errors, reload, or stale editor identity keep current values unchanged. Only an explicit existing Save persists the master.
 - No schema change is needed. See [verification evidence](../verification/spec-006.md) for unexecuted checks and dependency-lock completion.
+
+## Master-resume duplicate detection and cleanup (Dec 24, 2026)
+
+### Behavior
+
+The Resume library header provides **Detect duplicates** beside **Refresh library** and **Add master resume**. Detection is read-only, includes active and archived masters, and runs entirely in the main process. No schema migration is added for v1.
+
+- **PDF evidence:** a master with a `.pdf` attachment participates when its stored `master_resume_files.content` is nonempty. The main process computes SHA-256 of the exact stored bytes transiently with `node:crypto` and compares hashes in memory only.
+- **Reviewed-text evidence:** reviewed `text` is normalized in the main process with Unicode NFKC, `\r\n`/`\r` to `\n` normalization, trim, and collapse of whitespace runs to one space. Normalized text shorter than 40 Unicode code points, including blank text, is ignored. Eligible normalized text is compared by transient SHA-256 in memory.
+- **No metadata proof:** titles, filenames alone, or matching filename plus byte size never create a duplicate group. Metadata matching remains only the existing upload-collision warning in SPEC-008.
+- **Connected groups:** masters joined through either PDF or reviewed-text evidence are emitted as one group, with labels showing which evidence applies. Groups list each master's title, active/archived state, updated date, PDF metadata when present, reviewed-text and LaTeX availability, and actual usage count from `application_master_resumes`.
+
+The modal flow is staged and requires explicit review at each step:
+
+1. Results list duplicate groups and let the user confirm one or more groups.
+2. For each confirmed group, the user chooses exactly one retained master.
+3. A final confirmation lists the retained master and every duplicate to be deleted, with warnings. Only after this confirmation does deletion execute.
+
+### Cleanup policy and safety
+
+- Only **unused non-retained duplicates** (`usageCount === 0` in rendered results and no current `application_master_resumes` row at deletion time) are deleted. Retained masters are never updated: title, focus, reviewed text, notes, LaTeX, PDF bytes, archive state, revision, and application links stay unchanged.
+- A non-retained duplicate used by any application is blocked in the UI and rechecked in main. The user must select the in-use master as the group's retained master (if all other non-retained duplicates are unused) or remove application links first. There is no automatic link reassignment, archiving, merging, or metadata consolidation.
+- The final confirmation warns when the retained master is archived (it stays archived and no links move to it) and when a duplicate being deleted has reviewed text, notes, or LaTeX that the retained master lacks or has different trimmed content for. Warnings do not block deletion; they make potential source loss explicit.
+- Cleanup runs inside a SQLite savepoint. Inside the transaction main re-runs duplicate detection and requires the submitted member IDs and revisions to match a current duplicate group exactly, then verifies every non-retained member has no `application_master_resumes` link before deleting any row. Slack/stale revisions, changed grouping, newly added members, or a newly linked duplicate reject the request and roll back all deletions (including their cascaded `master_resume_files` rows).
+- If deletion fails or is rejected, the renderer shows the error, refreshes the library, and re-runs detection. If refreshing detection itself fails, the stale review is cleared and the dialog requires retrying detection before another deletion attempt. After a committed deletion, the renderer refreshes the library and reports the deleted count.
+
+### IPC, privacy, and decisions
+
+- New channels `resume-duplicates:scan` and `resume-duplicates:delete-unused` use strict Zod schemas, UUID-validated identities/revisions, trusted sender/frame checks through the existing handler wrapper, and a frozen narrow preload bridge. No renderer-supplied paths or binary data are accepted.
+- Scan output contains only metadata needed by the results and warnings. It never includes stored PDF bytes, file system paths, hashes, raw reviewed text, notes, or LaTeX. Per-group opaque equality class integers (`textClass`, `notesClass`, `latexClass`) are local to one duplicate group and allow the renderer to show content-loss warnings without receiving source content or a cross-group fingerprint.
+- No new dependency, network destination, background worker, logging of resume contents, or database migration is introduced. SHA-256 uses the built-in `node:crypto`; all file access remains bounded to stored database content already owned by main.
+
+### Verification
+
+Authored tests cover contract rejection (paths, unknown fields, duplicate members, overlapping groups, invalid retained IDs), reviewed-text normalization and minimum length, PDF/text grouping, metadata-only and short-text non-grouping, transient-only hashing with no content/hash leakage in output, connected-group merging, unused-only deletion, retention preservation, in-use blocking and retained-selection resolution, stale revision/group rejection, rollback of earlier deletions and cascaded PDF rows, warning calculations, dialog step content, and the library header button. See [verification evidence](../verification/spec-006.md) for actual command results and remaining manual/runtime checks.

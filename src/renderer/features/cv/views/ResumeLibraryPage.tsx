@@ -6,6 +6,7 @@ import type { ActivityGuard } from '../../activity/presenters/useActivityPresent
 import { useResumeLibraryPresenter } from '../presenters/useResumeLibraryPresenter';
 import { MasterResumeEditor } from './MasterResumeEditor';
 import { LibraryPdfConflictDialog } from './LibraryPdfConflictDialog';
+import { ResumeDuplicateDialog } from './ResumeDuplicateDialog';
 import { fileDescription } from '../models/resumeLibraryPresentation';
 import './resumeLibrary.css';
 
@@ -70,7 +71,7 @@ export function ResumeLibraryPage({ isDisabled, onGuardChange }: {
     {presenter.editor ? <MasterResumeEditor presenter={presenter} disabled={disabled} headingRef={heading} /> : <>
       <header className="resume-library-heading">
         <div><div className="resume-library-line"><h2 ref={heading} tabIndex={-1}>Resume library</h2><span className="resume-source-pill">{active.length} master · {presenter.snapshot.tailored.length} tailored</span></div><p>Manage reusable master resumes and application-specific uploads, stored locally. Open PDF sends an original, unsanitized temporary copy to your default viewer outside the app. Copies are removed when the app closes when possible.</p></div>
-        <div className="resume-library-actions"><button type="button" className="secondary" disabled={disabled} onClick={presenter.refreshLibrary}><Icon name="replace" />Refresh library</button><button type="button" disabled={disabled || Boolean(presenter.loadError)} onClick={presenter.add}><Icon name="upload" />Add master resume</button></div>
+        <div className="resume-library-actions"><button type="button" className="secondary" disabled={disabled} onClick={presenter.refreshLibrary}><Icon name="replace" />Refresh library</button><button type="button" className="secondary" disabled={disabled} onClick={presenter.detectDuplicates}><Icon name="duplicate" />Detect duplicates</button><button type="button" disabled={disabled || Boolean(presenter.loadError)} onClick={presenter.add}><Icon name="upload" />Add master resume</button></div>
       </header>
       <section className="resume-library-section" aria-labelledby="master-library-heading">
         <header><h3 id="master-library-heading"><Icon name="folder" />Saved master resumes <span className="resume-source-pill">{active.length}</span></h3></header>
@@ -90,5 +91,6 @@ export function ResumeLibraryPage({ isDisabled, onGuardChange }: {
       {presenter.error && <p className="alert" role="alert">{presenter.error}</p>}
       <div className="actions">{presenter.error && !presenter.editor && <button type="button" className="secondary" disabled={presenter.isBusy} onClick={presenter.refreshLibrary}>Refresh library</button>}<button type="button" className="secondary" disabled={presenter.isBusy} onClick={presenter.cancelConfirmation}>Keep unchanged</button><button type="button" className="danger" disabled={presenter.isBusy} onClick={presenter.confirmation.execute}>{presenter.isBusy ? 'Saving…' : presenter.confirmation.label}</button></div>
     </Modal>}
+    {presenter.duplicates.isOpen && <ResumeDuplicateDialog presenter={presenter.duplicates} />}
   </div>;
 }

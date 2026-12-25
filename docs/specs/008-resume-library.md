@@ -12,6 +12,7 @@ Make the sidebar Resume page a local library of reusable masters and application
 
 - Show active master resumes with title, focus/version note, actual file metadata, source availability, updated date, and usage count derived from saved application links. Source-only entries must not fabricate a filename or size.
 - Show each application's current tailored upload with its real position, company, stage badge/color, size, and upload date. This is not a version history; replacing the application's file replaces this listing.
+- Provide **Detect duplicates** in the library header for read-only master duplicate detection (exact PDF content or normalized reviewed text, including archived masters) and confirmed deletion of unused non-retained duplicates. See SPEC-006 for grouping, inactive-link blocking, warnings, and transactional cleanup rules.
 - Provide Add master, Edit, Copy to Master, and confirmed removal. Copy creates an independent master file and leaves the application's file, text draft, applied date, and tracking statuses unchanged.
 - Archive linked masters instead of deleting them. Archived masters remain visible in a separate section, retain existing links, and cannot be newly selected. Allow restoring them. Delete an unused master only with confirmation; reject deletion if it acquired a link meanwhile.
 - Removing a tailored upload requires confirmation and leaves the application, draft, recorded applied date, and manual tracking statuses unchanged. Removing or replacing a file must not silently remove a newer upload.

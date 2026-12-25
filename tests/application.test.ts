@@ -82,3 +82,4 @@ import './resumeLibrary.test';
 
 import './resumeImport.test';
 import './libraryPdfFiles.test';
+import './resumeDuplicates.test';

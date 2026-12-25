@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import { createApplicationWindow } from './createApplicationWindow';
 import { registerApplicationHandlers } from './features/applications/applicationHandlers';
+import { registerResumeDuplicatesHandlers } from './features/cv/resumeDuplicatesHandlers';
 import { ApplicationService } from './features/applications/applicationService';
 import { SqliteApplicationRepository } from './features/applications/sqliteApplicationRepository';
 import { openDatabase } from './infrastructure/database/openDatabase';
@@ -98,11 +99,13 @@ async function initializeApplication(): Promise<void> {
     const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender, stages);
     const removeProgress = registerResumeProgressHandlers(database, isTrustedSender);
     const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service, stages);
+    const removeDuplicates = registerResumeDuplicatesHandlers(database, isTrustedSender);
     const removePdfImport = registerResumeImportHandlers(isTrustedSender);
     removeHandlers = () => {
       removePdfFiles();
       removePdfImport();
       removeLibrary();
+      removeDuplicates();
       removeProgress();
       removeResumeFiles();
       removeCv();

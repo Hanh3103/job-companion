@@ -11,8 +11,11 @@ import {
   type StagedMasterFile, type TailoredSummary,
 } from '../../../../shared/contracts/resumeLibrary';
 import type { ResumeFile } from '../../../../shared/contracts/resumeFiles';
+import type { ResumeDuplicatesApi } from '../../../../shared/contracts/resumeDuplicates';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { resumeLibraryClient } from '../resumeLibraryClient';
+import { resumeDuplicatesClient } from '../resumeDuplicatesClient';
+import { useResumeDuplicatesPresenter } from './useResumeDuplicatesPresenter';
 
 export interface MasterEditorState {
   operationId: string;
@@ -42,6 +45,7 @@ export function useResumeLibraryPresenter(
   client: ResumeLibraryApi = resumeLibraryClient,
   importer: ResumeImportApi = resumeImportClient,
   pdfFiles: LibraryPdfFilesApi = libraryPdfFilesClient,
+  duplicatesClient: ResumeDuplicatesApi = resumeDuplicatesClient,
 ) {
   const [snapshot, setSnapshot] = useState<ResumeLibrarySnapshot>({ masters: [], tailored: [] });
   const [editor, setEditor] = useState<MasterEditorState | null>(null);
@@ -64,11 +68,18 @@ export function useResumeLibraryPresenter(
   const token = useRef<string | null>(null);
   const attempts = useRef<Array<Pick<SaveMasterRequest, 'id' | 'operationId' | 'file'>>>([]);
   const copyIdentity = useRef<{ key: string; id: string } | null>(null);
+  const duplicates = useResumeDuplicatesPresenter({
+    onDeleted: result => {
+      setNotice(`Deleted ${result.deletedCount} unused duplicate ${result.deletedCount === 1 ? 'master' : 'masters'}. Retained masters and application links were unchanged.`);
+    },
+    onRefreshLibrary: refresh,
+  }, duplicatesClient);
   const isDirty = masterEditorIsDirty(editor, unconfirmed);
+  const libraryBusy = isBusy || duplicates.isBusy;
 
   useLayoutEffect(() => {
-    onGuardChange({ isBusy: isBusy || isLoading || Boolean(pendingPdf), isDirty });
-  }, [isBusy, isLoading, isDirty, pendingPdf, onGuardChange]);
+    onGuardChange({ isBusy: libraryBusy || isLoading || Boolean(pendingPdf), isDirty });
+  }, [libraryBusy, isLoading, isDirty, pendingPdf, onGuardChange]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -422,13 +433,20 @@ export function useResumeLibraryPresenter(
     }, 'Copied to Master. The application upload is unchanged. Add reviewed text before assessing fit.');
   }
   return {
-    snapshot, editor, confirmation, isLoading, isBusy: isBusy || Boolean(pendingPdf), isDirty, loadError, error, notice,
+    snapshot, editor, confirmation, isLoading, isBusy: libraryBusy || Boolean(pendingPdf), isDirty, loadError, error, notice,
     pendingPdf, acceptPdf, replacedPdf, cancelPendingPdf, openPdf, openEditorPdf,
     currentFileOwner: editor?.revision ? { kind: 'master' as const, id: editor.id, revision: editor.revision } : null,
     refresh, add, edit, back, change, clearSource, choosePdf, clearPdf, save, copyLatex, checkSaved,
     importPdf, isImportingPdf,
     canCheckSaved: unconfirmed && attempts.current.some(attempt => attempt.id === editor?.id),
-    refreshLibrary: () => { if (!locked.current) { setConfirmation(null); setError(''); void refresh(); } },
+    refreshLibrary: () => { if (!locked.current && !duplicates.isBusy) { setConfirmation(null); setError(''); void refresh(); } },
+    duplicates,
+    detectDuplicates: () => {
+      if (locked.current || isLoading || duplicates.isBusy) return;
+      setError('');
+      setNotice('');
+      void duplicates.open();
+    },
     requestRemoveMaster, requestRemoveTailored, copyTailored,
     restore: (master: MasterSummary) => { void mutate(() => client.restore({ id: master.id, revision: master.revision }), 'Master restored.'); },
     cancelConfirmation: () => { if (!locked.current) { setConfirmation(null); setError(''); } },

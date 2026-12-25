@@ -36,3 +36,14 @@ The manifest declares pdfjs-dist 6.5.438. The lockfile was deliberately not gene
 8. Verify clean-install and Windows packaged worker/dependency resolution before restoring any distribution workflow. A Node worker thread is not an OS sandbox. This source-only change does not certify dependency or application security.
 
 The master editor source order is now LaTeX source, PDF extraction (renamed from Reviewed text for fit assessment), then PDF file. The first two sections share the existing responsive grid; the attachment section follows below. DOM and keyboard reading order match the visual order. Import, redaction, storage, Save, and attachment behavior are unchanged. This layout-only adjustment was not executed or rendered locally.
+
+## Automated verification update — Dec 24, 2026
+
+Executed in the local project workspace with Node `v24.18.0`:
+
+- `cmd /c "npm run typecheck"` — passed.
+- `cmd /c "npm test"` — passed: 141 tests passed, 1 skipped, 0 failed. This includes the new duplicate detection/cleanup suite.
+- `cmd /c "npm run build"` — passed: typecheck, renderer Vite bundle, main bundle, preload bundle, and separate ESM PDF import worker bundle completed.
+- `pdfjs-dist` `6.5.438` resolves from `node_modules/pdfjs-dist`. The working tree still has a pre-existing uncommitted `package-lock.json` modification from dependency resolution; it was preserved and not regenerated during this verification. A fresh dependency audit and review of lockfile provenance remain pending, so this does not claim dependency vulnerability clearance.
+
+Still unverified by execution: interactive Electron UI behavior, native picker flows, PDF worker runtime/extraction against real files, duplicate-dialog keyboard/focus behavior, savepoint rollback through the live IPC transport, packaged Windows behavior, and network/log inspection during a manual session. Automated duplicate tests and static rendering do not replace those runtime checks.
