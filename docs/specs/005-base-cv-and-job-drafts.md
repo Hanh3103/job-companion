@@ -12,7 +12,7 @@ Allow job seekers to store their resume (base CV) text locally, and continue fro
 
 ## Scope
 
-### Resume (base CV)
+### Resume
 
 - Provide a **Resume** destination in the main sidebar alongside **Dashboard** and **Pipeline**.
 - Store one local resume profile containing:

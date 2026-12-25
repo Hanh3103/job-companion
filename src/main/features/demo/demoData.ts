@@ -61,12 +61,21 @@ export function initializeDemoData(
       || database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM resume_progress').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM master_resumes').get()?.count !== 0)) {
+      || database.prepare('SELECT COUNT(*) AS count FROM interview_progress').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM interview_prep_notes').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM personal_questions').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM practice_answers').get()?.count !== 0)) {
       throw new Error('Unrecognized demo data. Explicitly reset this isolated profile to replace it.');
     }
     if (options.reset) {
       // This connection was verified against the marked demo profile, never a renderer-supplied path.
       // Foreign keys remove demo events, entries, interviews, and resume drafts together.
       database.exec('DELETE FROM applications; DELETE FROM master_resumes; DELETE FROM base_cv; DELETE FROM resume_files; DELETE FROM demo_metadata;');
+      database.exec(
+        'DELETE FROM practice_answers; DELETE FROM interview_prep_notes; DELETE FROM interview_progress; ' +
+        'DELETE FROM personal_questions; DELETE FROM applications; DELETE FROM base_cv; ' +
+        'DELETE FROM resume_files; DELETE FROM demo_metadata;',
+      );
     }
     definitions.forEach(([status, interviewStage, position, company, location, workMode, locationCategory, due], index) => {
       const application = applications.create({
@@ -99,7 +108,7 @@ export function initializeDemoData(
         activity.createInterview(application.id, {
           title: '[Demo] ' + interviewStage + ' interview',
           localDate: calendarDay(now, index - 2), localTime: '10:00',
-          timeZone: 'UTC', utcOffset: '+00:00', status: 'scheduled',
+          timeZone: 'UTC', utcOffset: '+00:00', status: 'scheduled', round: interviewStage,
           notes: 'Fictional interview, explicitly scheduled at 10:00 UTC.',
         });
       }

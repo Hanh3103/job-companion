@@ -65,6 +65,7 @@ test('version four upgrade preserves application, event, and master text data', 
     const eventsBefore = db.prepare('SELECT * FROM application_events').all();
     const baseBefore = db.prepare('SELECT * FROM base_cv').all();
     db.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=4');
+    db.exec('DROP TABLE resume_progress; DROP TABLE resume_files; DROP TABLE interview_progress; DROP TABLE interview_prep_notes; DROP TABLE personal_questions; DROP TABLE practice_answers; PRAGMA user_version=4');
     const upgraded = openDatabase(filename);
     try {
       assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, 7);

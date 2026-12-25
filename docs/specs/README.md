@@ -10,5 +10,6 @@
 | [SPEC-006](006-master-resume-import-pdf-sanitized.md) | Import master resume from PDF (PII-scrubbed, offline); LaTeX via copy-paste only; duplicate master detection and unused-duplicate cleanup | Source implemented; automated typecheck/tests/build passed; dependency audit and manual/local runtime verification pending |
 | [SPEC-007](007-resume-stage-application-details.md) | Resume-stage details, local resume files, saved step statuses, tailoring workspace, and recording applied dates | Source implemented; local verification pending |
 | [SPEC-008](008-resume-library.md) | Resume library, PDF/LaTeX master editor, reviewed text, safe reuse/removal, and application master selection | Source implemented; local verification pending |
+| [SPEC-009](009-interview-application-progress.md) | Interview-stage progress, per-round preparation notes, local mock-interview practice, and saved-fact job details | Proposed (not implemented) |
 
-The [design-reference contract](../../design/SPEC-002-003.md) explains how the supplied dashboard/pipeline and application-detail references map to these specs. Mock-interview workflows remain separate future work.
+The [design-reference contract](../../design/SPEC-002-003.md) explains how the supplied dashboard/pipeline and application-detail references map to these specs. SPEC-009 proposes the Interview-stage progress and mock-preparation workflow.

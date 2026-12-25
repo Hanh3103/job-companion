@@ -16,6 +16,14 @@ const versionThreeSchema = [
   'CREATE TABLE cv_drafts (application_id TEXT PRIMARY KEY NOT NULL REFERENCES applications(id) ON DELETE CASCADE, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
 ];
 
+const versionSevenSchema = [
+  "CREATE TABLE interview_progress (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), status TEXT NOT NULL CHECK(status IN ('Not scheduled','Preparing','Coming up','Passed','Failed')), updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round))",
+  "CREATE TABLE interview_prep_notes (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), data TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round))",
+  "CREATE TABLE personal_questions (id TEXT PRIMARY KEY NOT NULL, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), prompt TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  'CREATE INDEX personal_questions_by_round ON personal_questions(round, created_at, id)',
+  "CREATE TABLE practice_answers (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, question_source, question_id))",
+];
+
 /** Each migration is atomic; status migration preserves application timestamps and history. */
 export function openDatabase(filename: string): DatabaseSync {
   const database = new DatabaseSync(filename);
@@ -89,6 +97,10 @@ export function openDatabase(filename: string): DatabaseSync {
         database.exec('ROLLBACK');
         throw error;
       }
+        for (const statement of versionSevenSchema) database.exec(statement);
+        database.exec('PRAGMA user_version=7');
+        database.exec('COMMIT');
+      } catch (error) { database.exec('ROLLBACK'); throw error; }
     }
     return database;
   } catch (error) {

@@ -4,6 +4,7 @@ import { createResumeImportBridge } from './resumeImportBridge';
 import { createResumeLibraryBridge } from './resumeLibraryBridge';
 import { createResumeProgressBridge } from './resumeProgressBridge';
 import { createResumeFilesBridge } from './resumeFilesBridge';
+import { createInterviewPrepBridge } from './interviewPrepBridge';
 import { demoRendererFlag } from '../shared/contracts/demoMode';
 import { contextBridge } from 'electron';
 import { createApplicationBridge } from './applicationBridge';
@@ -25,3 +26,4 @@ contextBridge.exposeInMainWorld('resumeLibrary', Object.freeze(createResumeLibra
 contextBridge.exposeInMainWorld('resumeImport', Object.freeze(createResumeImportBridge()));
 contextBridge.exposeInMainWorld('libraryPdfFiles', Object.freeze(createLibraryPdfFilesBridge()));
 contextBridge.exposeInMainWorld('resumeDuplicates', Object.freeze(createResumeDuplicatesBridge()));
+contextBridge.exposeInMainWorld('interviewPrep', Object.freeze(createInterviewPrepBridge()));

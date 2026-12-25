@@ -22,7 +22,7 @@ npm.cmd run build
 
 Stop on a failing command and inspect the output; do not use --force. Review package.json and package-lock.json, confirm the unwanted chain is gone with npm ls tar, then commit the refreshed package-lock.json. A missing lockfile intentionally fails the CI check. npm ci will not repair a mismatched lockfile.
 
-Installation, tests, build, audit, Electron launch, and packaged Windows checks were NOT run as part of this change. CI runs only for pull requests or manual dispatch; it was not started by committing these files. Review GitHub Actions billing/allowances before running it. The workflow builds source only and does not download an Electron binary through its install script or test the desktop runtime.
+Installation, tests, build, audit, Electron launch, and packaged Windows checks were NOT run as part of this change. The build-and-test workflow runs only for pull requests or manual dispatch; the security workflow additionally runs on pushes to `main`, pull requests, a weekly schedule, and manual dispatch. Neither was started by committing these files. Review GitHub Actions billing/allowances before running them. The build workflow builds source only and does not download an Electron binary through its install script or test the desktop runtime.
 
 ## Dependency installation scripts
 

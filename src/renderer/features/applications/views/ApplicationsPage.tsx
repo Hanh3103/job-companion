@@ -1,7 +1,8 @@
 import { Icon } from '../../../components/ui/Icon';
 import { ResumeStageDetails } from '../../cv/views/ResumeStageDetails';
 import { DemoBanner } from '../../../components/layout/DemoBanner';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
+import { InterviewStageDetails } from '../../interview/views/InterviewStageDetails';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
 import { ActivityPanel } from '../../activity/views/ActivityPanel';
@@ -20,6 +21,7 @@ import './applications.css';
 
 export function ApplicationsPage(): JSX.Element {
   const presenter = useApplicationsPresenter();
+  const [interviewRefreshToken, setInterviewRefreshToken] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousScreen = useRef('pipeline');
   const pendingStatusFocus = useRef<string | null>(null);
@@ -28,7 +30,9 @@ export function ApplicationsPage(): JSX.Element {
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
-    const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
+  const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
+  const isInterviewDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Interview';
+  const isStageDetails = isResumeDetails || isInterviewDetails;
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
   let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : 'Pipeline';
   let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
@@ -61,7 +65,13 @@ export function ApplicationsPage(): JSX.Element {
   }
 
   return (
-    <div className={isResumeDetails ? 'app-shell is-resume-details' : 'app-shell'}>
+    <div className={
+      isInterviewDetails
+        ? 'app-shell is-interview-details'
+        : isResumeDetails
+          ? 'app-shell is-resume-details'
+          : 'app-shell'
+    }>
       <AppSidebar
         isDashboardCurrent={isDashboard}
         onDashboard={presenter.openDashboard}
@@ -73,7 +83,7 @@ export function ApplicationsPage(): JSX.Element {
       />
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
-        <header className={isResumeDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
+        <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
             {!isPipeline && !isDashboard && !isBaseCv && (
               <button
@@ -82,17 +92,18 @@ export function ApplicationsPage(): JSX.Element {
                 disabled={isBusy}
                 onClick={presenter.returnToPipeline}
               >
-                <Icon name="arrowLeft" size={16} /> {isResumeDetails ? 'Pipeline' : 'Back to pipeline'}
+                <Icon name="arrowLeft" size={16} /> {isStageDetails ? 'Pipeline' : 'Back to pipeline'}
               </button>
             )}
-              <div className={isResumeDetails ? 'resume-context-copy' : undefined}>
-                <div className={isResumeDetails ? 'resume-context-title' : undefined}>
+              <div className={isStageDetails ? 'resume-context-copy' : undefined}>
+                <div className={isStageDetails ? 'resume-context-title' : undefined}>
                   <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
                   {isResumeDetails && <span className="resume-stage-pill">Resume</span>}
+                  {isInterviewDetails && <span className="resume-stage-pill">Interview</span>}
                 </div>
-                <p className={isResumeDetails ? 'resume-context-subtitle' : undefined}>
+                <p className={isStageDetails ? 'resume-context-subtitle' : undefined}>
                   <span>{subtitle}</span>
-                  {isResumeDetails && <><span><Icon name="calendar" size={16} />Deadline: <strong>{presenter.selectedApplication?.deadline || 'Not specified'}</strong></span><span><Icon name="shield" size={16} />Offline desktop mode</span></>}
+                  {isStageDetails && <><span><Icon name="calendar" size={16} />Deadline: <strong>{presenter.selectedApplication?.deadline || 'Not specified'}</strong></span><span><Icon name="shield" size={16} />Offline desktop mode</span></>}
                 </p>
               </div>
           </div>
@@ -217,6 +228,15 @@ export function ApplicationsPage(): JSX.Element {
                   onEdit={presenter.editApplication}
                   onDelete={presenter.requestDelete}
                   onRecordApplied={presenter.recordApplied}
+                /> : presenter.selectedApplication.status === 'Interview' ? <InterviewStageDetails
+                  key={'interview-' + presenter.selectedApplication.id}
+                  application={presenter.selectedApplication}
+                  isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy}
+                  refreshToken={interviewRefreshToken}
+                  onGuardChange={presenter.setCvGuard}
+                  onOpenBaseCv={presenter.openBaseCv}
+                  onEdit={presenter.editApplication}
+                  onDelete={presenter.requestDelete}
                 /> : <>
               <ApplicationDetails
                 application={presenter.selectedApplication}
@@ -238,6 +258,7 @@ export function ApplicationsPage(): JSX.Element {
                   refreshToken={presenter.selectedApplication.updatedAt}
                 isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
                 onGuardChange={presenter.setActivityGuard}
+                onInterviewChange={() => setInterviewRefreshToken((value) => value + 1)}
               />
             </>
           )}
