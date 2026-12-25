@@ -1,15 +1,23 @@
+import { LibraryPdfStages } from './features/cv/libraryPdfStages';
+import { LibraryPdfViewer } from './features/cv/libraryPdfViewer';
+import { registerLibraryPdfFileHandlers } from './features/cv/libraryPdfFileHandlers';
+import { getResumeFile } from './features/cv/resumeFileStorage';
+import { OperationError } from './infrastructure/ipc/operationError';
+import { registerResumeImportHandlers } from './features/cv/resumeImportHandlers';
+import { registerResumeLibraryHandlers } from './features/cv/resumeLibraryHandlers';
 import { registerResumeProgressHandlers } from './features/cv/resumeProgressHandlers';
 import { registerInterviewPrepHandlers } from './features/interview/interviewHandlers';
 import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
 import { readDemoOptions } from './features/demo/demoOptions';
 import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
 import { initializeDemoData } from './features/demo/demoData';
-import { app, dialog, session, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, dialog, session, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import { createApplicationWindow } from './createApplicationWindow';
 import { registerApplicationHandlers } from './features/applications/applicationHandlers';
+import { registerResumeDuplicatesHandlers } from './features/cv/resumeDuplicatesHandlers';
 import { ApplicationService } from './features/applications/applicationService';
 import { SqliteApplicationRepository } from './features/applications/sqliteApplicationRepository';
 import { openDatabase } from './infrastructure/database/openDatabase';
@@ -74,14 +82,31 @@ async function initializeApplication(): Promise<void> {
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
     const cvRepository = new SqliteCvRepository(database);
-    const service = new ApplicationService(repository, activityRepository);
+    const activeDatabase = database;
+    const service = new ApplicationService(repository, activityRepository, {
+      verifyTailoredUpload: (applicationId, version) => {
+        const file = getResumeFile(activeDatabase, { slot: 'tailored', applicationId });
+        if (!file || file.version !== version) throw new OperationError('VALIDATION', 'The tailored upload changed or was removed. Reload the saved files before recording the date.');
+      },
+    });
     const activity = new ActivityService(repository, activityRepository);
     const cv = new CvService(repository, cvRepository);
     const removeApplications = registerApplicationHandlers(service, isTrustedSender);
     const removeActivity = registerActivityHandlers(activity, isTrustedSender);
     const removeCv = registerCvHandlers(cv, isTrustedSender);
-    const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender);
+    const stages = new LibraryPdfStages();
+    const viewer = new LibraryPdfViewer(path.join(app.getPath('userData'), 'pdf-viewer'), filename => shell.openPath(filename));
+    const removePdfFiles = registerLibraryPdfFileHandlers(database, isTrustedSender, stages, viewer);
+    const removeResumeFiles = registerResumeFileHandlers(database, isTrustedSender, stages);
     const removeProgress = registerResumeProgressHandlers(database, isTrustedSender);
+    const removeLibrary = registerResumeLibraryHandlers(database, isTrustedSender, service, stages);
+    const removeDuplicates = registerResumeDuplicatesHandlers(database, isTrustedSender);
+    const removePdfImport = registerResumeImportHandlers(isTrustedSender);
+    removeHandlers = () => {
+      removePdfFiles();
+      removePdfImport();
+      removeLibrary();
+      removeDuplicates();
     const removeInterviewPrep = registerInterviewPrepHandlers(database, isTrustedSender);
     removeHandlers = () => {
       removeInterviewPrep();

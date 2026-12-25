@@ -1,4 +1,5 @@
 import { migratePipelineStatuses } from './pipelineMigration';
+import { migrateResumeLibrary } from './resumeLibraryMigration';
 import { DatabaseSync } from 'node:sqlite';
 
 const versionTwoSchema = [
@@ -89,6 +90,13 @@ export function openDatabase(filename: string): DatabaseSync {
     if (version < 7) {
       database.exec('BEGIN IMMEDIATE');
       try {
+        migrateResumeLibrary(database);
+        database.exec('PRAGMA user_version=7');
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
         for (const statement of versionSevenSchema) database.exec(statement);
         database.exec('PRAGMA user_version=7');
         database.exec('COMMIT');

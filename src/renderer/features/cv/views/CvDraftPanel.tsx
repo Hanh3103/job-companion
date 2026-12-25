@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { MasterResumeSelector } from './MasterResumeSelector';
 import { languageOptions, type Application } from '../../../../shared/contracts/application';
 import { Modal } from '../../../components/ui/Modal';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
@@ -10,6 +11,7 @@ interface CvDraftPanelProps {
   isDisabled: boolean;
   onGuardChange: (guard: ActivityGuard) => void;
   onOpenBaseCv: () => void;
+  showMasterSelector?: boolean;
 }
 
 export function CvDraftPanel(props: CvDraftPanelProps): JSX.Element {
@@ -17,10 +19,10 @@ export function CvDraftPanel(props: CvDraftPanelProps): JSX.Element {
   return <CvDraftContent {...props} presenter={presenter} />;
 }
 
-export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presenter }:
+export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presenter, showMasterSelector = true }:
   CvDraftPanelProps & { presenter: CvDraftPresenter }): JSX.Element {
-  const busy = isDisabled || presenter.isSaving || presenter.isDeleting;
-  const hasMasterCv = Boolean(presenter.baseCv && presenter.baseCv.content.trim().length > 0);
+  const busy = isDisabled || presenter.isSaving || presenter.isDeleting || presenter.isSelectingMaster || presenter.isLoading;
+  const hasMasterCv = Boolean(!presenter.isMasterUnconfirmed && !presenter.isLoadingMaster && !presenter.selectionError && presenter.baseCv && presenter.baseCv.content.trim().length > 0);
 
   return (
     <section className="cv-draft-panel" aria-labelledby="cv-draft-heading">
@@ -45,6 +47,8 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
           </div>
         )}
       </div>
+
+      {showMasterSelector && <MasterResumeSelector presenter={presenter} disabled={busy} onOpenLibrary={onOpenBaseCv} />}
 
       {presenter.notice && (
         <div className="notice" role="status">
@@ -72,10 +76,10 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
             <div className="cv-workflow-prompt">
               <div>
                 <strong>Resume required</strong>
-                <p>Add a resume first before running a fit assessment or tailoring a CV for this application.</p>
+                <p>Select a master with reviewed text before running a fit assessment or creating a text draft.</p>
               </div>
               <button type="button" disabled={busy} onClick={onOpenBaseCv}>
-                Go to Resume
+                Manage resume library
               </button>
             </div>
           ) : (

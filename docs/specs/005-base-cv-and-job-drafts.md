@@ -2,6 +2,10 @@
 
 Status: Implemented in source; local verification pending (target roles moved to Profile spec).
 
+## SPEC-008 integration
+
+The sidebar Resume page is now the library defined by SPEC-008. The legacy global text/notes are preserved as an independent imported master. Draft storage remains unchanged, but fit and Copy from Resume now use the application-selected master's reviewed text. No automatic master link is inferred.
+
 ## Outcome
 
 Allow job seekers to store their resume (base CV) text locally, and continue from any application (including newly added `Wishlist` roles) by running a local fit assessment or tailoring a per-application CV draft—without network calls, AI provider keys, or external file parsing.

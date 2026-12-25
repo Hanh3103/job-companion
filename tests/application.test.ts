@@ -77,3 +77,9 @@ import './demoMode.test';
 import './resumeFiles.test';
 
 import './resumeProgress.test';
+
+import './resumeLibrary.test';
+
+import './resumeImport.test';
+import './libraryPdfFiles.test';
+import './resumeDuplicates.test';

@@ -9,6 +9,7 @@ import {
   type StatusFilter,
 } from '../../../../shared/contracts/application';
 import { applicationClient } from '../applicationClient';
+import { resumeLibraryClient } from '../../cv/resumeLibraryClient';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { updateApplicationStatus } from '../applicationActions';
 import {
@@ -78,7 +79,7 @@ export interface ApplicationsPresenter {
   editApplication: () => void;
   changeField: ChangeApplicationField;
   saveApplication: () => Promise<void>;
-  recordApplied: (date: string) => Promise<boolean>;
+  recordApplied: (date: string, version: string) => Promise<boolean>;
   changeApplicationStatus: (id: string, status: ApplicationStatus) => Promise<void>;
   cancelEditing: () => void;
   requestDelete: () => void;
@@ -296,14 +297,14 @@ export function useApplicationsPresenter(
     }
   }
 
-  async function recordApplied(date: string): Promise<boolean> {
+  async function recordApplied(date: string, version: string): Promise<boolean> {
     if (!selectedApplication || screen !== 'details' || isRequestInFlight.current || isChildBusy() || activityGuard.isDirty) return false;
     const parsed = applicationInput.safeParse({ ...getApplicationInput(selectedApplication), appliedDate: date });
     if (!parsed.success || !date) { setSaveError('Enter a valid applied date.'); return false; }
     isRequestInFlight.current = true;
     setIsSaving(true); setSaveError('');
     try {
-      const result = await client.update(selectedApplication.id, parsed.data);
+      const result = await resumeLibraryClient.recordApplied({ applicationId: selectedApplication.id, date, version });
       if (!result.ok) { setSaveError(result.message); return false; }
       replaceSavedApplication(result.data);
       setSelectedApplication(result.data);

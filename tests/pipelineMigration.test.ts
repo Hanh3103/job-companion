@@ -45,6 +45,7 @@ test('version-four migration maps legacy stages and preserves dates, history, an
     }), first.createdAt, first.updatedAt);
     const beforeHistory = history.events(first.id);
     const beforeDraft = database.prepare('SELECT * FROM cv_drafts WHERE application_id=?').get(first.id);
+    database.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=3');
     database.exec('DROP TABLE resume_progress; DROP TABLE resume_files; DROP TABLE interview_progress; DROP TABLE interview_prep_notes; DROP TABLE personal_questions; DROP TABLE practice_answers; PRAGMA user_version=3');
     database.close();
     database = undefined;
@@ -80,6 +81,7 @@ test('an unsupported stored stage rolls back all earlier status mappings and lea
     const firstData = JSON.stringify({ ...input, status: 'Applied' });
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('first', firstData, 'created', 'updated');
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('second', JSON.stringify({ ...input, status: 'Unknown' }), 'created', 'updated');
+    database.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=3');
     database.exec('DROP TABLE resume_progress; DROP TABLE resume_files; DROP TABLE interview_progress; DROP TABLE interview_prep_notes; DROP TABLE personal_questions; DROP TABLE practice_answers; PRAGMA user_version=3');
     database.close();
     database = undefined;

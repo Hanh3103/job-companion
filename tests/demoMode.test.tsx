@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { saveMaster, selectMaster } from '../src/main/features/cv/resumeLibraryRepository';
 import { saveResumeProgress } from '../src/main/features/cv/resumeProgressStorage';
 import { saveResumeFile } from '../src/main/features/cv/resumeFileStorage';
 import test from 'node:test';
@@ -19,6 +21,23 @@ import { initializeDemoData } from '../src/main/features/demo/demoData';
 import { DemoBanner } from '../src/renderer/components/layout/DemoBanner';
 
 const clock = () => new Date('2026-12-21T12:00:00.000Z');
+
+function addLibraryFixture(database: DatabaseSync, applicationId: string): void {
+  const master = saveMaster(database, {
+    operationId: randomUUID(), id: randomUUID(), revision: null,
+    input: { title: '[Demo] Library fixture', focus: '', latex: 'Fictional source', text: 'Fictional reviewed text', notes: '' },
+    file: { action: 'staged', token: randomUUID() },
+  }, { name: 'demo-master.pdf', bytes: Buffer.from('%PDF-1.7') });
+  selectMaster(database, { applicationId, masterId: master.id });
+}
+function libraryRows(database: DatabaseSync) {
+  return {
+    masters: database.prepare('SELECT * FROM master_resumes ORDER BY id').all(),
+    files: database.prepare('SELECT * FROM master_resume_files ORDER BY master_id').all(),
+    links: database.prepare('SELECT * FROM application_master_resumes ORDER BY application_id').all(),
+  };
+}
+
 
 function applicationPaths(directory: string) {
   const paths = { userData: directory, sessionData: directory };
@@ -95,6 +114,7 @@ test('reset replaces only demo data and cascades demo resume drafts', () => {
     initializeDemoData(database, profile, { reset: false, now: clock });
     const old = activity(database).dashboard().applications[0]!;
     saveResumeProgress(database, old.id, { master: 'Passed', fit: 'Failed' });
+    addLibraryFixture(database, old.id);
     saveResumeFile(database, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
     saveResumeFile(database, { slot: 'tailored', applicationId: old.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
     database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Demo resume', notes: '' }), clock().toISOString());
@@ -106,6 +126,7 @@ test('reset replaces only demo data and cascades demo resume drafts', () => {
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM cv_drafts').get()?.count, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM resume_progress').get()?.count, 0);
+    assert.deepEqual(libraryRows(database), { masters: [], files: [], links: [] });
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(readFileSync(normalPath), normalBytes);
   });
@@ -119,12 +140,15 @@ test('a failed reset restores previous demo records and metadata atomically', ()
     saveResumeFile(database, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
     saveResumeFile(database, { slot: 'tailored', applicationId: before.applications[0]!.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
     saveResumeProgress(database, before.applications[0]!.id, { tailored: 'In progress', apply: 'Failed' });
+    addLibraryFixture(database, before.applications[0]!.id);
+    const libraryBefore = libraryRows(database);
     const progressBefore = database.prepare('SELECT * FROM resume_progress ORDER BY application_id').all();
     const filesBefore = database.prepare('SELECT * FROM resume_files ORDER BY id').all();
     const masterBefore = database.prepare('SELECT * FROM base_cv').all();
     database.exec("CREATE TRIGGER reject_demo_events BEFORE INSERT ON application_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
     assert.throws(() => initializeDemoData(database, profile, { reset: true, now: clock }));
     assert.deepEqual(activity(database).dashboard(), before);
+    assert.deepEqual(libraryRows(database), libraryBefore);
     assert.deepEqual(database.prepare('SELECT * FROM resume_files ORDER BY id').all(), filesBefore);
     assert.deepEqual(database.prepare('SELECT * FROM resume_progress ORDER BY application_id').all(), progressBefore);
     assert.deepEqual(database.prepare('SELECT * FROM base_cv').all(), masterBefore);

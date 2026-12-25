@@ -6,7 +6,7 @@
   "main": "dist/main/index.cjs",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build && esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --external:node:sqlite --outfile=dist/main/index.cjs && esbuild src/preload/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/main/preload.cjs",
+    "build": "npm run typecheck && vite build && esbuild src/main/index.ts --bundle --platform=node --format=cjs --external:electron --external:node:sqlite --outfile=dist/main/index.cjs && esbuild src/preload/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/main/preload.cjs && esbuild src/main/features/cv/pdfImportWorker.ts --bundle --platform=node --format=esm --external:pdfjs-dist --external:pdfjs-dist/* --outfile=dist/main/pdfImportWorker.mjs",
     "dev": "npm run typecheck && node scripts/dev.mjs",
     "start": "npm run build && electron .",
     "test": "esbuild tests/application.test.ts --bundle --platform=node --format=cjs --outfile=dist-tests/application.test.cjs && node --test dist-tests/application.test.cjs",
@@ -15,7 +15,8 @@
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

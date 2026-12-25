@@ -1,3 +1,7 @@
+import { createLibraryPdfFilesBridge } from './libraryPdfFilesBridge';
+import { createResumeDuplicatesBridge } from './resumeDuplicatesBridge';
+import { createResumeImportBridge } from './resumeImportBridge';
+import { createResumeLibraryBridge } from './resumeLibraryBridge';
 import { createResumeProgressBridge } from './resumeProgressBridge';
 import { createResumeFilesBridge } from './resumeFilesBridge';
 import { createInterviewPrepBridge } from './interviewPrepBridge';
@@ -17,4 +21,9 @@ contextBridge.exposeInMainWorld('resumeFiles', Object.freeze(createResumeFilesBr
 
 contextBridge.exposeInMainWorld('resumeProgress', Object.freeze(createResumeProgressBridge()));
 
+contextBridge.exposeInMainWorld('resumeLibrary', Object.freeze(createResumeLibraryBridge()));
+
+contextBridge.exposeInMainWorld('resumeImport', Object.freeze(createResumeImportBridge()));
+contextBridge.exposeInMainWorld('libraryPdfFiles', Object.freeze(createLibraryPdfFilesBridge()));
+contextBridge.exposeInMainWorld('resumeDuplicates', Object.freeze(createResumeDuplicatesBridge()));
 contextBridge.exposeInMainWorld('interviewPrep', Object.freeze(createInterviewPrepBridge()));

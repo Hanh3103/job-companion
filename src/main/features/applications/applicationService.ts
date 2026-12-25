@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { recordResumeAppliedRequest } from '../../../shared/contracts/resumeLibrary';
 import {
   applicationId, applicationInput, getApplicationInput, statusFilter,
   type Application, type ApplicationInput, type StatusFilter,
@@ -18,11 +19,13 @@ export class ApplicationNotFoundError extends OperationError {
 export interface ApplicationServiceOptions {
   createId?: () => string;
   now?: () => string;
+  verifyTailoredUpload?: (applicationId: string, version: string) => void;
 }
 
 export class ApplicationService {
   private readonly createId: () => string;
   private readonly now: () => string;
+  private readonly verifyTailoredUpload?: (applicationId: string, version: string) => void;
 
   constructor(
     private readonly repository: ApplicationRepository,
@@ -30,6 +33,7 @@ export class ApplicationService {
     options: ApplicationServiceOptions = {},
   ) {
     this.createId = options.createId ?? randomUUID;
+    this.verifyTailoredUpload = options.verifyTailoredUpload;
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
@@ -61,27 +65,42 @@ export class ApplicationService {
   update(id: string, input: ApplicationInput): Application {
     const validatedId = applicationId.parse(id);
     const validatedInput = applicationInput.parse(input);
+    return this.history.transaction(() => this.updateStored(validatedId, validatedInput));
+  }
+
+  recordApplied(id: string, date: string, version: string): Application {
+    const input = recordResumeAppliedRequest.parse({ applicationId: id, date, version });
     return this.history.transaction(() => {
-      const existing = this.repository.findById(validatedId);
+      const existing = this.repository.findById(input.applicationId);
       if (!existing) throw new ApplicationNotFoundError();
-      const oldInput = getApplicationInput(existing);
-      const changedFields = (Object.keys(validatedInput) as (keyof ApplicationInput)[])
-        .filter((field) => JSON.stringify(oldInput[field]) !== JSON.stringify(validatedInput[field]));
-      if (changedFields.length === 0) return existing;
-      const timestamp = this.now();
-      const updated: Application = {
-        ...validatedInput, id: existing.id, createdAt: existing.createdAt, updatedAt: timestamp,
-      };
-      if (!this.repository.update(updated)) throw new ApplicationNotFoundError();
-      if (changedFields.includes('status')) {
-        this.record(id, 'status_changed', 'Status changed from ' + existing.status + ' to ' + updated.status + '.', timestamp);
+      if (existing.appliedDate === input.date) return existing;
+      if (existing.status !== 'Resume' || existing.appliedDate) {
+        throw new OperationError('VALIDATION', 'The application changed or already has an applied date. Reload its details.');
       }
-      const editedFields = changedFields.filter((field) => field !== 'status');
-      if (editedFields.length > 0) {
-        this.record(id, 'application_updated', 'Application fields edited: ' + editedFields.join(', ') + '.', timestamp);
-      }
-      return updated;
+      if (!this.verifyTailoredUpload) throw new OperationError('VALIDATION', 'Resume upload verification is unavailable.');
+      this.verifyTailoredUpload(input.applicationId, input.version);
+      return this.updateStored(input.applicationId, { ...getApplicationInput(existing), appliedDate: input.date });
     });
+  }
+
+  private updateStored(id: string, input: ApplicationInput): Application {
+    const existing = this.repository.findById(id);
+    if (!existing) throw new ApplicationNotFoundError();
+    const oldInput = getApplicationInput(existing);
+    const changedFields = (Object.keys(input) as (keyof ApplicationInput)[])
+      .filter(field => JSON.stringify(oldInput[field]) !== JSON.stringify(input[field]));
+    if (changedFields.length === 0) return existing;
+    const timestamp = this.now();
+    const updated: Application = { ...input, id: existing.id, createdAt: existing.createdAt, updatedAt: timestamp };
+    if (!this.repository.update(updated)) throw new ApplicationNotFoundError();
+    if (changedFields.includes('status')) {
+      this.record(id, 'status_changed', 'Status changed from ' + existing.status + ' to ' + updated.status + '.', timestamp);
+    }
+    const editedFields = changedFields.filter(field => field !== 'status');
+    if (editedFields.length > 0) {
+      this.record(id, 'application_updated', 'Application fields edited: ' + editedFields.join(', ') + '.', timestamp);
+    }
+    return updated;
   }
 
   remove(id: string): null {

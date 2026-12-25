@@ -38,7 +38,7 @@ function rejectEvents(database: DatabaseSync): void {
 
 test('fresh databases have version four and enabled foreign keys', () => {
   withDatabase((database) => {
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 6);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 7);
     assert.equal(database.prepare('PRAGMA foreign_keys').get()?.foreign_keys, 1);
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
   });
@@ -60,7 +60,7 @@ test('version-one upgrade preserves exact application data and creates no invent
       id, data: JSON.stringify(input), created_at: 'original-created', updated_at: 'original-updated',
     });
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM application_events').get()?.count, 0);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 6);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 7);
     database.close();
     database = undefined;
     database = openDatabase(filename);

@@ -47,3 +47,7 @@ npm start
 Source review and regression-test source only. No dependencies were installed and no tests, type checks, builds, Electron startup, native confirmation, reset, or real database access were executed here. Regression source covers flag rejection, profile/connection isolation, seed counts/idempotence, preserved normal database bytes, reset cascades/rollback, refused links/sidecars, and banner rendering. Symlink source tests are skipped on Windows where creating links may require privileges; hard-link checks have separate coverage.
 
 Local verification must check Electron path/lock behavior, startup-argument propagation to the sandboxed preload, banner visibility while scrolling, native cancellation/confirmation, startup failure messaging, and preservation of a separately backed-up normal profile. Source review is not runtime evidence.
+
+## SPEC-008 library compatibility
+
+The current demo guard requires schema seven. A confirmed demo reset clears library masters, master file bytes, and application/master links within the same isolated reset transaction. Failure restores these rows too. No resume examples are automatically seeded. Normal-profile records remain outside demo operations. Older schema-six apps cannot open an upgraded demo database; switching branches does not reverse migration.
