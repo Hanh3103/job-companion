@@ -22,6 +22,18 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Require npm release-age support
+        shell: pwsh
+        run: |
+          $npmVersion = (npm --version).Trim()
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error 'Could not determine npm version.'
+            exit 1
+          }
+          if ([version]$npmVersion -lt [version]'11.10.0') {
+            Write-Error "npm 11.10.0 or newer is required to enforce min-release-age=7. Current npm: $npmVersion. Review the Node/npm toolchain before installing dependencies."
+            exit 1
+          }
       - name: Require a committed lockfile
         shell: pwsh
         run: |

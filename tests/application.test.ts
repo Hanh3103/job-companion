@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applicationInput, emptyApplication } from '../src/shared/contracts/application';
 import './applicationService.test';
+import './sessionSecurity.test';
 import './applicationRepository.test';
 import './applicationPipeline.test';
 import './applicationActions.test';
