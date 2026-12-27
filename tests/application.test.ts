@@ -8,6 +8,7 @@ import './applicationPipeline.test';
 import './applicationActions.test';
 import './applicationViews.test';
 import './interviewTime.test';
+import './interviewLayout.test';
 import './activityStorage.test';
 import './dashboard.test';
 import './activityViews.test';
