@@ -13,7 +13,7 @@ The table distinguishes source-implemented features from proposed work. Dated au
 | [SPEC-007](007-resume-stage-application-details.md) | Resume-stage details, local resume files, saved step statuses, tailoring workspace, and recording applied dates | Source implemented; local verification pending |
 | [SPEC-008](008-resume-library.md) | Resume library, PDF/LaTeX master editor, reviewed text, safe reuse/removal, and application master selection | Source implemented; local verification pending |
 | [SPEC-009](009-interview-application-progress.md) | Interview-stage progress and preparation; proposed appointment-row and AI answer-tailoring extension | Baseline source implemented; local verification pending; extension proposed, depends on SPEC-010/012 |
-| [SPEC-010](010-ai-integration-foundation.md) | Opt-in provider setup, secure API-key handling, explicit connection testing, and shared consent/request boundaries for future AI features | Proposed; not implemented |
+| [SPEC-010](010-ai-integration-foundation.md) | AI Models & Keys settings, cloud/local configurations with one active model, protected credentials, explicit tests/discovery, and shared consent boundaries | Proposed; not implemented |
 | [SPEC-011](011-ai-fit-assessment.md) | Opt-in AI fit assessment with overall/category estimates, evidence-backed strengths, and gaps in a responsive three-panel layout | Proposed; not implemented; depends on SPEC-010 |
 | [SPEC-012](012-question-bank.md) | Question Bank screen, reusable master answers, shared application variants, and optional framework-based AI tailoring | Proposed; not implemented; AI depends on SPEC-010 |
 
