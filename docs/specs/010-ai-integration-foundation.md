@@ -1,6 +1,6 @@
 # SPEC-010 — AI integration foundation and secure provider setup
 
-Status: Source-only implementation authored on `feat/spec-010-ai-settings-implementation`; no execution or acceptance pass claimed. The user waived further dependency metadata verification before source implementation. The manifest has exact candidate pins, but the unchanged lockfile must be regenerated and reviewed locally before npm ci or merge.
+Status: source implemented on `feat/spec-010-ai-settings-implementation`; automated checks passed locally; manual and runtime acceptance pending. The manifest contains exact pins, and the matching lockfile has been regenerated and audited.
 
 ## Outcome
 
@@ -25,7 +25,7 @@ The user requested source-only implementation on a new branch, `feat/spec-010-ai
 
 Keep all cloud cards visible in the same column and the four local-runtime choices in the reference form. OpenCode is an explicit exception to the earlier direct-provider-only recommendation, not permission for Vercel AI Gateway, arbitrary proxies, OpenCode workspace connections/Go modes, agents, tools, images, or embeddings. Display OpenCode's own destination/retention/billing notice when selected; hosted inference may process requests through its upstream providers. Never forward a saved Google/OpenAI/Anthropic key to OpenCode, or reuse one provider's credential for another. Do not silently route a model through OpenCode merely because its name matches a direct provider's model.
 
-The selected package set includes Core and the requested cloud/local adapters with exact candidate pins. Preserve `.npmrc` exact pins, disabled lifecycle scripts, TLS checks, and the seven-day minimum release age. The user authorized source edits without additional metadata verification; the existing lockfile is intentionally unchanged, not fabricated. This temporary manifest/lockfile mismatch is a draft release blocker. A genuine regenerated lockfile and dependency review remain required locally before npm ci or merge. No package installation, project execution, tests, builds, runtime launch, or manual CI dispatch is authorized here.
+The selected package set includes Core and the requested cloud/local adapters with exact pins. Preserve `.npmrc` exact pins, disabled lifecycle scripts, TLS checks, and the seven-day minimum release age. The matching `package-lock.json` was regenerated under those controls, and `npm ci --ignore-scripts`, the dependency audit, typecheck, tests, and build passed locally. The resolved graph includes `@ai-sdk/gateway` through `ai` and `@ai-sdk/xai` through `@opencode/ai-sdk-provider`; application code does not import or enable either package. Publication provenance, adapter compatibility, Electron integration, and manual/runtime acceptance still require review before release.
 
 The new branch contains the source implementation and authored regression tests. Runtime, adapter, dependency, and OS-protection compatibility remain unverified. See [implementation evidence](../verification/spec-010-implementation.md) for storage format, recovery, authored coverage, and outstanding acceptance checks.
 
