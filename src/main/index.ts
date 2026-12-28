@@ -1,3 +1,8 @@
+import { AiSettingsService } from './features/ai/aiSettingsService';
+import { FileAiSettingsRepository } from './features/ai/aiSettingsStorage';
+import { electronCloudProtection } from './features/ai/aiCloudProtection';
+import { aiConnectionClient } from './features/ai/aiProviderClient';
+import { registerAiSettingsHandlers } from './features/ai/aiSettingsHandlers';
 import { LibraryPdfStages } from './features/cv/libraryPdfStages';
 import { LibraryPdfViewer } from './features/cv/libraryPdfViewer';
 import { registerLibraryPdfFileHandlers } from './features/cv/libraryPdfFileHandlers';
@@ -48,11 +53,16 @@ const rendererUrl = pathToFileURL(rendererPath).href;
 const isDevReloadEnabled = !app.isPackaged && process.argv.includes('--dev-reload');
 
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
-  if (!applicationWindow || !event.senderFrame) return false;
-
-  return event.sender === applicationWindow.webContents
-    && event.senderFrame === applicationWindow.webContents.mainFrame
-    && event.senderFrame.url === rendererUrl;
+  try {
+    if (!applicationWindow || applicationWindow.isDestroyed() || !event.senderFrame) return false;
+    const contents = applicationWindow.webContents;
+    return !contents.isDestroyed()
+      && event.sender === contents
+      && event.senderFrame === contents.mainFrame
+      && event.senderFrame.url === rendererUrl;
+  } catch {
+    return false;
+  }
 }
 
 async function initializeApplication(): Promise<void> {
@@ -103,7 +113,15 @@ async function initializeApplication(): Promise<void> {
     const removeDuplicates = registerResumeDuplicatesHandlers(database, isTrustedSender);
     const removePdfImport = registerResumeImportHandlers(isTrustedSender);
     const removeInterviewPrep = registerInterviewPrepHandlers(database, isTrustedSender);
+    const aiSettings = new AiSettingsService(
+      new FileAiSettingsRepository(path.join(app.getPath('userData'), 'ai-settings')),
+      electronCloudProtection,
+      aiConnectionClient,
+      Boolean(demoProfile),
+    );
+    const removeAiSettings = registerAiSettingsHandlers(aiSettings, isTrustedSender);
     removeHandlers = () => {
+      removeAiSettings();
       removePdfFiles();
       removePdfImport();
       removeLibrary();

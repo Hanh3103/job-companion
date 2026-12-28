@@ -38,6 +38,7 @@ export interface ApplicationsPresenter {
   setActivityGuard: (guard: ActivityGuard) => void;
   cvGuard: ActivityGuard;
   setCvGuard: (guard: ActivityGuard) => void;
+  openSettings: () => void;
   openDashboard: () => void;
   openBaseCv: () => void;
   openPipeline: (filter: StatusFilter) => void;
@@ -383,6 +384,11 @@ export function useApplicationsPresenter(
     isDiscardDialogOpen: pendingAction !== null,
     isDeleteDialogOpen,
     loadApplications,
+    openSettings: () => guardUnsavedChanges(() => {
+      setScreen('settings');
+      setStatusError('');
+      setNotice('');
+    }),
     openDashboard: () => guardUnsavedChanges(() => {
       setScreen('dashboard');
       setStatusError('');

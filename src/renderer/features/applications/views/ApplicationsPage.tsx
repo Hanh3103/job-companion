@@ -1,3 +1,4 @@
+import { AiSettingsPage } from '../../settings/views/AiSettingsPage';
 import { Icon } from '../../../components/ui/Icon';
 import { ResumeStageDetails } from '../../cv/views/ResumeStageDetails';
 import { DemoBanner } from '../../../components/layout/DemoBanner';
@@ -30,6 +31,7 @@ export function ApplicationsPage(): JSX.Element {
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
+  const isSettings = presenter.screen === 'settings';
   const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
   const isInterviewDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Interview';
   const isStageDetails = isResumeDetails || isInterviewDetails;
@@ -38,7 +40,7 @@ export function ApplicationsPage(): JSX.Element {
   let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
     : presenter.applications.length + ' applications · Stored only on this computer';
 
-  if (!isPipeline && !isDashboard && !isBaseCv) {
+  if (!isPipeline && !isDashboard && !isBaseCv && !isSettings) {
     title = presenter.selectedApplication?.position ?? 'New application';
     subtitle = presenter.selectedApplication?.company ?? 'Create a locally saved application';
   }
@@ -73,6 +75,8 @@ export function ApplicationsPage(): JSX.Element {
           : 'app-shell'
     }>
       <AppSidebar
+        isSettingsCurrent={isSettings}
+        onSettings={presenter.openSettings}
         isDashboardCurrent={isDashboard}
         onDashboard={presenter.openDashboard}
         isPipelineCurrent={isPipeline}
@@ -83,7 +87,7 @@ export function ApplicationsPage(): JSX.Element {
       />
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
-        <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
+        {!isSettings && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
             {!isPipeline && !isDashboard && !isBaseCv && (
               <button
@@ -117,7 +121,7 @@ export function ApplicationsPage(): JSX.Element {
               Add application
             </button>
           )}
-        </header>
+        </header>}
         {presenter.notice && (
           <div className="notice" role="status">
             <span>{presenter.notice}</span>
@@ -127,6 +131,7 @@ export function ApplicationsPage(): JSX.Element {
           </div>
         )}
         <main className="pipeline-main">
+          {isSettings && <AiSettingsPage onGuardChange={presenter.setCvGuard} />}
           {isDashboard && (
             <DashboardPage
               isDisabled={isBusy || presenter.isLoading}

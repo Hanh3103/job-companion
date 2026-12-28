@@ -1,3 +1,4 @@
+import type { AiSettingsApi } from '../shared/contracts/aiSettings';
 import type { LibraryPdfFilesApi } from '../shared/contracts/libraryPdfFiles';
 import type { ResumeDuplicatesApi } from '../shared/contracts/resumeDuplicates';
 import type { ResumeImportApi } from '../shared/contracts/resumeImport';
@@ -12,6 +13,7 @@ import type { CvApi } from '../shared/contracts/cv';
 declare global {
   interface Window {
     readonly isDemoMode: boolean;
+    readonly aiSettings: AiSettingsApi;
     libraryPdfFiles: LibraryPdfFilesApi;
     resumeDuplicates: ResumeDuplicatesApi;
     resumeImport: ResumeImportApi;
