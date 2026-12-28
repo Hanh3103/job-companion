@@ -17,5 +17,6 @@ The table distinguishes source-implemented features from proposed work. Dated au
 | [SPEC-011](011-ai-fit-assessment.md) | Opt-in AI fit assessment with overall/category estimates, evidence-backed strengths, and gaps in a responsive three-panel layout | Proposed; not implemented; depends on SPEC-010 |
 | [SPEC-012](012-question-bank.md) | Question Bank screen, reusable master answers, shared application variants, and optional framework-based AI tailoring | Proposed; not implemented; AI depends on SPEC-010 |
 | [SPEC-013](013-work-situations.md) | Work Situations catalog, local saved playbooks, personal scenarios, and consented AI response drafting with a detailed design contract | Proposed; not implemented; AI depends on SPEC-010 |
+| [SPEC-014](014-rejected-stage-review.md) | Rejected-stage evidence, feedback, per-rejection reflection, retained history, and confirmed reopening, with a detailed design contract | Proposed; not implemented; offline, no AI dependency |
 
 The [design-reference contract](../../design/SPEC-002-003.md) explains how the supplied dashboard, pipeline, and application-detail references map to the specs. The [database migration guide](../database-migrations.md#version-eight-merged-resume-library-and-interview-schemas) explains how current schema version eight reconciles the Resume library and Interview schemas.
