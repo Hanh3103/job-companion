@@ -100,7 +100,7 @@
   gap: 12px;
 }
 
-.interview-section-heading > div,
+.interview-section-heading > div:first-child,
 .interview-workspace-heading > div:first-child {
   display: grid;
   gap: 4px;
@@ -145,7 +145,7 @@
 .interview-round-row {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   padding: 12px;
   border: 1px solid var(--outline-variant);
   border-radius: 8px;
@@ -592,7 +592,7 @@
 
 @media (max-width: 900px) {
   .interview-round-list {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -604,6 +604,7 @@
 }
 
 @media (max-width: 680px) {
+  .interview-round-list,
   .interview-star-grid,
   .interview-posting-metadata {
     grid-template-columns: minmax(0, 1fr);
