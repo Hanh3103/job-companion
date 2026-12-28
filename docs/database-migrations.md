@@ -1,5 +1,9 @@
 # Local database migrations
 
+## Current schema and upgrade paths
+
+The current schema is version 8. It combines the Resume library and Interview preparation and supports upgrades from either pre-merge version-seven history. A new database runs the migrations through version six and then applies the combined version-eight migration; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
+
 ## Version two
 
 SPEC-003 adds application_events, interviews, and application_entries with application-owned foreign keys and ON DELETE CASCADE. The existing applications table, JSON payloads, IDs, and timestamps remain unchanged. Indexes support per-application chronological reads. No historical events are backfilled.
@@ -10,9 +14,9 @@ Application writes and audit events share a synchronous transaction on the same 
 
 ## Backup and recovery
 
-This migration has source tests but has not been executed in this change. Before first local startup, fully close the app and back up its user-data database. Preserve the database and any existing SQLite sidecar files together, or use a consistent SQLite backup. Do not copy only the main file from a running app.
+Before first startup with a newer build, fully close the app and make a consistent backup of the matching profile database. Preserve the database and any existing SQLite sidecar files together, or use a consistent SQLite backup. Do not copy only the main file from a running app. The app does not provide a backup or restore workflow.
 
-There is no downgrade migration. An older version-one binary will reject a version-two database. To return to an older binary, close the app and restore the matching pre-upgrade backup, retaining the upgraded files separately. This discards changes made after that backup; it is not a merge. Never delete the database as a migration workaround.
+There is no downgrade migration. Older binaries reject schemas newer than they support. To return to an older binary, close the app and restore a matching pre-upgrade backup, retaining the upgraded files separately. This discards changes made after that backup; it is not a merge. Never delete the database or lower `user_version` as a migration workaround.
 
 ## Saved interview times
 
@@ -34,15 +38,11 @@ Before first startup, close the app and make a consistent database backup as des
 
 SPEC-007 adds bounded local resume_files BLOB storage in version five and per-application resume_progress in version six. Files and progress cascade with their application; legacy global master text and file remain independent and are not parsed.
 
-## Version seven, Resume library
+## Version seven, pre-merge Resume library branch
 
-SPEC-008 adds master_resumes, master_resume_files, and application_master_resumes. Master files and application links cascade with their owner; referenced masters cannot be deleted. Master revisions and last-save operation identities protect edits/retries. Every tailored upload replacement gets an opaque UUID version, so stale replacement/removal/copy cannot act on a newer file, even after deletion and re-upload.
+One pre-merge branch introduced `master_resumes`, `master_resume_files`, and `application_master_resumes`. Master files cascade with their owners, and application links cascade when the application is deleted. A referenced master cannot be deleted. Master revisions and last-save operation identities protect edits/retries; opaque tailored upload versions keep replacement, removal, and copy operations tied to the intended file.
 
-All schema-seven DDL, upload-version backfill, independent legacy text/file imports, and user_version advancement share a transaction. The old base_cv text/notes and global master file become separate library entries without assuming their contents match. Original timestamps/bytes and legacy rows are retained. Existing tailored files stay attached to applications. No application/master links are inferred, no application JSON or history is rewritten, and no fictional data is added. Reopening does not duplicate imports; a failed migration rolls back the additions.
-
-Before local startup, fully close the app and make a consistent profile backup, including sidecars. Try isolated Demo mode first. Schema-six and older apps cannot open schema seven. Switching branches does not downgrade a database. Restore a matching pre-upgrade backup to return to an older app; never manually lower user_version or delete tables to bypass compatibility checks.
-
-No real/local database has been opened or migrated during this source-only change. Migration tests are source, not execution evidence.
+That branch migrated legacy text and the global master file independently in one transaction, preserving timestamps, bytes, and legacy rows. It did not infer application/master links, rewrite application JSON or history, or reattach tailored files to different applications. The current version-eight migration reuses these import rules only if the library is absent, and preserves an existing complete library. The other pre-merge branch used version seven for Interview preparation; neither is the current schema.
 
 ## Version eight, merged Resume library and Interview schemas
 

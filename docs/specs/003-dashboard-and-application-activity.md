@@ -40,9 +40,9 @@ The renderer uses narrow typed clients and preload operations. Main validates se
 
 ## Acceptance and verification
 
-Source regression coverage includes zero/real dashboard counts, upcoming boundaries, overdue/undated follow-ups, timezone gaps/repeated hours, migration preservation and rollback, atomic audit failures, ownership, cascade deletion, file-backed reopening, and form semantics. These tests have not been executed.
+Source regression coverage includes zero/real dashboard counts, upcoming boundaries, overdue/undated follow-ups, timezone gaps/repeated hours, migration preservation and rollback, atomic audit failures, ownership, cascade deletion, file-backed reopening, and form semantics. The [original implementation record](../verification/spec-003.md) reports that the tests were not run as part of that change. It does not establish a result for current main.
 
-Local acceptance still requires running the existing checks and reviewing keyboard/dialog focus, unsaved-change guards, loading/storage failures, long Vietnamese text, narrow layouts, date handling, restart persistence, and migration failure recovery. Back up the database with the app closed before first running this version. See [implementation evidence](../verification/spec-003.md).
+For local acceptance, run the relevant checks and review keyboard/dialog focus, unsaved-change guards, loading and storage failures, long Vietnamese text, narrow layouts, date handling, restart persistence, and migration failure recovery. Close the app and make a consistent backup before upgrading an existing profile. See [current migration guidance](../database-migrations.md#backup-and-recovery).
 
 ## Out of scope and retained future requirements
 

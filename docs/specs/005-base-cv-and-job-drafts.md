@@ -1,45 +1,41 @@
 # SPEC-005 — Resume and per-application CV drafts (offline)
 
-Status: Implemented in source; local verification pending (target roles moved to Profile spec).
+Status: Implemented in source; local verification pending. Profile target roles are out of scope.
 
-## SPEC-008 integration
+## Current implementation
 
-The sidebar Resume page is now the library defined by SPEC-008. The legacy global text/notes are preserved as an independent imported master. Draft storage remains unchanged, but fit and Copy from Resume now use the application-selected master's reviewed text. No automatic master link is inferred.
+The sidebar Resume page is the [SPEC-008 library](008-resume-library.md). It stores named masters with reviewed text and notes. The original SPEC-005 editor used one profile-wide `base_cv` slot; migration preserves nonblank legacy text or notes as a separate imported master. Existing draft storage is unchanged, and applications are not automatically linked to a master.
 
 ## Outcome
 
-Allow job seekers to store their resume (base CV) text locally, and continue from any application (including newly added `Wishlist` roles) by running a local fit assessment or tailoring a per-application CV draft—without network calls, AI provider keys, or external file parsing.
+Allow job seekers to save reviewed resume text locally and select a master for an application, including a newly added Backlog application. Fit assessment uses local keyword matching, and each application can keep its own CV draft. Neither action uses an AI provider or a network connection.
 
 ## Scope
 
 ### Resume
 
-- Provide a **Resume** destination in the main sidebar alongside **Dashboard** and **Pipeline**.
-- Store one local resume profile containing:
-  - `content`: multiline resume text (up to 60,000 chars, preserving Vietnamese diacritics and line breaks).
-  - `notes`: optional personal notes (up to 10,000 chars).
-- Preserve unsaved edits in the form on validation or storage failure, and guard navigation/close when the resume form has unsaved changes.
+- Use the **Resume** destination in the main sidebar alongside **Dashboard** and **Pipeline**.
+- Save reviewed text (up to 60,000 characters) and optional notes (up to 10,000 characters) on a named master. Both preserve Vietnamese diacritics and line breaks. The library editor keeps unsaved inputs on failure and guards navigation and window close.
 
-### Guided Wishlist / Application workflow
+### Application workflow
 
-- On the Application Details screen (including right after adding a new `Wishlist` application):
-  - **No resume yet**: Prompt the user to add a resume first and provide a **Go to Resume** navigation action before tailoring or scoring.
-  - **Resume available**: Confirm the active resume and ask what the user wants to do next: **Fit assessment** (calculate local keyword match score) or **Tailor CV** (create or edit the per-application CV draft pre-filled from the resume).
-- **Local fit assessment**: Compares normalized terms from the application's `position`, `positionRequirement`, and `jobDescription` against the resume's `content`, reporting a transparent percentage match, matched terms, and missing terms without external AI calls.
+- In application details, select a saved master through the resume preparation or CV draft controls. Use **Manage resume library** to create or edit a master if needed. A file or raw LaTeX alone is not enough for fit assessment or copying text.
+- With a selected master that has saved reviewed text, run **Fit assessment** or create a **Tailor CV** draft prefilled from that text. Editing an existing draft keeps its saved content until the user changes it.
+- **Local fit assessment** compares normalized terms from the application’s `position`, `positionRequirement`, and `jobDescription` against the selected master’s saved reviewed text. It reports a local keyword match percentage and matched and missing terms, without AI. Master notes do not affect the score.
 
 ### Per-application CV draft
 
 - Each application may have one editable CV draft (`title`, `targetRole`, `language`, `content`, `notes`), with `content` required (1–60,000 chars).
-- When creating or editing a draft, offer a **Copy from Resume** action that populates the editor from the saved resume without overwriting saved data until the user clicks **Save draft**.
+- **Copy from Resume** fills the editor’s content from the selected master’s saved reviewed text. It does not copy master notes or overwrite saved draft data before **Save draft**.
 - Support deleting the CV draft with confirmation. Deleting an application cascades and removes its CV draft atomically via SQLite foreign keys.
 
 ## Data and security
 
-- [Schema version three](../../src/main/infrastructure/database/openDatabase.ts) adds `base_cv` and `cv_drafts` tables atomically while preserving all existing version-1 and version-2 tables and rows. (Resume data stored in `base_cv` is resume text/notes only; target roles are managed separately in a future Profile spec.)
-- Strict `zod` schemas validate all IPC inputs in the main process (`registerTrustedHandler` + `isTrustedSender`).
-- The renderer accesses CV storage only through the frozen `window.cv` preload bridge and typed `cvClient`.
-- No dependencies, network destinations, AI providers, or file-system parsers are added.
+- The original [schema version three](../database-migrations.md) added `base_cv` and `cv_drafts` atomically while preserving existing rows. The library and current fit workflow use named masters, not the global `base_cv` slot. A draft’s `targetRole` is per application and is not a Profile target-role list.
+- Strict `zod` schemas validate CV draft IPC inputs in the main process (`registerTrustedHandler` + `isTrustedSender`).
+- Draft storage is accessed through the frozen `window.cv` preload bridge and typed `cvClient`. Master selection uses the separate Resume library bridge.
+- The original SPEC-005 slice added no dependencies, network destinations, AI providers, or file parsers.
 
 ## Out of scope
 
-PDF/DOCX upload and parsing, AI provider/API key configuration, automated AI CV rewriting, and formatted document export remain future work.
+File import was outside the original SPEC-005 slice. [SPEC-006](006-master-resume-import-pdf-sanitized.md) defines the separate, local PDF text import, and [SPEC-008](008-resume-library.md) defines attachments. DOC/DOCX parsing, Profile target roles, AI provider/API key configuration, automated AI CV rewriting, and formatted document export remain out of scope.

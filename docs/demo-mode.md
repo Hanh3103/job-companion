@@ -32,7 +32,7 @@ Close the demo window first. Then run:
 npm start -- --demo --reset-demo
 ~~~
 
-A native dialog defaults to Cancel. Only explicit confirmation replaces demo applications, interviews, notes, history, resume drafts, and any master resume saved inside the demo profile. Deletion, reseeding, and the seed marker share one transaction; a write failure rolls all of them back. A later window-load failure can occur after a successful confirmed reset and is reported accordingly.
+A native dialog defaults to Cancel. Only explicit confirmation replaces the isolated profile’s applications, scheduled interviews, personal entries, history, resume drafts, Resume library data, and Interview preparation data. Deletion, reseeding, and the seed marker share one transaction; a write failure rolls all of them back. A later window-load failure can occur after a successful confirmed reset and is reported accordingly.
 
 Reset without --demo is rejected. Demo/reset flags are rejected in packaged builds. Do not add --reset-demo to a watcher or default startup command. A reset command does not operate on an already-running demo window; close it first. No folder-recursive delete or normal-database reset is provided. Browser/session files in the demo profile are not cleared by database reset.
 
@@ -48,6 +48,8 @@ Source review and regression-test source only. No dependencies were installed an
 
 Local verification must check Electron path/lock behavior, startup-argument propagation to the sandboxed preload, banner visibility while scrolling, native cancellation/confirmation, startup failure messaging, and preservation of a separately backed-up normal profile. Source review is not runtime evidence.
 
-## SPEC-008 library compatibility
+## Current schema and reset coverage
 
-The current demo guard requires schema seven. A confirmed demo reset clears library masters, master file bytes, and application/master links within the same isolated reset transaction. Failure restores these rows too. No resume examples are automatically seeded. Normal-profile records remain outside demo operations. Older schema-six apps cannot open an upgraded demo database; switching branches does not reverse migration.
+Demo operations require schema 8, using the same schema version constant as normal startup. Either supported version-seven database history can upgrade to eight; an older binary cannot reopen an upgraded profile. Switching branches does not reverse a migration. See [database migrations](database-migrations.md) for backups and recovery.
+
+A confirmed Demo reset clears library masters, saved master PDF bytes, application/master links, tailored uploads, resume progress, and Interview preparation data (round progress, preparation notes, personal questions, and saved practice answers) in the same isolated transaction as applications, activity, and reseeding. A write failure rolls these changes back together. The seed adds no resumes or practice answers. Normal-profile records remain outside Demo operations. Database reset does not clear browser/session files or guarantee removal of temporary copies handed to an OS PDF viewer.

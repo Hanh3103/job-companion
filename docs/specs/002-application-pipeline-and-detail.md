@@ -20,7 +20,7 @@ Apply [the shared design system](../../design/DESIGN.md), not the screenshots' b
 - Open the pipeline in Board view by default. Offer a List view over the same records.
 - Show six statuses in contract order: Backlog, Resume, Interview, Offer, Rejected, and Discard. Rejected is the company's decision; Discard is the user's decision not to continue.
 - Each board column has its actual record count and an explicit empty state. The All filter shows all six columns, including empty columns. A specific status filter shows only its matching column and records.
-- Reuse the existing status filter. Keep deadline-ascending order, no-deadline records last, and UUID ordering for equal deadlines. The list uses this order across its visible records; each board column uses it within that column.
+- Reuse the existing status filter. The default order is deadline ascending, no-deadline records last, and UUID ordering for equal deadlines. The list uses the selected sort across its visible records; each board column uses it within that column. [SPEC-004](004-pipeline-search-filter-and-sort.md) defines the additional sort orders.
 - Compact cards show position first, company second, and the saved deadline or No deadline. The column gives the main stage. Interview cards show HR, Behavioral, and Technical badges, with only the explicitly saved current interview stage highlighted. Do not copy example fit scores or invent assessment results.
 - Opening a card shows the record's detail screen. Keep the selected board/list view and filter when returning during the same app session. On restart, default to Board and All; saved application data persists.
 - Keep loading, initial empty, filtered empty, and storage failure states distinguishable. Provide a working load retry.
@@ -65,7 +65,7 @@ stateDiagram-v2
   Details --> Pipeline: Back or confirmed deletion
 ```
 
-The original SPEC-002 reused the application update contract. The pipeline redesign now uses schema version four to map legacy names atomically. See [database migrations](../database-migrations.md). Record IDs, application dates, timestamps, interview/entry data, resume drafts, and existing event text remain intact. No event is invented for a migration. User-driven stage and current interview-stage edits retain SPEC-003's atomic history behavior. No new IPC channel, dependency, permission, or network access is added.
+The original SPEC-002 reused the application update contract. The pipeline redesign introduced the version-four migration to map legacy names atomically. See [database migrations](../database-migrations.md) for the migration history and current version. The redesign preserved record IDs, application dates, timestamps, interview and entry data, resume drafts, and existing event text. It did not invent migration events. User-driven stage and current interview-stage edits retain SPEC-003’s atomic history behavior. The redesign added no IPC channel, dependency, permission, or network access.
 
 ## Out of scope
 
@@ -88,6 +88,6 @@ Regression-test source covers the pure pipeline model, status-update payload/res
 
 The application has an optional explicit current interview stage, HR, Behavioral, or Technical, editable from its application form. Existing records default to unspecified rather than an inferred HR round. Moving the application between main stages preserves this field; it is shown as badges only in Interview. It is separate from scheduled/completed/canceled interview records and does not imply a round is complete.
 
-This board change does not implement mock practice, round-specific preparation notes, or resume-step completion tracking. Their planned detail-screen workflows remain separate follow-up work. The Resume workflow is choose a master resume, fit assessment, and tailoring; the Interview workflow should eventually associate optional/repeatable rounds with mock practice and editable preparation notes. No nonfunctional buttons are added here.
+The board redesign itself did not implement resume-step tracking or interview preparation. The current detail routes are [SPEC-007](007-resume-stage-application-details.md) and [SPEC-008](008-resume-library.md) for Resume, and [SPEC-009](009-interview-application-progress.md) for Interview. Interview preparation has saved round statuses, practice questions and answers, and per-round notes. The round opened in the preparation workspace does not change the saved current interview-stage badge.
 
 Source regression coverage includes renamed stages, badges, disabled dragging, legacy status mapping, preserved dates/history/resume drafts, reopening, and migration rollback. No checks or app execution were performed for this redesign.
