@@ -10,8 +10,8 @@ The current application has no provider integration or API-key storage. This fou
 
 ## Decisions required before implementation
 
-- Approve the initial cloud and/or loopback adapters and their supported models/protocols using current official documentation. Confirm authentication, request and response formats, data retention, regional availability, and pricing where applicable. The design permits several saved configurations but one active model; its sample providers/models do not select a default or approve an adapter, endpoint, SDK, or version.
-- Choose whether an SDK is necessary or the main process can use a small direct adapter. Review any dependency and lockfile change under the existing security policy before adding it.
+- Approve the initial cloud and/or loopback adapters and their supported models/protocols using current official documentation. Confirm authentication, request and response formats, data retention, regional availability, and pricing where applicable. The design permits several saved configurations but one active model; its sample providers/models do not select a default or approve an adapter, endpoint, or package version. The SDK recommendation below does not waive dependency or network approval.
+- Review Vercel AI SDK Core and one initial direct cloud-provider adapter under the existing dependency/security policy, including exact versions, transitive dependencies, lockfile changes, and Electron compatibility. Provider/model selection and installation remain separate gates; add local-model adapters only after their own review.
 - Approve exact cloud destinations and the loopback scheme/address/port/path policy for each local adapter, plus discovery/test bounds, timeout, input/output bounds, concurrency, and per-request usage controls. Keep renderer network denial unchanged. Do not silently choose the cheapest model or a fallback provider.
 - Confirm the supported Windows credential-storage mechanism and behavior when secure storage is unavailable. Define any new settings or storage format and migration before coding; never repurpose application or resume fields for credentials.
 
@@ -101,6 +101,20 @@ Enforce configured limits, cancellation, timeout, and response validation in mai
 
 Follow the existing [feature architecture](../feature-architecture.md) and [security requirements](../security.md). Separate the settings view/presenter, typed client, strict shared contracts, trusted main IPC handlers, credential storage, and provider adapter. Keep provider code and secret access out of React, preload implementation logic, and database repositories.
 
+### Recommended integration approach
+
+Use **Vercel AI SDK Core** as a thin integration layer in Electron's main process, behind the app-owned validated IPC and request boundary. Use direct provider adapters, not Vercel AI Gateway or a hosted backend. This is the recommended implementation direction, not authorization to install dependencies or enable network access.
+
+Start with Core and **one explicitly approved direct cloud-provider adapter/model**. Add approved local-model adapters in a later increment while retaining the proposed cloud/local settings design; unavailable adapters must remain truthfully unavailable. Review the exact Core/provider package versions, transitive dependencies, lockfile changes, and Electron main-process bundling/runtime compatibility before approval. Do not add every provider package up front. No provider, model, or package version is selected here.
+
+Keep OS-protected credentials, active-configuration selection, endpoint allowlists and loopback checks, exact-content preview/consent, limits, cancellation, safe errors, and explicit saving in app-owned main-process logic. The SDK is not the security or persistence boundary. Do not expose SDK objects, generic SDK options, or credentials through preload or React.
+
+Set **`maxRetries: 0`** explicitly for SDK requests and prevent automatic retries in provider/transport wrappers as well. Preserve request-scoped timeout/cancellation and stale-response fencing. Use schema-shaped, bounded outputs for approved future features, followed by app validation and user review; a valid schema does not establish factual accuracy. Core adoption does not authorize generation IPC before the corresponding feature is approved.
+
+Do not add AI SDK UI/chat hooks, agents, tool execution, Vercel hosting, or AI Gateway for this scope. Use the existing React forms and presenters. Local model discovery remains a separate, explicit, bounded adapter operation, not a reason to introduce generic network access or automatic inference.
+
+See the official [provider selection](https://ai-sdk.dev/docs/getting-started/choosing-a-provider), [library structure](https://ai-sdk.dev/docs/getting-started/navigating-the-library), [request settings](https://ai-sdk.dev/docs/ai-sdk-core/settings), and [structured output](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data) documentation during version and compatibility review. Do not assume every local runtime supports the same protocol or structured-output capabilities.
+
 ```mermaid
 flowchart LR
   Settings[Settings, explicit tests, and local model discovery] --> Client[Typed client]
@@ -111,8 +125,9 @@ flowchart LR
   Main --> Exact[Explicit test or discovery: exact saved or draft configuration]
   Main --> Future[Future feature only: approved consented request]
   Future --> Active[At most one active model; no fallback]
-  Exact --> Adapter[Approved cloud or local adapter]
-  Active --> Adapter
+  Exact --> Adapter[Approved adapter; explicit tests or discovery]
+  Active --> SDK[AI SDK Core in main]
+  SDK --> Adapter
   Adapter --> Provider[Approved HTTPS cloud destination or validated loopback runtime]
   Main --> Result[Validated safe result or error]
   Result --> Review[Renderer review; no automatic save]
@@ -135,7 +150,7 @@ No implementation or verification pass is claimed by this document. When impleme
 - Validate strict settings/test/request payloads, sender/frame checks, unknown fields, bounds, and rejected destinations. Confirm existing renderer restrictions remain intact.
 - Verify no network call on startup, settings read/save/activation, cancellation before send, or ordinary offline workflows. Explicit tests use only the disclosed fixed payload. Local discovery returns actual bounded metadata and does not test inference, activate a model, or send personal context.
 - Test secure-storage unavailable behavior, save/replace/remove failures, profile isolation, restart persistence, and absence of credentials from logs, errors, renderer reads, database records, and backup/export paths.
-- Test cancellation, timeout, invalid credentials, rate limits, model access failures, malformed output, oversized input/output, and late responses after edits or profile/context changes. Confirm there is no silent retry or failover.
+- Test cancellation, timeout, invalid credentials, rate limits, model access failures, malformed output, oversized input/output, and late responses after edits or profile/context changes. Confirm there is no silent retry or failover, including explicit `maxRetries: 0` and disabled wrapper retries. Review Electron main-process bundling compatibility without exposing SDK/provider code or credentials to the renderer.
 - Future feature specs must add tests for content preview and consent boundaries, plain-text rendering, explicit acceptance, and preservation of saved data and unsaved edits on every failure path. These are not implemented generation features or foundation acceptance claims.
 - Test one-active-model enforcement, staged selector versus immediate Connect, pending-edit guards, active removal without fallback, safe key/token replacement, custom IDs, invalidated test identities, and uncertain save reconciliation.
 - Test loopback parsing and destination validation, redirects, proxy bypass prevention, disallowed LAN/remote/link-local addresses, malicious discovery metadata, missing runtimes/models, unsupported adapters, and all cancellation/failure paths. No test may install or pull models or invoke a real external runtime automatically.
