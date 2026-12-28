@@ -1,6 +1,6 @@
 # Feature specifications
 
-The table describes implementation in main. Dated automated results are not verification of the current revision.
+The table distinguishes source-implemented features from proposed work. Dated automated results are not verification of the current revision.
 
 | Spec | Scope | Status |
 | --- | --- | --- |
@@ -13,5 +13,6 @@ The table describes implementation in main. Dated automated results are not veri
 | [SPEC-007](007-resume-stage-application-details.md) | Resume-stage details, local resume files, saved step statuses, tailoring workspace, and recording applied dates | Source implemented; local verification pending |
 | [SPEC-008](008-resume-library.md) | Resume library, PDF/LaTeX master editor, reviewed text, safe reuse/removal, and application master selection | Source implemented; local verification pending |
 | [SPEC-009](009-interview-application-progress.md) | Interview-stage progress, per-round preparation notes, local mock-interview practice, and saved-fact job details | Source implemented; local verification pending |
+| [SPEC-010](010-ai-integration-foundation.md) | Opt-in provider setup, secure API-key handling, explicit connection testing, and shared consent/request boundaries for future AI features | Proposed; not implemented |
 
 The [design-reference contract](../../design/SPEC-002-003.md) explains how the supplied dashboard, pipeline, and application-detail references map to the specs. The [database migration guide](../database-migrations.md#version-eight-merged-resume-library-and-interview-schemas) explains how current schema version eight reconciles the Resume library and Interview schemas.
