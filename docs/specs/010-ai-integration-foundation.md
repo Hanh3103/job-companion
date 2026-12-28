@@ -97,3 +97,5 @@ No implementation or verification pass is claimed by this document. When impleme
 AI resume rewriting, AI fit or hiring scores, generated STAR answers or interview feedback, OCR, file upload to providers, agents/tool execution, automatic application submission, employer contact, cloud sync, shared accounts or hosted key proxies, custom provider URLs, multiple-provider routing, automatic model selection, background generation, and packaging restoration.
 
 Future feature specs may use this foundation after approval. [SPEC-005](005-base-cv-and-job-drafts.md) remains local keyword matching, [SPEC-006](006-master-resume-import-pdf-sanitized.md) remains local extraction, and [SPEC-009](009-interview-application-progress.md) remains manually authored preparation until separate AI feature work is approved.
+
+[Proposed SPEC-011](011-ai-fit-assessment.md) defines AI fit assessment as a separate feature dependent on this foundation. Its content-bearing requests remain unavailable until that feature is approved and implemented.
