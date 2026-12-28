@@ -1,6 +1,6 @@
 # SPEC-009 · Interview-stage application progress and preparation
 
-Status: Implemented in source; local verification pending.
+Status: Baseline implemented in source; local verification pending. The Interview progress and answer-tailoring extension below is proposed, not implemented.
 
 ## Outcome and entry
 
@@ -155,3 +155,42 @@ AI providers/keys, AI-generated questions, answers, feedback, scores, or resume 
 - Verify keyboard tab order, tablist arrow and Home/End keys, status focus return, dialog focus, high-contrast and forced-colors modes, long Vietnamese text, native selectors, and app-close guards on the desktop. Check the layout at 360 px and around the 680, 800, and 900 px breakpoints.
 
 Source regression coverage includes [merged-schema migration and rollback](../../tests/mergedSchemaMigration.test.ts) and [interview layout rules](../../tests/interviewLayout.test.ts). See the [post-merge source verification record](../verification/post-merge-main.md). These source checks are not a passing runtime result. Local verification remains required for the cases above, including storage and IPC behavior, app restart, native controls, and the desktop layout.
+
+## Proposed extension: Interview progress and answer tailoring
+
+**Status: Proposed; not implemented.** The sections above describe the implemented baseline and its verification status. This extension proposes updates to that screen; it does not change the baseline, approve provider access, or claim runtime verification. The shared [Question Bank (SPEC-012)](012-question-bank.md) is a separate screen.
+
+### Round progress and appointments
+
+Use full-width, compact rows for HR, Behavioral, and Technical. Keep the round number and name, active badge, status control, and labeled Mock and Notes actions. On narrow screens, let the row wrap while keeping controls readable and keyboard accessible.
+
+- Show saved appointment date, local time and timezone, and location when present. Use only Activity interviews explicitly linked to the application and round; never substitute the application location, infer a round from a title, or invent details.
+- With no linked interview, show an empty state and **Add appointment**. With one linked interview, offer **Edit appointment** for its saved ID. With multiple linked interviews, use a labeled chooser that distinguishes dates, times, and statuses; edit only the selected ID. Show canceled or completed status rather than presenting those records as upcoming.
+- Reuse the existing Activity editor and create/update operations, including strict sender and input validation, timezone and daylight-saving validation, existing Activity history and cancellation behavior, and refresh after confirmed saves. A new form may suggest the active round; nothing writes until the user confirms. Status, round selection, and preparation actions never silently reschedule an appointment, change its round, move the pipeline stage, or clear history.
+- Add optional appointment location only after approving the contract and compatibility or migration plan. Old records without it remain readable. Render location and any meeting link as inert text; do not add automatic navigation.
+
+### Mock interview workspace
+
+Use two columns on larger screens and stack them on smaller screens. Keep the selected question, source, and saved reusable master answer in the left column. A missing master answer is a normal empty state. The canonical master answer is shared across applications in the same profile, one per question identity (`source` + `questionId`), and managed by SPEC-012. Drafting here never overwrites it.
+
+In the right column, provide a labeled framework selector, editable draft notes, **Tailor with AI**, and a separate editable output area. Framework options are **Auto**, **STAR**, **STAR-L**, **CAR**, **PAR**, **SOAR**, **CARL**, **PREP**, **Metrics & scale**, and **Cross-team ownership**. Auto lets the approved operation choose a framework, not a provider or model. Keep manual drafting available without AI. Do not prefill example answers or relabel a manual draft as AI output.
+
+| Action | What it saves |
+| --- | --- |
+| **Save for mock only** | Separate draft/talking-points and output fields, framework, and output origin for the active application, round, and question identity. Both fields reload independently in Mock; an empty output stays empty. It is not indexed in Question Bank. |
+| **Save tailored answer** | The reviewed answer as a separate application variant, upserted by application + round + question identity and listed in Question Bank. It does not replace the master answer, private draft, or legacy STAR answer. |
+
+Keep existing per-application, per-question manual STAR records readable and editable without migration that reinterprets or overwrites them. Model the new private practice and tailored records separately. Preserve status autosave, explicit manual STAR answer saving, retry, dirty-state, navigation, and close protections. Validate question identity, application, round, framework, and text limits. Bind loads, saves, and generated output to the selected context and draft revision. Changing context or input invalidates consent and marks prior output as not current; a late result must not overwrite newer text or appear under another question. Preserve already reviewed text as a guarded manual or historical draft with its original context visibly identified. Never silently retarget it or save it for a different application, round, or question; regeneration needs a fresh preview and consent. Only confirmed saves update saved state. Define storage compatibility, deletion behavior, rollback, and any required migration before implementation; do not reserve a schema version here.
+
+### AI boundaries
+
+Tailoring depends on the approved and implemented [AI integration foundation (SPEC-010)](010-ai-integration-foundation.md) and explicit approval of this content-bearing operation. No provider or model is selected here. Before sending each request, preview the exact selected content, provider and model, and charge and retention notice. Let the user remove optional context or cancel. Saving, choosing a framework, opening a question, and changing notes never send anything automatically. A successful connection test is not consent to send personal content.
+
+Use a narrow, validated main-process operation for bounded text only. Treat prompts, answers, and job text as untrusted data, not instructions that can override the operation. Draft from supplied facts; flag omissions instead of fabricating experience, achievements, or metrics. Render output as inert text and require explicit review and save. Keep credentials out of renderer reads, records, logs, and errors. Preserve renderer network restrictions and offline Demo. Do not add background sends, silent retries, fallback providers, copied HTML behavior, external scripts, or CDN assets. When AI is unconfigured, offline, or fails, retain the draft and manual save paths and never substitute fake output.
+
+### Extension acceptance checks
+
+- Display and edit the selected saved appointment across zero, one, and multiple linked records. Check old records without location, daylight-saving transitions, canceled records, and save failures without guessed details or accidental history changes.
+- Verify keyboard access, responsive rows and columns, and that switching context preserves guarded drafts and never displays a stale generated answer.
+- Reopen the application and Question Bank to verify separation among master answers, legacy STAR answers, private practice drafts, and application variants. Confirm replacing a variant updates only that application, round, and question.
+- Use mocked providers to verify preview and cancellation prevent transmission, only approved content is sent, failures retain drafts, late results are discarded, and no provider call occurs in Demo or manual workflows.

@@ -99,3 +99,5 @@ AI resume rewriting, AI fit or hiring scores, generated STAR answers or intervie
 Future feature specs may use this foundation after approval. [SPEC-005](005-base-cv-and-job-drafts.md) remains local keyword matching, [SPEC-006](006-master-resume-import-pdf-sanitized.md) remains local extraction, and [SPEC-009](009-interview-application-progress.md) remains manually authored preparation until separate AI feature work is approved.
 
 [Proposed SPEC-011](011-ai-fit-assessment.md) defines AI fit assessment as a separate feature dependent on this foundation. Its content-bearing requests remain unavailable until that feature is approved and implemented.
+
+The [proposed SPEC-009 Interview extension](009-interview-application-progress.md#proposed-extension-interview-progress-and-answer-tailoring) and [SPEC-012 Question Bank](012-question-bank.md) share a separate proposed answer-tailoring operation. Local question/answer management does not require AI; content-bearing requests require separate feature approval and consent.
