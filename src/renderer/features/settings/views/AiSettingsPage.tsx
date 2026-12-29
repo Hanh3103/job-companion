@@ -37,9 +37,9 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
   const confirmation = presenter.confirmation;
   return <div className="ai-settings">
     <header className="ai-page-header">
-      <div><div className="ai-title"><h1 ref={heading} tabIndex={-1}>Settings</h1><span className="ai-pill">AI Models &amp; Keys</span></div>
+      <div><div className="ai-title"><h1 ref={heading} tabIndex={-1}>Settings</h1></div>
         <p>Optional AI configuration. Application tracking remains available offline.</p></div>
-      <button type="button" disabled={disabled || !presenter.snapshot || presenter.needsReload} onClick={() => { void presenter.save(); }}>Save settings</button>
+      <button type="button" disabled={disabled || !presenter.snapshot || presenter.needsReload} onClick={() => { void presenter.save(); }}><Icon name="save" size={18} />Save settings</button>
     </header>
     <div role="tablist" aria-label="Settings categories" className="ai-tabs">
       {(['ai', 'general'] as const).map((value, index) => <button key={value} type="button" role="tab"
@@ -47,13 +47,13 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
         tabIndex={tab === value ? 0 : -1} disabled={presenter.isBusy}
         ref={element => { tabs.current[index] = element; }}
         onKeyDown={event => handleTabKey(event, index)} onClick={() => setTab(value)}>
-        {value === 'ai' ? 'AI Models & Keys' : 'General'}
+        <Icon name={value === 'ai' ? 'key' : 'settings'} size={18} />{value === 'ai' ? 'AI Models & Keys' : 'General'}
       </button>)}
     </div>
     {presenter.isLoading && <p role="status">Loading local settings…</p>}
     {presenter.error && <div className="alert" role="alert"><p>{presenter.error}</p></div>}
     {!presenter.snapshot && !presenter.isLoading && <button type="button" onClick={() => { void presenter.load(); }}>Retry loading settings</button>}
-    {presenter.snapshot && <button type="button" className="secondary" disabled={disabled}
+    {presenter.snapshot && presenter.needsReload && <button type="button" className="secondary" disabled={disabled}
       onClick={() => { void presenter.reconcile(); }}>Reload saved settings</button>}
     {presenter.notice && <div className="notice" role="status"><span>{presenter.notice}</span>
       <button type="button" className="secondary" onClick={presenter.dismissNotice}>Dismiss</button></div>}
@@ -65,10 +65,10 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
     </p>}
     <section id="settings-panel-ai" role="tabpanel" aria-labelledby="settings-tab-ai" hidden={tab !== 'ai'}>
       <section className="ai-active-summary" aria-label="Active AI model">
-        <div><h2><Icon name="assessment" /> Connected AI model</h2>
-          <p>{active ? `${configurationLabel(active)} · ${activeStatus}` : 'No active model'}</p>
+        <div><div className="ai-summary-heading"><h2><Icon name="sparkles" size={20} /> Connected AI Model</h2><span className={'ai-pill' + (!active || activeStatus.startsWith('Not ready') ? ' ai-pill-neutral' : '')} role="status">{active ? activeStatus : 'No active model'}</span></div>
+          {active && <p className="ai-muted">{configurationLabel(active)}</p>}
           <p className="ai-muted">One active model across approved AI features. No fallback or automatic test.</p></div>
-        <label>Active model
+        <label className="ai-active-select">Active model
           <select value={presenter.activeId ?? ''} disabled={disabled}
             onChange={event => presenter.chooseActive(event.target.value || null)}>
             <option value="">No active model</option>
@@ -80,20 +80,20 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
       </section>
       <div className="ai-settings-columns">
         <section className="ai-settings-column" aria-label="Cloud providers">
-          <h2><Icon name="shield" /> Cloud AI providers &amp; API keys</h2>
+          <div className="ai-section-heading"><h2><Icon name="key" size={20} /> Cloud AI Providers &amp; API Keys</h2><span className="ai-section-note"><Icon name="shield" size={16} />{presenter.snapshot?.protectionAvailable ? 'OS key protection available' : 'Key protection unavailable'}</span></div>
           <p className="ai-muted">Create a separate key for Job Companion with the least available permissions and a provider-supported spending limit. Revoke it independently when no longer needed. Budgets/alerts are not guaranteed hard caps.</p>
           {presenter.configurations.map(configuration => configuration.kind === 'cloud'
             && <CloudProviderCard key={configuration.id} configuration={configuration} presenter={presenter} />)}
         </section>
         <section className="ai-settings-column" aria-label="Local models">
-          <h2>Local models</h2>
+          <div className="ai-section-heading"><h2><Icon name="server" size={20} />Local Models</h2><span className="ai-pill ai-pill-info">No external API key</span></div>
           <p className="ai-muted">Uses an already-running runtime on localhost. Does not install or download models.</p>
           <LocalModelSettings presenter={presenter} />
         </section>
       </div>
     </section>
     <section id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general" hidden={tab !== 'general'}>
-      <div className="ai-card"><h2>General settings</h2><p>Future settings will appear here. No additional preferences are implemented.</p></div>
+      <div className="ai-general-placeholder"><span className="ai-placeholder-icon"><Icon name="settings" size={24} /></span><h2>General Settings</h2><p>Additional workspace preferences and configuration options will appear here as new features are added.</p></div>
     </section>
     {confirmation && <Modal title={confirmation.kind === 'reload' ? 'Use the saved settings?' : confirmation.kind === 'probe' ? confirmation.discovery ? 'Fetch local model identifiers?' : 'Send a connection test?' : 'Stage removal?'}
       onCancel={presenter.cancelConfirmation}>

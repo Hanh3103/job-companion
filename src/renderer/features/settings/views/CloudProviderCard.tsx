@@ -11,9 +11,9 @@ export function CredentialInput({ id, value, disabled, onChange }: {
     <input id={id} type={revealed ? 'text' : 'password'} value={value}
       autoComplete="new-password" spellCheck={false} maxLength={4096} disabled={disabled}
       onChange={event => onChange(event.target.value)} onBlur={() => setRevealed(false)} />
-    <button type="button" className="secondary" disabled={disabled} aria-pressed={revealed}
+    <button type="button" className="secondary" disabled={disabled} aria-label={revealed ? 'Hide new credential input' : 'Show new credential input'} aria-pressed={revealed}
       onBlur={() => setRevealed(false)} onClick={() => setRevealed(previous => !previous)}>
-      {revealed ? 'Hide new input' : 'Show new input'}
+      {revealed ? 'Hide' : 'Show'}
     </button>
   </div>;
 }
@@ -34,11 +34,8 @@ export function CloudProviderCard({ configuration, presenter }: {
   ].filter((value): value is string => Boolean(value)))];
   return <section className={'ai-card' + (active ? ' ai-card-active' : '')} aria-label={providerNames[configuration.provider]}>
     <div className="ai-card-heading">
-      <h3>{providerNames[configuration.provider]}</h3>
-      {active && <span className="ai-pill">Active · not a live connection</span>}
-    </div>
-    <p className="ai-muted" role="status">{presenter.credentialStatus(configuration)}</p>
-    <label htmlFor={`model-${configuration.id}`}>Model</label>
+      <div className="ai-provider-title"><h3>{providerNames[configuration.provider]}</h3><span className={'ai-pill' + (active ? '' : ' ai-pill-neutral')} role="status">{active ? 'Active · not a live connection' : presenter.credentialStatus(configuration)}</span></div>
+    <label className="sr-only" htmlFor={`model-${configuration.id}`}>Model</label>
     <div className="ai-control-row">
       <select id={`model-${configuration.id}`} disabled={disabled}
         value={draftModel !== undefined ? '__custom__' : configuration.model}
@@ -50,9 +47,11 @@ export function CloudProviderCard({ configuration, presenter }: {
         {models.map(model => <option key={model} value={model}>{model}</option>)}
         <option value="__custom__">+ Custom model ID…</option>
       </select>
-      <button type="button" className="secondary" disabled={disabled || active || !configuration.model}
-        onClick={() => { void presenter.connect(configuration.id); }}>Connect</button>
+      <button type="button" className={active ? 'ai-connect-active' : undefined} disabled={disabled || active || !configuration.model}
+        onClick={() => { void presenter.connect(configuration.id); }}><Icon name={active ? 'check' : 'power'} size={16} />{active ? 'Active' : 'Connect'}</button>
     </div>
+    </div>
+    {active && <p className="ai-muted" role="status">{presenter.credentialStatus(configuration)}</p>}
     {draftModel !== undefined && <div className="ai-custom-model">
       <label htmlFor={`custom-${configuration.id}`}>Custom model identifier</label>
       <input id={`custom-${configuration.id}`} value={draftModel} maxLength={128} disabled={disabled}
@@ -62,8 +61,9 @@ export function CloudProviderCard({ configuration, presenter }: {
         <button type="button" className="secondary" disabled={disabled} onClick={() => presenter.cancelCustomModel(configuration.id)}>Cancel</button>
       </div>
     </div>}
+    <div className="ai-key-row">
     {saved && !replacing ? <div className="ai-saved-key" aria-label="Saved key, value unavailable">
-      <span aria-hidden="true">••••••••••••</span><Icon name="shield" size={16} /><span>Encrypted</span>
+      <span className="ai-key-mask" aria-hidden="true">••••••••••••</span><span className="ai-encrypted"><Icon name="shield" size={16} />Encrypted</span>
     </div> : <>
       <label htmlFor={`key-${configuration.id}`}>{saved ? 'Replacement API key' : 'API key'}</label>
       <CredentialInput id={`key-${configuration.id}`} value={replacing ? change.value : ''}
@@ -78,6 +78,7 @@ export function CloudProviderCard({ configuration, presenter }: {
         onClick={() => presenter.requestRemoveSecret(configuration.id)}>Delete key</button>}
       <button type="button" className="secondary" disabled={disabled || draftModel !== undefined}
         onClick={() => presenter.requestProbe(configuration)}>Test connection</button>
+    </div>
     </div>
     {presenter.testMessages[configuration.id] && <p role="status">{presenter.testMessages[configuration.id]}</p>}
     {configuration.provider === 'opencode' && <p className="ai-muted">OpenCode-hosted inference uses its own key, billing, retention, and upstream routing. Direct-provider keys are never reused here.</p>}

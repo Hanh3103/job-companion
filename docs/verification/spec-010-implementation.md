@@ -47,3 +47,12 @@ No Electron launch, database migration, live provider request, model discovery r
 On the supported Windows runtime, verify async safeStorage behavior, key replacement/removal failures, account changes, and unavailable protection. Verify all four cloud adapters and all four localhost runtime protocols only with separately authorized fictional/nonpersonal requests. Confirm renderer network denial, sender rejection, redirects/proxies, loopback connection policy, bounded hostile responses, no secret leakage in errors/logs/diagnostics/backups, profile isolation, and failures at every persistence boundary.
 
 Manually verify keyboard tabs and dialogs, dirty/busy navigation and close guards, save/reload reconciliation after uncertain commits, restart not-ready state, cancellation races, 360px wrapping, 900px stacking, and unchanged offline application/resume/interview workflows. UI, transport, IPC integration, real OS protection, and provider compatibility require further local coverage beyond the authored unit tests.
+
+
+## Settings reference-layout follow-up, Dec 29, 2026
+
+Source-only visual alignment with the supplied Settings HTML. Removed the AI Models & Keys badge beside Settings, retained the category tab, restored full-width white header/tabs, 2px tab underline, reference card typography/spacing, provider header and key-action grouping, 640px paired fields, 1024px outer columns, compact local rows, and dashed empty/General states. Added local SVG icons only; no remote assets or dependencies. Existing Job Companion shell/branding/fonts and security-specific copy and controls remain intentional adaptations.
+
+Reviewed edited JSX and scoped CSS against the reference source and for accessibility/cascade issues. Retained active-provider credential-change feedback, all reset/removal actions, credential reveal/remask behavior, confirmation dialogs, and request handlers. No changes to presenters, contracts, main/preload, storage, credentials, providers, dependencies, or network policy.
+
+No commands, installs, tests, typechecks, builds, Electron launch, database access, screenshots, or CI dispatch were performed for this follow-up. Earlier verification results above predate these changes and are not validation of this patch. Still required when execution is authorized: typecheck/tests/build, Settings visual comparison at 360/640/900/1024px and desktop widths, keyboard/zoom/forced-color checks, saved/replacement/removal and empty states, and confirmation dialog review. Exact pixel fidelity is not claimed.

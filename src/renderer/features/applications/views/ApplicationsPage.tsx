@@ -130,7 +130,7 @@ export function ApplicationsPage(): JSX.Element {
             </button>
           </div>
         )}
-        <main className="pipeline-main">
+        <main className={isSettings ? 'pipeline-main ai-settings-main' : 'pipeline-main'}>
           {isSettings && <AiSettingsPage onGuardChange={presenter.setCvGuard} />}
           {isDashboard && (
             <DashboardPage
