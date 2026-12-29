@@ -65,6 +65,16 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   }
 }
 
+function handleStartupFailure(): void {
+  dialog.showErrorBox(
+    demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
+    demoProfile
+      ? 'The demo profile could not start. A confirmed demo reset may already have completed. Normal records are not part of demo resets. Check disk access and available space.'
+      : 'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
+  );
+  app.quit();
+}
+
 async function initializeApplication(): Promise<void> {
   try {
     if (demoStartupError) {
@@ -146,13 +156,7 @@ async function initializeApplication(): Promise<void> {
       });
     }
   } catch {
-    dialog.showErrorBox(
-      demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
-      demoProfile
-        ? 'The demo profile could not start. A confirmed demo reset may already have completed. Normal records are not part of demo resets. Check disk access and available space.'
-        : 'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
-    );
-    app.quit();
+    handleStartupFailure();
   }
 }
 
@@ -165,7 +169,11 @@ if (!app.requestSingleInstanceLock()) {
     applicationWindow.focus();
   });
 
-  void app.whenReady().then(initializeApplication);
+  // The main process is bundled as CommonJS, so startup cannot use top-level
+  // await. Register on the ready event and handle any unexpected rejection.
+  app.once('ready', () => {
+    initializeApplication().catch(handleStartupFailure);
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
     removeHandlers?.();

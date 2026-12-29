@@ -26,6 +26,7 @@ Writes use a private temporary file, file synchronization, and replacement, then
 - Authored main-only adapter selection and request policy, direct no-proxy transport, loopback DNS address pinning, redirect rejection, bounded responses, cancellation, and hard request deadlines.
 - Authored staged settings UI, explicit per-request consent, empty replacement inputs, constant saved-key placeholders, active/not-ready state, safe reconciliation, and existing navigation/window-close guards.
 - Stabilized the viewport with a reserved scrollbar gutter so switching between the taller AI Models & Keys tab and the shorter General tab cannot shift the page header's right-aligned Save settings button.
+- Replaced the main process's top-level voided ready promise with an `app.once('ready')` callback and explicit rejection handling routed to the existing startup failure dialog, avoiding top-level promise-chain findings without using top-level await in the CommonJS bundle.
 - Authored `tests/aiSettings.test.ts` and connected it to the existing test entry. Coverage includes schema and endpoint rejection, no automatic calls, ciphertext-reference snapshots, failed replacement preservation, session-token restart behavior, active credential removal, draft-test isolation, stale results, cancellation, deadline settlement, Demo isolation, and corrupt-file refusal. Protection and provider implementations in those tests are fictional injected doubles, not live cryptography or network evidence.
 
 ## Automated checks performed
