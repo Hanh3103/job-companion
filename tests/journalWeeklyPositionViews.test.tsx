@@ -50,13 +50,21 @@ test('new Day entries use the sole active position or explicit Unassigned', () =
   assert.equal(newDay('2025-12-22', positions).input.position, null);
 });
 
-test('Week displays read-only recap and evidence positions with no position dropdowns', () => {
+test('Week matches the reference controls without date or position editors', () => {
   const value = presenter(assigned);
   const before = JSON.stringify(serializeWeek(value.week.input));
   const markup = renderToStaticMarkup(<JournalWeek presenter={value} />);
   assert.ok(markup.includes('Software Engineer II'));
-  assert.ok(markup.includes('Manage in Year'));
-  assert.ok(markup.includes('Change week'));
+  assert.equal(markup.includes('Manage in Year'), false);
+  assert.equal(markup.includes('Change week'), false);
+  assert.equal(markup.includes('Open Year'), false);
+  assert.equal(markup.includes('Evidence date'), false);
+  assert.equal(markup.includes('type="date"'), false);
+  assert.equal((markup.match(/<input/g) ?? []).length, 3);
+  assert.equal((markup.match(/<textarea/g) ?? []).length, 5);
+  assert.ok(markup.includes('Save week'));
+  assert.ok(markup.includes('journal-field-count'));
+  assert.ok(markup.includes('journal-visually-hidden'));
   assert.equal(markup.includes('Change week or position'), false);
   assert.equal(markup.includes('<select'), false);
   assert.equal(markup.includes('Choose position'), false);
@@ -73,14 +81,72 @@ test('Year owns the weekly recap and result position pickers without rewriting e
   assert.ok(markup.includes('data-journal-path="weekly.position"'));
   assert.ok(markup.includes('data-journal-path="weekly.results.0.position"'));
   assert.ok(markup.includes('Return to Week'));
+  assert.ok(markup.includes('Summary settings'));
+  assert.ok(markup.includes('data-journal-path="weekly.results.0.date"'));
+  assert.ok(markup.includes('This week'));
+  assert.equal(markup.includes('<details class="journal-summary-settings" open'), false);
   assert.equal(JSON.stringify(serializeWeek(value.week.input)), before);
 });
 
 test('an unresolved weekly position points to Year and remains different from explicit Unassigned', () => {
   const unresolved = renderToStaticMarkup(<JournalWeek presenter={presenter(undefined)} />);
   assert.ok(unresolved.includes('Set position in Year'));
-  assert.ok(unresolved.includes('position in the Year tab before saving.'));
+  assert.equal(unresolved.includes('Open Year'), false);
   const unassigned = renderToStaticMarkup(<JournalWeek presenter={presenter(null)} />);
   assert.ok(unassigned.includes('Unassigned'));
-  assert.equal(unassigned.includes('position in the Year tab before saving.'), false);
+  assert.equal(unassigned.includes('Set position in Year'), false);
+});
+
+test('Year follows the HTML section order and restores the review window fields', () => {
+  const value = presenter(assigned);
+  const markup = renderToStaticMarkup(<JournalReview presenter={value} />);
+  const labels = ['Year-end summary header', 'Review period and position', 'Draft year from weekly recaps', 'Top achievements', 'Annual review reflections', 'Meeting talking points', 'Last year history'];
+  let previous = -1;
+  for (const label of labels) {
+    const index = markup.indexOf('aria-label="' + label + '"');
+    assert.ok(index > previous, label + ' should appear in reference order');
+    previous = index;
+  }
+  assert.ok(markup.includes('data-journal-path="from"'));
+  assert.ok(markup.includes('data-journal-path="to"'));
+  const header = markup.slice(markup.indexOf('aria-label="Year-end summary header"'), markup.indexOf('</section>'));
+  assert.equal(header.includes('<button'), false);
+  assert.equal(markup.includes('aria-label="Position notes"'), false);
+  assert.ok(markup.includes('Save summary'));
+});
+
+test('out-of-window new evidence stays reachable for correction', () => {
+  const value = presenter(assigned);
+  value.review.input.from = '2026-01-01';
+  value.review.input.to = '2026-06-30';
+  value.review.input.achievements = [{ id: null, draftKey: 'draft-outside', date: '2026-12-22', position: assigned, achievement: 'Retained evidence', impact: '', skill: '' }];
+  const markup = renderToStaticMarkup(<JournalReview presenter={value} />);
+  assert.ok(markup.includes('This edited achievement is outside the review window.'));
+  assert.equal(markup.includes('<article hidden'), false);
+  assert.ok(markup.includes('data-journal-path="achievements.0.date"'));
+});
+
+test('edited saved evidence outside the window stays visible', () => {
+  const value = presenter(assigned);
+  value.review.input.from = '2026-01-01';
+  value.review.input.to = '2026-06-30';
+  value.review.input.achievements = [{ id: '33333333-3333-4333-8333-333333333333', draftKey: 'saved-row', date: '2026-05-01', position: assigned, achievement: 'Saved evidence', impact: '', skill: '' }];
+  value.review.baseline = JSON.stringify(value.review.input);
+  value.review.input.achievements = value.review.input.achievements.map(item => ({ ...item, date: '2026-12-22' }));
+  const markup = renderToStaticMarkup(<JournalReview presenter={value} />);
+  assert.ok(markup.includes('This edited achievement is outside the review window.'));
+  assert.equal(markup.includes('<article hidden'), false);
+});
+
+test('unchanged legacy evidence outside the window is retained without a false draft warning', () => {
+  const value = presenter(assigned);
+  value.review.input.from = '2026-01-01';
+  value.review.input.to = '2026-06-30';
+  value.review.input.achievements = [{ id: null, storageKey: '44444444-4444-4444-8444-444444444444', draftKey: 'legacy-row', date: '2026-12-22', position: assigned, achievement: 'Historical evidence', impact: '', skill: '' }];
+  value.review.baseline = JSON.stringify(value.review.input);
+  const before = JSON.stringify(value.review.input);
+  const markup = renderToStaticMarkup(<JournalReview presenter={value} />);
+  assert.equal(markup.includes('This edited achievement is outside the review window.'), false);
+  assert.ok(markup.includes('1 hidden by filters'));
+  assert.equal(JSON.stringify(value.review.input), before);
 });

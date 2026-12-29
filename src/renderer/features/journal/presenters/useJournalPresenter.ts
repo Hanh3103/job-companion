@@ -228,17 +228,20 @@ export function useJournalPresenter() {
       const missing: Record<string, string> = {};
       if (week.input.position === undefined) missing['weekly.position'] = 'Choose the weekly recap position here, or explicitly choose Unassigned.';
       week.input.results.forEach((result, index) => {
-        if (isJournalDate(result.date) && result.position === undefined) missing['weekly.results.' + index + '.position'] = 'Choose this result’s position here, or explicitly choose Unassigned.';
+        if (!isJournalDate(result.date) || result.date < week.input.monday || result.date > addJournalDays(week.input.monday, 6)) missing['weekly.results.' + index + '.date'] = 'Choose a valid evidence date within this week.';
+        if (result.position === undefined) missing['weekly.results.' + index + '.position'] = 'Choose this result’s position here, or explicitly choose Unassigned.';
       });
       const path = Object.keys(missing)[0];
       if (path) {
-        setError('Choose the missing weekly positions in Year, then return to Week to save. Your draft is retained.');
+        setError('Check the weekly positions and evidence dates in Year, then return to Week to save. Your draft is retained.');
         setValidationTab('review');
         setFieldErrors(missing);
         setTab('review');
         requestAnimationFrame(() => {
           const controls = document.querySelectorAll<HTMLElement>('#journal-panel-review [data-journal-path]');
-          Array.from(controls).find(control => control.dataset.journalPath === path)?.focus();
+          const control = Array.from(controls).find(control => control.dataset.journalPath === path);
+          control?.closest('details')?.setAttribute('open', '');
+          control?.focus();
         });
         return false;
       }
@@ -257,7 +260,8 @@ export function useJournalPresenter() {
         const path = validation.error.issues[0]?.path.join('.');
         const controls = document.querySelectorAll<HTMLElement>('#journal-panel-' + kind + ' [data-journal-path]');
         const control = Array.from(controls).find(element => element.dataset.journalPath === path);
-        (control ?? document.querySelector<HTMLElement>('[data-journal-error]'))?.focus();
+        control?.closest('details')?.setAttribute('open', '');
+        (control && !control.closest('[hidden]') ? control : document.querySelector<HTMLElement>('[data-journal-error]'))?.focus();
       });
       return false;
     }

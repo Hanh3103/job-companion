@@ -36,7 +36,7 @@ export function JournalField({ label, value, onChange, placeholder = '', rows, l
         min={type === 'date' ? '0100-01-01' : undefined} max={type === 'date' ? '9998-12-31' : undefined}
         data-journal-path={fieldPath} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={event => onChange(event.target.value)} />}
     {error && <small id={id + '-error'} className="journal-required">{error}</small>}
-    {type !== 'date' && <small id={id + '-limit'} className={count > limit ? 'journal-required' : 'journal-muted'}>{count} / {limit} characters</small>}
+    {type !== 'date' && <small id={id + '-limit'} className={'journal-field-count ' + (count > limit ? 'journal-required' : 'journal-muted')}>{count} / {limit} characters</small>}
   </label>;
 }
 
@@ -176,10 +176,12 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen, exclu
     <div className="journal-row journal-history-heading">
       <button type="button" className="journal-history-toggle" aria-expanded={expanded} aria-controls={historyBodyId} onClick={() => setExpanded(value => !value)}>
         <Icon name={expanded ? 'chevronDown' : 'chevronRight'} /><strong>{title}</strong>
-        {primary?.input && <span className="journal-mono">{historyLabel(kind, primary)}</span>}
+        {primary?.input && <span className="journal-mono">{kind === 'review' ? (primary as JournalReview).input!.from + ' – ' + (primary as JournalReview).input!.to : historyLabel(kind, primary)}</span>}
+        {primary?.input && kind === 'review' && <span className="journal-pill journal-history-role">{[(primary as JournalReview).input!.currentRole, (primary as JournalReview).input!.targetRole].filter(Boolean).join(' → ')}</span>}
       </button>
       {expanded && <div className="journal-buttons journal-compact-actions">
-        {primary?.input && kind !== 'review' && <button type="button" className="secondary" onClick={() => onOpen(primary.key)}><Icon name="edit" size={15} />Edit {primary.key}</button>}
+        {primary?.input && kind !== 'review' && <button type="button" className="secondary" aria-label={'Edit ' + kind + ' ' + primary.key} onClick={() => onOpen(primary.key)}><Icon name="edit" size={15} />{kind === 'week' ? 'Edit' : 'Edit ' + primary.key}</button>}
+        {primary?.input && kind === 'review' && <button type="button" className="secondary" onClick={() => { setFull(value => !value); setExpanded(true); }}>{full ? 'Hide full summary' : 'View full summary'}</button>}
         {(records.some(record => record.key !== primary?.key) || hasMore) && <button type="button" className="secondary" aria-expanded={showOlder} onClick={() => setShowOlder(value => !value)}>{showOlder ? 'Hide older ' : 'Older '}{older}</button>}
       </div>}
     </div>
@@ -189,7 +191,7 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen, exclu
       {!isLoading && !error && !primary?.input && <p className="journal-history-empty">{before ? 'Nothing saved yet' : 'Enter a valid review range to view earlier summaries.'}</p>}
       {!error && primary?.input && <div className="journal-inset journal-history-preview">
         <HistoryContent kind={kind} record={primary} full={full} />
-        {kind === 'review' && <button type="button" className="secondary" onClick={() => setFull(value => !value)}>{full ? 'Hide full summary' : 'View full summary'}</button>}
+        
       </div>}
       {showOlder && <div className="journal-history-older">{records.filter(record => record.key !== primary?.key).map(record => <details className="journal-history-older-row" key={record.key}>
         <summary><span className="journal-mono">{historyLabel(kind, record)}</span>{kind !== 'review' && <span className="journal-history-excerpt">{kind === 'day' ? (record as JournalDay).input?.done : (record as JournalWeek).input?.results.filter(item => item.starred).map(item => item.action).join(' · ') || 'No starred results'}</span>}</summary><HistoryContent kind={kind} record={record} full={kind === 'review'} />
@@ -222,6 +224,7 @@ export function HistoryContent({ kind, record, full = true }: { kind: JournalKin
       <p><strong>Planned focus: </strong>{input.notes.nextFocus || 'No focus recorded.'}</p></div>;
   }
   const input = (record as JournalReview).input!;
+  if (!full) return <div className="journal-grid journal-grid-two journal-history-year-preview"><div><h3>Highlights</h3>{input.achievements.filter(item => item.date >= input.from && item.date <= input.to).map((item, index) => <p key={item.storageKey ?? item.id ?? 'achievement-' + index}>{item.achievement}</p>)}{!input.achievements.some(item => item.date >= input.from && item.date <= input.to) && <p>No achievements recorded.</p>}</div><div><h3>Goals for the next period</h3><p>{input.reflections.nextGoals || 'No goals recorded.'}</p></div></div>;
   return <div className="journal-prose"><p>{[input.currentRole, input.targetRole].filter(Boolean).join(' → ')}</p>
     <h3>Top achievements</h3>{input.achievements.filter(item => item.date >= input.from && item.date <= input.to).map((item, index) => <div key={item.storageKey ?? item.id ?? 'achievement-' + index}>
       <p><strong>{item.achievement}</strong> · {item.date} · {item.position?.title ?? 'Unassigned'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
