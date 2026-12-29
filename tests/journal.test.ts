@@ -241,3 +241,73 @@ test('adjusting a saved position preserves record attribution and fences stale t
   assert.throws(() => service.updatePosition({ ...request, operationId: randomUUID() }), error => error instanceof JournalError && error.code === 'CONFLICT');
   assert.equal(repository.positions().revision, 2);
 }));
+
+
+test('v9 without any journal tables adds the full journal atomically without resetting existing data', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'journal-v9-no-feature-'));
+  const filename = path.join(directory, 'fixture.sqlite');
+  let database: DatabaseSync | undefined;
+  try {
+    database = openDatabase(filename);
+    database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('keep-application', '{}', 'original-created', 'original-updated');
+    database.exec("CREATE TABLE demo_metadata(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL); INSERT INTO demo_metadata VALUES('seed-version','1');");
+    database.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; PRAGMA user_version=9;');
+    const applications = database.prepare('SELECT * FROM applications').all();
+    const metadata = database.prepare('SELECT * FROM demo_metadata').all();
+    database.close(); database = undefined;
+    database = openDatabase(filename);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
+    assert.deepEqual(database.prepare('SELECT * FROM applications').all(), applications);
+    assert.deepEqual(database.prepare('SELECT * FROM demo_metadata').all(), metadata);
+    assert.deepEqual(new JournalRepository(database).positions(), { revision: 0, positions: [] });
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM journal_records').get()?.count, 0);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM journal_operations').get()?.count, 0);
+    database.close(); database = undefined;
+    database = openDatabase(filename);
+    assert.deepEqual(database.prepare('SELECT * FROM applications').all(), applications);
+    assert.deepEqual(database.prepare('SELECT * FROM demo_metadata').all(), metadata);
+    assert.deepEqual(new JournalRepository(database).positions(), { revision: 0, positions: [] });
+  } finally { database?.close(); rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('v9 with a partial journal fails closed instead of recreating missing tables', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'journal-v9-partial-'));
+  const filename = path.join(directory, 'fixture.sqlite');
+  let database: DatabaseSync | undefined;
+  try {
+    database = openDatabase(filename);
+    const service = new JournalService(new JournalRepository(database));
+    service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-28') });
+    const records = database.prepare('SELECT * FROM journal_records').all();
+    database.exec('DROP TABLE journal_positions; PRAGMA user_version=9;');
+    database.close(); database = undefined;
+    assert.throws(() => openDatabase(filename).close(), /Incomplete journal schema/);
+    database = new DatabaseSync(filename);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 9);
+    assert.deepEqual(database.prepare('SELECT * FROM journal_records').all(), records);
+    assert.equal(database.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='journal_positions'").get()?.count, 0);
+  } finally { database?.close(); rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('failed initialization of a journal-less v9 database rolls back the whole feature migration', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'journal-v9-feature-rollback-'));
+  const filename = path.join(directory, 'fixture.sqlite');
+  let database: DatabaseSync | undefined;
+  try {
+    database = openDatabase(filename);
+    database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('keep-application', '{}', 'created', 'updated');
+    database.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; PRAGMA user_version=9;');
+    database.exec('CREATE INDEX journal_records_by_date ON applications(created_at)');
+    const applications = database.prepare('SELECT * FROM applications').all();
+    database.close(); database = undefined;
+    assert.throws(() => openDatabase(filename).close(), /journal_records_by_date.*already exists/i);
+    database = new DatabaseSync(filename);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 9);
+    assert.deepEqual(database.prepare('SELECT * FROM applications').all(), applications);
+    assert.equal(database.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name IN ('journal_records','journal_positions','journal_timeline','journal_operations')").get()?.count, 0);
+    database.exec('DROP INDEX journal_records_by_date');
+    database.close(); database = undefined;
+    database = openDatabase(filename);
+    assert.deepEqual(new JournalRepository(database).positions(), { revision: 0, positions: [] });
+  } finally { database?.close(); rmSync(directory, { recursive: true, force: true }); }
+});

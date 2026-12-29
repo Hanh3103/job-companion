@@ -128,6 +128,17 @@ export function openDatabase(filename: string): DatabaseSync {
     if (version < 10) {
       database.exec('BEGIN IMMEDIATE');
       try {
+        // A version-nine database may predate the journal feature on another branch.
+        // Only create the journal when the entire feature schema is absent. Never
+        // reconstruct a partial schema and risk hiding lost records or revisions.
+        const journalTables = database.prepare(
+          "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('journal_records','journal_positions','journal_timeline','journal_operations')",
+        ).all();
+        if (journalTables.length === 0) {
+          migrateJournal(database);
+        } else if (journalTables.length !== 4) {
+          throw new Error('Incomplete journal schema. Existing data was not reset. Restore the missing journal tables from a backup before retrying.');
+        }
         migrateJournalAudit(database);
         database.exec('PRAGMA user_version=10');
         database.exec('COMMIT');
