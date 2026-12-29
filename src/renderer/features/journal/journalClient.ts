@@ -16,6 +16,4 @@ export const journalClient: JournalApi = {
   positions: () => window.journal.positions(),
   previewPosition: request => window.journal.previewPosition(request),
   confirmPosition: request => window.journal.confirmPosition(request),
-  previewPdf: request => window.journal.previewPdf(request),
-  exportPdf: request => window.journal.exportPdf(request),
 };

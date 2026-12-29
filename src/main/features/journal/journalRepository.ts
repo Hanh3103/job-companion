@@ -8,7 +8,7 @@ import {
 } from '../../../shared/contracts/journal';
 
 export class JournalError extends Error {
-  constructor(readonly code: 'VALIDATION' | 'CONFLICT' | 'NOT_FOUND' | 'EXPORT_FAILED', message: string) {
+  constructor(readonly code: 'VALIDATION' | 'CONFLICT' | 'NOT_FOUND', message: string) {
     super(message);
   }
 }

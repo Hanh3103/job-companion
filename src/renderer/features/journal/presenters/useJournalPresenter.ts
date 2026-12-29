@@ -32,7 +32,6 @@ export function useJournalPresenter() {
   const [deletionHold, setDeletionHold] = useState<typeof day | null>(null);
   const [validationTab, setValidationTab] = useState<JournalTab>('week');
   const [externalBusy, setExternalBusy] = useState(false);
-  const lastReceipt = useRef<JournalReceipt | null>(null);
   const [isBusy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -181,7 +180,6 @@ export function useJournalPresenter() {
         setUncertain({ retry: () => mutate(action, kind, operationId, targetKey, afterCommit), label: 'Retry uncommitted write', canCancel: true });
         return false;
       }
-      lastReceipt.current = state.receipt;
       const adopted = await adopt(state.receipt);
       setUncertain(null);
       return adopted;
@@ -199,7 +197,6 @@ export function useJournalPresenter() {
         throw new Error(result.message);
       }
       committed = result.data;
-      lastReceipt.current = committed;
       const adopted = await adopt(committed);
       setUncertain(null);
       if (!adopted) return false;
@@ -370,7 +367,7 @@ export function useJournalPresenter() {
   return {
     tab, setTab, timeline, day, week, review, reviewEpoch, setDay, setWeek, setReview,
     isLoading, loadFailed, isBusy: isBusy || externalBusy, isBlocked: isLoading || loadFailed || isBusy || externalBusy || Boolean(uncertain), error, notice, setError, setNotice,
-    setPositionDirty, setExternalBusy, lastReceipt, fieldErrors, validationTab, deletionHold, setDeletionHold,
+    setPositionDirty, setExternalBusy, fieldErrors, validationTab, deletionHold, setDeletionHold,
     cancelUncommitted: () => { if (uncertain?.canCancel) { setUncertain(null); setError('Pending write canceled. Held edits are retained.'); } },
     guard, resolveGuard, conflict, setConflict, useSavedConflict, keepHeldConflict, uncertain, refresh, mutate, save, navigate,
     reconcile: async () => {

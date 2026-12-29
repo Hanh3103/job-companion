@@ -1,18 +1,15 @@
 import { useEffect, useState, type JSX } from 'react';
 import {
-  reflectionFields, talkingFields, type ExportPreview,
+  reflectionFields, talkingFields,
   type JournalAssignment, type ReviewInput,
 } from '../../../../shared/contracts/journal';
 import { isJournalDate } from '../../../../shared/contracts/journalCalendar';
-import { Modal } from '../../../components/ui/Modal';
 import { Icon } from '../../../components/ui/Icon';
 import type { AchievementDraft } from '../models/journalDrafts';
 import { isDirty, suggestedPosition } from '../models/journalDrafts';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
-import { journalClient } from '../journalClient';
 import { Confirmation, JournalCard, JournalField, JournalHistory, PositionPicker, ReviewPicker } from './JournalControls';
 import { JournalPositions } from './JournalPositions';
-import { JournalExport } from './JournalExport';
 import { JournalSourceSummary } from './JournalSourceSummary';
 
 export function JournalReview({ presenter }: { presenter: JournalPresenter }): JSX.Element {
@@ -26,9 +23,6 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   const [addError, setAddError] = useState('');
   const [reveal, setReveal] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [exportPreview, setExportPreview] = useState<ExportPreview | null>(null);
-  const [exportGuard, setExportGuard] = useState(false);
-  const [previewPending, setPreviewPending] = useState(false);
   useEffect(() => {
     setFilter('all');
     setAdding(false);
@@ -44,7 +38,6 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   const visible = input.achievements.filter(item => !isJournalDate(item.date) || item.position === undefined || (validRange && item.date >= input.from && item.date <= input.to
     && (filter === 'all' || (filter === 'unassigned' ? item.position === null : item.position?.id === filter))));
 
-  useEffect(() => { setExportPreview(null); }, [presenter.review.key, presenter.review.revision, input.from, input.to, filter]);
 
   function editAchievement(draftKey: string, change: Partial<AchievementDraft>): void {
     presenter.editReview({ ...input, achievements: input.achievements.map(item => item.draftKey === draftKey ? { ...item, ...change } : item) });
@@ -73,32 +66,6 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     presenter.editReview({ ...input, achievements: input.achievements.filter(item => item.draftKey !== draftKey) });
     setRemoving(null);
   }
-  async function prepareExport(saveFirst: boolean): Promise<void> {
-    if (previewPending) return;
-    let key = presenter.review.key;
-    let revision = presenter.review.revision;
-    if (saveFirst) {
-      if (!await presenter.save('review')) { setExportGuard(false); return; }
-      const receipt = presenter.lastReceipt.current;
-      if (!receipt || receipt.kind !== 'review') return;
-      key = receipt.key;
-      revision = receipt.revision;
-    }
-    setExportGuard(false);
-    if (!key) { presenter.setError('Save summary before exporting a PDF.'); return; }
-    setPreviewPending(true);
-    presenter.setExternalBusy(true);
-    try {
-      const result = await journalClient.previewPdf({ key, expectedRevision: revision, filter });
-      if (!result.ok) { presenter.setError(result.message); return; }
-      setExportPreview(result.data);
-    } catch { presenter.setError('Could not prepare the PDF preview. Retry without changing your saved summary.'); }
-    finally { setPreviewPending(false); presenter.setExternalBusy(false); }
-  }
-  function requestExport(): void {
-    if (isDirty(presenter.review)) setExportGuard(true);
-    else void prepareExport(false);
-  }
   function setReflection(key: keyof ReviewInput['reflections'], value: string): void {
     presenter.editReview({ ...input, reflections: { ...input.reflections, [key]: value } });
   }
@@ -110,7 +77,6 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
       <button type="button" className="secondary" onClick={presenter.startReview}>New summary</button>
       <button type="button" className="secondary" onClick={() => setShowLoad(true)}>Load summary</button>
       <button type="button" onClick={() => { void presenter.save('review'); }}><Icon name="save" /> Save summary</button>
-      <button type="button" className="secondary" disabled={!validRange || previewPending} onClick={requestExport}>{previewPending ? 'Preparing preview…' : 'Export PDF'}</button>
     </>}>
       <div className="journal-role-progression">
         <JournalField label="Current role" limit={200} value={input.currentRole} placeholder="Current role" onChange={currentRole => presenter.editReview({ ...input, currentRole })} />
@@ -173,8 +139,6 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     {showLoad && <ReviewPicker onCancel={() => setShowLoad(false)} onSelect={key => { setShowLoad(false); presenter.navigate('review', key); }} />}
     {removing && <Confirmation title="Remove achievement?" confirmLabel="Remove achievement" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal. Save summary to persist the change. Source records are not deleted.</p></Confirmation>}
     {reveal && <Confirmation title="Reveal new achievement?" confirmLabel="Show all positions and add" onCancel={() => setReveal(false)} onConfirm={() => finishAdd(true)}><p>{date} · {position?.title ?? 'Unassigned'} is hidden by the current Show filter. Switch Show to All positions and add it?</p></Confirmation>}
-    {exportGuard && <Modal title="Save summary before export?" onCancel={() => setExportGuard(false)}><p>PDF export uses the saved summary. Save these changes before reviewing the export preview.</p><div className="actions"><button type="button" className="secondary" disabled={presenter.isBusy} onClick={() => setExportGuard(false)}>Cancel</button>
-      <button type="button" disabled={presenter.isBusy} onClick={() => { void prepareExport(true); }}>Save and continue</button></div></Modal>}
-    {exportPreview && <JournalExport preview={exportPreview} onClose={() => setExportPreview(null)} onNotice={presenter.setNotice} onBusyChange={presenter.setExternalBusy} />}
+    
   </div>;
 }
