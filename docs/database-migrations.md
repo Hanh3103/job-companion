@@ -2,7 +2,7 @@
 
 ## Current schema and upgrade paths
 
-The current schema is version 8. It combines the Resume library and Interview preparation and supports upgrades from either pre-merge version-seven history. A new database runs the migrations through version six and then applies the combined version-eight migration; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
+The current schema is version 11. It combines applications and activity, the Resume library, Interview preparation, and Journal data, and supports upgrades from both pre-merge version-seven histories and earlier versions through version eleven. A new database runs the early migrations through version six, applies the combined version-eight migration, then applies versions nine through eleven; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility, [version eleven](#version-eleven-remove-the-legacy-base_cv-slot) for the legacy table removal, and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
 
 ## Version two
 
@@ -24,7 +24,7 @@ Persist both the UTC instant and explicit wall date/time, timezone, and offset. 
 
 ## Version three
 
-Resume support adds the base_cv and cv_drafts tables. The internal table names are retained for compatibility; visible navigation is Resume.
+Version three added the `base_cv` and `cv_drafts` tables. The legacy profile-wide `base_cv` slot was later superseded by Resume library masters and removed in [version eleven](#version-eleven-remove-the-legacy-base_cv-slot); `cv_drafts` remains the per-application draft store. Visible navigation is Resume.
 
 ## Version four, pipeline redesign
 
@@ -42,7 +42,7 @@ SPEC-007 adds bounded local resume_files BLOB storage in version five and per-ap
 
 One pre-merge branch introduced `master_resumes`, `master_resume_files`, and `application_master_resumes`. Master files cascade with their owners, and application links cascade when the application is deleted. A referenced master cannot be deleted. Master revisions and last-save operation identities protect edits/retries; opaque tailored upload versions keep replacement, removal, and copy operations tied to the intended file.
 
-That branch migrated legacy text and the global master file independently in one transaction, preserving timestamps, bytes, and legacy rows. It did not infer application/master links, rewrite application JSON or history, or reattach tailored files to different applications. The current version-eight migration reuses these import rules only if the library is absent, and preserves an existing complete library. The other pre-merge branch used version seven for Interview preparation; neither is the current schema.
+That branch migrated legacy text and the global master file independently in one transaction, preserving timestamps, bytes, and legacy rows. It did not infer application/master links, rewrite application JSON or history, or reattach tailored files to different applications. The version-eight migration reuses these import rules only if the library is absent, and preserves an existing complete library. The other pre-merge branch used version seven for Interview preparation; neither is the current schema.
 
 ## Version eight, merged Resume library and Interview schemas
 
@@ -53,3 +53,19 @@ An existing complete library is retained without rerunning its imports or changi
 The demo database guard uses the same current-version constant as database startup. Demo reset clears both features inside the existing isolated-profile transaction. Older version-seven binaries cannot reopen version eight. Before first startup, close the app and make a consistent backup as described above; never lower user_version or delete tables to change branches.
 
 The added regression fixtures cover fresh databases, both version-seven histories, an already-combined version-seven database, reopen stability, rollback, incomplete schemas, and future-version rejection. No database, test, type check, build, or application was executed during this source-only repair.
+
+## Version nine, journal storage
+
+Version nine adds `journal_records`, `journal_positions`, `journal_timeline`, `journal_operations`, and their date/update indexes in one transaction when the journal schema is absent. Existing application, Resume, and Interview rows are unchanged. Reopening version nine does not repeat the migration.
+
+## Version ten, journal position audit
+
+Version ten adds `created_at` and `updated_at` columns to `journal_positions`, records the migration timestamp for existing positions rather than inferring their past creation time, and adds the review-history index. If part of the journal schema exists without all four tables, the migration fails without reconstructing or resetting data.
+
+## Version eleven, remove the legacy base_cv slot
+
+Version eleven drops the retired `base_cv` table in its own transaction after all earlier migrations, including the version-eight import that copies nonblank legacy text or notes into `master_resumes` when the Resume library was absent. The migration does not change `cv_drafts`, Resume library masters or files, application rows, Interview data, Journal data, or audit history.
+
+If `base_cv` is already missing at an earlier schema version, the migration fails without resetting data and leaves the version unchanged. Any failure while dropping the table, including a foreign-key dependency, rolls the transaction back and leaves version ten and the legacy row intact. A new database runs through version eleven and has no `base_cv` table. Older binaries cannot reopen version eleven; close the app and make a consistent backup before upgrading, and restore a compatible backup to downgrade. Demo reset no longer references `base_cv` because the table is absent at the current schema version.
+
+Regression coverage includes fresh database schema shape, version-ten upgrade with preserved application, draft, and file rows, missing-table rejection, drop rollback, and version-seven upgrade importing legacy text before the table is dropped.

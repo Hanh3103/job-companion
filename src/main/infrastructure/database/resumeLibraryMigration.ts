@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { baseCvInput } from '../../../shared/contracts/cv';
+import { z } from 'zod';
+
+// Frozen legacy shape for historical imports; the live base_cv API and table were retired in v11.
+const legacyBaseCvInput = z.object({
+  content: z.string().max(60000),
+  notes: z.string().max(10000),
+}).strict();
 
 /** Caller owns the migration transaction. Legacy text and file are independent sources. */
 export function migrateResumeLibrary(database: DatabaseSync): void {
@@ -43,7 +49,7 @@ export function migrateResumeLibrary(database: DatabaseSync): void {
     const source: unknown = JSON.parse(String(legacyText.data));
     if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error('Invalid legacy resume text');
     const record = source as Record<string, unknown>;
-    const input = baseCvInput.parse({
+    const input = legacyBaseCvInput.parse({
       content: typeof record.content === 'string' ? record.content : '',
       notes: typeof record.notes === 'string' ? record.notes : '',
     });

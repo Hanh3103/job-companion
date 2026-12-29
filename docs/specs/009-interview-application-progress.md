@@ -110,7 +110,7 @@ The existing Activity and planning panel remains below the screen. Creating or e
 
 ## Data and storage
 
-The original Interview branch introduced these four tables in its version-seven schema. On current main, the [version-eight reconciliation](../database-migrations.md#version-eight-merged-resume-library-and-interview-schemas) brings Interview and Resume library storage together.
+The original Interview branch introduced these four tables in its version-seven schema. On current main, the [version-eight reconciliation](../database-migrations.md#version-eight-merged-resume-library-and-interview-schemas) brings Interview and Resume library storage together, and later migrations apply versions nine through eleven.
 
 | Table | Purpose and ownership |
 | --- | --- |
@@ -123,8 +123,8 @@ Existing interviews gain an optional strict `round` field (`''`, HR, Behavioral,
 
 Migrations and demo behavior:
 
-- Existing databases at versions 1–6 run the applicable earlier migrations, then the version-eight reconciliation. Both pre-merge version-seven histories upgrade to eight. The migration keeps a complete existing library and its upload versions, imports the legacy sources only when the library schema is absent, and creates any missing Interview tables. Existing records and history are retained. The version-eight changes and version bump commit together or roll back together; on failure the connection closes.
-- Builds supporting only version seven or earlier cannot open a database at version eight. Close the app and back up the database and sidecars before first startup. Restore a compatible pre-upgrade backup to downgrade; never edit `user_version`.
+- Existing databases at versions 1-6 run the applicable earlier migrations, then the version-eight reconciliation. Both pre-merge version-seven histories upgrade to eight, and current main then applies versions nine through eleven. The migration keeps a complete existing library and its upload versions, imports the legacy sources only when the library schema is absent, and creates any missing Interview tables. Existing records and history are retained. The version-eight changes and version bump commit together or roll back together; on failure the connection closes.
+- Builds supporting only version seven or earlier cannot open a database at version eight or later. Close the app and back up the database and sidecars before first startup. Restore a compatible pre-upgrade backup to downgrade; never edit `user_version`.
 - Demo profile validation requires schema eight. Explicit demo reset clears interview progress, prep notes, personal questions, and practice answers, as well as the Resume library, in the existing isolated transaction. A new fictional Interview seed links the scheduled interview to its saved interview stage. Existing demo edits are retained until an explicit reset.
 
 ## Architecture and security

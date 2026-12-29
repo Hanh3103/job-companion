@@ -4,8 +4,6 @@ import { cvChannels } from '../shared/contracts/cvChannels';
 
 export function createCvBridge(): CvApi {
   return {
-    getBaseCv: () => ipcRenderer.invoke(cvChannels.getBaseCv),
-    saveBaseCv: (input) => ipcRenderer.invoke(cvChannels.saveBaseCv, input),
     getDraft: (applicationId) => ipcRenderer.invoke(cvChannels.getDraft, applicationId),
     saveDraft: (applicationId, input) => ipcRenderer.invoke(
       cvChannels.saveDraft,

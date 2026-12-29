@@ -10,7 +10,8 @@ import { applicationInput, emptyApplication } from '../src/shared/contracts/appl
 import { resumeProgressInput, resumeStatusOptions, type ResumeStep } from '../src/shared/contracts/resumeProgress';
 import { getResumeProgress, saveResumeProgress } from '../src/main/features/cv/resumeProgressStorage';
 import { saveResumeFile, getResumeFile } from '../src/main/features/cv/resumeFileStorage';
-import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
+import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 import { ApplicationService } from '../src/main/features/applications/applicationService';
 import { SqliteApplicationRepository } from '../src/main/features/applications/sqliteApplicationRepository';
 import { SqliteActivityRepository } from '../src/main/features/activity/sqliteActivityRepository';
@@ -56,25 +57,30 @@ test('manual statuses persist per application without changing real workflow fac
     assert.throws(() => saveResumeProgress(db, first.id, { apply: 'Failed' }));
   });
 });
-test('version five migration preserves files, master text, application rows, and audit history', () => {
+test('version five migration preserves files, application rows, and audit history while importing legacy text', () => {
   fixture((db, filename, service) => {
     const app = service.create(input);
     saveResumeFile(db, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
     saveResumeFile(db, { slot: 'tailored', applicationId: app.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
+    createLegacyBaseCvTable(db);
     db.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Keep text', notes: '' }), app.updatedAt);
     const applications = db.prepare('SELECT * FROM applications').all();
     const events = db.prepare('SELECT * FROM application_events').all();
     const files = db.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all();
-    const master = db.prepare('SELECT * FROM base_cv').all();
-    db.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; DROP TABLE resume_progress; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=5');
+    db.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; DROP TABLE resume_progress; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=5');
     const upgraded = openDatabase(filename);
     try {
-      assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, 8);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
       assert.deepEqual(upgraded.prepare('SELECT * FROM applications').all(), applications);
       assert.deepEqual(upgraded.prepare('SELECT * FROM application_events').all(), events);
       assert.deepEqual(upgraded.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all(), files);
-      assert.ok(upgraded.prepare('SELECT version FROM resume_files').all().every(row => typeof row.version === 'string' && /^[0-9a-f-]{36}$/.test(row.version))); 
-      assert.deepEqual(upgraded.prepare('SELECT * FROM base_cv').all(), master);
+      assert.ok(upgraded.prepare('SELECT version FROM resume_files').all().every(row => typeof row.version === 'string' && /^[0-9a-f-]{36}$/.test(row.version)));
+      assert.equal(upgraded.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='base_cv'").get()?.count, 0);
+      assert.deepEqual(
+        upgraded.prepare("SELECT text,notes FROM master_resumes WHERE text<>''").all().map(row => ({ ...row })),
+        [{ text: 'Keep text', notes: '' }],
+      );
+      assert.equal(upgraded.prepare('SELECT COUNT(*) AS count FROM master_resumes').get()?.count, 2);
       assert.deepEqual(getResumeProgress(upgraded, app.id), {});
     } finally { upgraded.close(); }
   });

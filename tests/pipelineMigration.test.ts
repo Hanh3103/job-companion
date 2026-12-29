@@ -9,6 +9,7 @@ import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure
 import { SqliteApplicationRepository } from '../src/main/features/applications/sqliteApplicationRepository';
 import { SqliteActivityRepository } from '../src/main/features/activity/sqliteActivityRepository';
 import { ApplicationService } from '../src/main/features/applications/applicationService';
+import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 
 const input = { ...emptyApplication(), position: 'Developer', company: 'Example', appliedDate: '2026-12-01' };
 const dropJournal = 'DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records;';
@@ -46,6 +47,7 @@ test('version-four migration maps legacy stages and preserves dates, history, an
     }), first.createdAt, first.updatedAt);
     const beforeHistory = history.events(first.id);
     const beforeDraft = database.prepare('SELECT * FROM cv_drafts WHERE application_id=?').get(first.id);
+    createLegacyBaseCvTable(database);
     database.exec(dropJournal + 'DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=3');
     database.close();
     database = undefined;
@@ -81,6 +83,7 @@ test('an unsupported stored stage rolls back all earlier status mappings and lea
     const firstData = JSON.stringify({ ...input, status: 'Applied' });
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('first', firstData, 'created', 'updated');
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('second', JSON.stringify({ ...input, status: 'Unknown' }), 'created', 'updated');
+    createLegacyBaseCvTable(database);
     database.exec(dropJournal + 'DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=3');
     database.close();
     database = undefined;

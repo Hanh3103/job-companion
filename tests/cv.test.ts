@@ -11,20 +11,12 @@ import { CvService } from '../src/main/features/cv/cvService';
 import { SqliteCvRepository } from '../src/main/features/cv/sqliteCvRepository';
 import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
 import {
-  baseCvInput,
   cvDraftInput,
-  emptyBaseCv,
   emptyCvDraft,
 } from '../src/shared/contracts/cv';
 import { emptyApplication } from '../src/shared/contracts/application';
 
-test('CV schemas enforce limits and retain multiline Unicode content', () => {
-  const baseCv = {
-    ...emptyBaseCv(),
-    content: 'Kinh nghiệm\nPhát triển phần mềm.',
-  };
-  assert.equal(baseCvInput.parse(baseCv).content, baseCv.content);
-
+test('CV draft schemas enforce limits and retain multiline Unicode content', () => {
   assert.equal(cvDraftInput.safeParse(emptyCvDraft()).success, false);
   assert.equal(cvDraftInput.parse(emptyCvDraft({
     title: 'Backend Engineer',
@@ -32,7 +24,7 @@ test('CV schemas enforce limits and retain multiline Unicode content', () => {
   })).content, 'Phát triển API\nDuy trì dịch vụ.');
 });
 
-test('Resume and per-application drafts persist and cascade with their application', () => {
+test('Per-application drafts persist and cascade with their application', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'job-companion-cv-test-'));
   const filename = path.join(directory, 'applications.sqlite');
   let database: DatabaseSync | undefined;
@@ -52,13 +44,6 @@ test('Resume and per-application drafts persist and cascade with their applicati
       position: 'Backend Engineer',
       company: 'Example Company',
     });
-
-    assert.equal(cvService.getBaseCv(), null);
-    const baseCv = cvService.saveBaseCv({
-      ...emptyBaseCv(),
-      content: 'Thiết kế API\nVận hành dịch vụ.',
-    });
-    assert.equal(cvService.getBaseCv()?.content, baseCv.content);
 
     const draftInput = emptyCvDraft({
       title: 'Backend CV',

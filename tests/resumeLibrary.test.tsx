@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
+import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 import {
   listResumeLibrary, getMaster, saveMaster, removeMaster, restoreMaster,
   copyTailored, removeTailored, selectMaster, getSelectedMaster,
@@ -40,7 +41,7 @@ function application(database: DatabaseSync) {
     .create({ ...emptyApplication(), company: 'Fictional Company', position: 'TypeScript Engineer', status: 'Resume' });
 }
 function downgradeToSix(database: DatabaseSync): void {
-  database.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=6');
+  database.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; ALTER TABLE resume_files DROP COLUMN version; PRAGMA user_version=6');
 }
 
 test('library contracts reject paths, unknown fields, oversized sources, and missing upload versions', () => {
@@ -153,6 +154,7 @@ test('merged-schema migration imports legacy text and file independently and reo
     const app = application(database);
     const now = '2026-12-21T12:00:00.000Z';
     const originalText = JSON.stringify({ content: 'Reviewed tiếng Việt', notes: 'Keep notes' });
+    createLegacyBaseCvTable(database);
     database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', originalText, now);
     saveResumeFile(database, { slot: 'master' }, 'legacy.pdf', pdf);
     saveResumeFile(database, { slot: 'tailored', applicationId: app.id }, 'tailored.pdf', pdf);
@@ -160,17 +162,18 @@ test('merged-schema migration imports legacy text and file independently and reo
     downgradeToSix(database);
     const migrated = openDatabase(filename);
     try {
-      assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, 8);
+      assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
       const library = listResumeLibrary(migrated);
       assert.equal(library.masters.length, 2);
       const text = library.masters.find(master => master.hasText)!;
       const file = library.masters.find(master => master.file)!;
       assert.notEqual(text.id, file.id);
       assert.equal(getMaster(migrated, text.id).text, 'Reviewed tiếng Việt');
+      assert.equal(getMaster(migrated, text.id).notes, 'Keep notes');
       assert.equal(getMaster(migrated, file.id).text, '');
       assert.equal(getSelectedMaster(migrated, app.id), null);
       assert.deepEqual(migrated.prepare('SELECT id,name,size,content,updated_at FROM resume_files ORDER BY id').all(), original);
-      assert.equal(migrated.prepare('SELECT data FROM base_cv').get()?.data, originalText);
+      assert.equal(migrated.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='base_cv'").get()?.count, 0);
       const reopened = openDatabase(filename);
       try { assert.deepEqual(listResumeLibrary(reopened), library); } finally { reopened.close(); }
     } finally { migrated.close(); }
@@ -179,6 +182,7 @@ test('merged-schema migration imports legacy text and file independently and reo
 
 test('an invalid legacy import rolls back all merged-schema DDL and upload identity changes', () => {
   fixture((database, filename) => {
+    createLegacyBaseCvTable(database);
     database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'x'.repeat(60001), notes: '' }), '2026-12-21T12:00:00.000Z');
     downgradeToSix(database);
     assert.throws(() => openDatabase(filename));

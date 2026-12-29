@@ -1,20 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
-  baseCvInput,
   cvDraftInput,
-  type BaseCv,
-  type BaseCvInput,
   type CvDraft,
   type CvDraftInput,
 } from '../../../shared/contracts/cv';
 import type { CvRepository } from './cvRepository';
-
-const storedBaseCvRow = z.object({
-  id: z.literal('default'),
-  data: z.string(),
-  updated_at: z.string().datetime(),
-});
 
 const storedDraftRow = z.object({
   application_id: z.string().uuid(),
@@ -22,23 +13,6 @@ const storedDraftRow = z.object({
   created_at: z.string().datetime(),
   updated_at: z.string().datetime(),
 });
-
-function decodeBaseCv(value: unknown): BaseCv {
-  try {
-    const row = storedBaseCvRow.parse(value);
-    const raw = JSON.parse(row.data) as Record<string, unknown>;
-    const parsed = baseCvInput.parse({
-      content: typeof raw.content === 'string' ? raw.content : '',
-      notes: typeof raw.notes === 'string' ? raw.notes : '',
-    });
-    return {
-      ...parsed,
-      updatedAt: row.updated_at,
-    };
-  } catch {
-    throw new Error('Stored resume data is invalid');
-  }
-}
 
 function decodeDraft(value: unknown): CvDraft {
   try {
@@ -52,10 +26,6 @@ function decodeDraft(value: unknown): CvDraft {
   } catch {
     throw new Error('Stored CV draft is invalid');
   }
-}
-
-function serializeBaseCv(input: BaseCvInput): string {
-  return JSON.stringify(baseCvInput.parse(input));
 }
 
 function serializeDraft(input: CvDraftInput): string {
@@ -75,20 +45,6 @@ export class SqliteCvRepository implements CvRepository {
       this.database.exec('ROLLBACK');
       throw error;
     }
-  }
-
-  findBaseCv(): BaseCv | null {
-    const row = this.database.prepare('SELECT * FROM base_cv WHERE id=?').get('default');
-    return row ? decodeBaseCv(row) : null;
-  }
-
-  saveBaseCv(input: BaseCvInput, updatedAt: string): BaseCv {
-    const validatedInput = baseCvInput.parse(input);
-    this.database.prepare(
-      'INSERT INTO base_cv(id,data,updated_at) VALUES(?,?,?) ' +
-      'ON CONFLICT(id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at',
-    ).run('default', serializeBaseCv(validatedInput), updatedAt);
-    return { ...validatedInput, updatedAt };
   }
 
   findDraft(applicationId: string): CvDraft | null {

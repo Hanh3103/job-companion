@@ -1,5 +1,5 @@
 import type { Application } from '../../../../shared/contracts/application';
-import type { BaseCv } from '../../../../shared/contracts/cv';
+import type { ResumeText } from '../../../../shared/contracts/cv';
 
 export interface CvFitAssessment {
   scorePercent: number;
@@ -27,14 +27,14 @@ function extractTokens(text: string): string[] {
   return unique;
 }
 
-export function assessCvFit(baseCv: BaseCv, application: Application): CvFitAssessment {
+export function assessCvFit(resumeText: ResumeText, application: Application): CvFitAssessment {
   const targetText = [
     application.position,
     application.positionRequirement,
     application.jobDescription,
   ].join(' ');
   const targetTokens = extractTokens(targetText);
-  const cvTokenSet = new Set(extractTokens(baseCv.content));
+  const cvTokenSet = new Set(extractTokens(resumeText.content));
 
   const matchedTerms: string[] = [];
   const missingTerms: string[] = [];

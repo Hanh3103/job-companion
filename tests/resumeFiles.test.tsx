@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
+import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 import { saveResumeFile, getResumeFile, validateResumeFile } from '../src/main/features/cv/resumeFileStorage';
 import { maxResumeFileBytes, resumeFileTarget } from '../src/shared/contracts/resumeFiles';
 import { emptyApplication } from '../src/shared/contracts/application';
@@ -57,20 +58,21 @@ test('resume files replace atomically, persist, and cascade only with their appl
     assert.throws(() => saveResumeFile(db, target, 'missing.pdf', pdf));
   });
 });
-test('version four upgrade preserves application, event, and master text data', () => {
+test('version four upgrade preserves application and event data and imports legacy resume text', () => {
   fixture((db, filename) => {
     const app = application(db);
+    createLegacyBaseCvTable(db);
     db.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Keep this text', notes: '' }), app.updatedAt);
     const appBefore = db.prepare('SELECT * FROM applications').all();
     const eventsBefore = db.prepare('SELECT * FROM application_events').all();
-    const baseBefore = db.prepare('SELECT * FROM base_cv').all();
-    db.exec('DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=4');
+    db.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions; DROP TABLE resume_progress; DROP TABLE resume_files; PRAGMA user_version=4');
     const upgraded = openDatabase(filename);
     try {
-      assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, 8);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
       assert.deepEqual(upgraded.prepare('SELECT * FROM applications').all(), appBefore);
       assert.deepEqual(upgraded.prepare('SELECT * FROM application_events').all(), eventsBefore);
-      assert.deepEqual(upgraded.prepare('SELECT * FROM base_cv').all(), baseBefore);
+      assert.equal(upgraded.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='base_cv'").get()?.count, 0);
+      assert.deepEqual(upgraded.prepare('SELECT text,notes FROM master_resumes').all().map(row => ({ ...row })), [{ text: 'Keep this text', notes: '' }]);
       assert.equal(upgraded.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count, 0);
     } finally { upgraded.close(); }
   });

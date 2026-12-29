@@ -4,7 +4,7 @@ Status: Implemented in source; local verification pending. Profile target roles 
 
 ## Current implementation
 
-The sidebar Resume page is the [SPEC-008 library](008-resume-library.md). It stores named masters with reviewed text and notes. The original SPEC-005 editor used one profile-wide `base_cv` slot; migration preserves nonblank legacy text or notes as a separate imported master. Existing draft storage is unchanged, and applications are not automatically linked to a master.
+The sidebar Resume page is the [SPEC-008 library](008-resume-library.md). It stores named masters with reviewed text and notes. The original SPEC-005 editor used one profile-wide `base_cv` slot; historical migration preserves nonblank legacy text or notes as a separate imported master, and schema version eleven removes the retired `base_cv` table and profile-wide API/UI. Existing per-application draft storage is unchanged, and applications are not automatically linked to a master.
 
 ## Outcome
 
@@ -31,7 +31,7 @@ Allow job seekers to save reviewed resume text locally and select a master for a
 
 ## Data and security
 
-- The original [schema version three](../database-migrations.md) added `base_cv` and `cv_drafts` atomically while preserving existing rows. The library and current fit workflow use named masters, not the global `base_cv` slot. A draft’s `targetRole` is per application and is not a Profile target-role list.
+- The original [schema version three](../database-migrations.md) added `base_cv` and `cv_drafts` atomically while preserving existing rows. The library and current fit workflow use named masters; [schema version eleven](../database-migrations.md#version-eleven-remove-the-legacy-base_cv-slot) drops the retired `base_cv` table after historical import while keeping `cv_drafts`. A draft’s `targetRole` is per application and is not a Profile target-role list.
 - Strict `zod` schemas validate CV draft IPC inputs in the main process (`registerTrustedHandler` + `isTrustedSender`).
 - Draft storage is accessed through the frozen `window.cv` preload bridge and typed `cvClient`. Master selection uses the separate Resume library bridge.
 - The original SPEC-005 slice added no dependencies, network destinations, AI providers, or file parsers.

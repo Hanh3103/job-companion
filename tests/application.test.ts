@@ -13,6 +13,7 @@ import './activityStorage.test';
 import './dashboard.test';
 import './activityViews.test';
 import './cv.test';
+import './legacyBaseCvMigration.test';
 
 function validApplication() {
   return { ...emptyApplication(), position: 'Nhân viên đấu thầu', company: 'Công ty mẫu' };

@@ -1,9 +1,6 @@
 import {
   applicationId,
-  baseCvInput,
   cvDraftInput,
-  type BaseCv,
-  type BaseCvInput,
   type CvDraft,
   type CvDraftInput,
 } from '../../../shared/contracts/cv';
@@ -24,15 +21,6 @@ export class CvService {
     options: CvServiceOptions = {},
   ) {
     this.now = options.now ?? (() => new Date().toISOString());
-  }
-
-  getBaseCv(): BaseCv | null {
-    return this.repository.findBaseCv();
-  }
-
-  saveBaseCv(input: BaseCvInput): BaseCv {
-    const validatedInput = baseCvInput.parse(input);
-    return this.repository.transaction(() => this.repository.saveBaseCv(validatedInput, this.now()));
   }
 
   getDraft(applicationIdValue: string): CvDraft | null {

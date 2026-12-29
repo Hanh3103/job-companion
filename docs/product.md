@@ -27,7 +27,7 @@ Help job seekers track applications, prepare tailored CVs, and practice intervie
 
 ## Proposed MVP cut
 
-Core: manual tracking with all requested fields; company portal profiles without passwords; multilingual target roles; base CV text with optional original-file attachment; one AI provider; editable job-specific CV drafts; question bank and editable STAR answers; local deletion, backup/restore, and Windows packaging.
+Core: manual tracking with all requested fields; company portal profiles without passwords; multilingual target roles; named master resume text and optional original-file attachments in a local library; one AI provider; editable job-specific CV drafts; question bank and editable STAR answers; local deletion, backup/restore, and Windows packaging.
 Stretch: automatic extraction from pasted job descriptions; contextual career advice and recruiter-message drafting.
 Deferred: PDF/DOCX parsing and OCR, motivation letters, company password storage, automated applications or account creation, job-board integrations, voice practice, formatted document export, cloud accounts/sync, auto-updates, and public distribution.
 These scope cuts are recommendations to review, not evidence that deferred requirements were canceled.
@@ -35,7 +35,7 @@ These scope cuts are recommendations to review, not evidence that deferred requi
 ## Main workflows
 
 1. Save a position and description, review tracking details, and update application status.
-2. Save base CV text and target roles in their original language; create an editable draft per job.
+2. Save named master resume text and per-application target roles in their original language; create an editable draft per job.
 3. Practice questions using CV-grounded answers; edit Situation, Task, Action, and Result.
 4. Later, request career and communication advice within the selected application.
 

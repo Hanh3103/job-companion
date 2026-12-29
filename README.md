@@ -21,7 +21,7 @@ There is no packaging command or installer. Packaging is paused under the [secur
 
 ## Local data and safety
 
-`applications.sqlite` lives under Electron’s `userData` directory, normally `%APPDATA%\job-companion` on Windows. The database and saved files are not encrypted by the app. Deletion does not guarantee forensic erasure. Close the app and make a consistent backup before upgrading an existing profile. The current database schema is version 8; see [migration and recovery guidance](docs/database-migrations.md). The app has no backup/restore UI. Do not commit real CVs, keys, or databases.
+`applications.sqlite` lives under Electron’s `userData` directory, normally `%APPDATA%\job-companion` on Windows. The database and saved files are not encrypted by the app. Deletion does not guarantee forensic erasure. Close the app and make a consistent backup before upgrading an existing profile. The current database schema is version 11; see [migration and recovery guidance](docs/database-migrations.md). The app has no backup/restore UI. Do not commit real CVs, keys, or databases.
 
 Position and company are required and limited to 200 characters each. Location is limited to 300, the absolute HTTPS link to 2,048 (no embedded credentials), and each of position requirements and job description to 30,000. Calendar fields keep `YYYY-MM-DD` values. Required languages are Vietnamese, English, Japanese, and Other; there is no custom text field for Other.
 

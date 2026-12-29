@@ -12,6 +12,7 @@ import { JournalService } from '../src/main/features/journal/journalService';
 import { journalSources } from '../src/main/features/journal/journalSources';
 import { addJournalDays, journalMonday } from '../src/shared/contracts/journalCalendar';
 import { dayInputSchema, reviewInputSchema, weekInputSchema, type DayInput, type ReviewInput } from '../src/shared/contracts/journal';
+import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 
 const notes = { beyondRole: '', feedback: '', problemSolved: '', learned: '', nextFocus: '' };
 function day(date: string): DayInput {
@@ -120,6 +121,7 @@ test('v8 upgrades add empty journal storage without changing application rows', 
   try {
     db = openDatabase(filename);
     db.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('fictional', '{}', 'original-created', 'original-updated');
+    createLegacyBaseCvTable(db);
     db.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; PRAGMA user_version=8;');
     db.close(); db = undefined;
     db = openDatabase(filename);
@@ -143,6 +145,7 @@ function seedV9Journal(filename: string) {
   const database = openDatabase(filename);
   try {
     // Keep the earlier application schemas, but rebuild the journal with the actual v9 DDL.
+    createLegacyBaseCvTable(database);
     database.exec('BEGIN IMMEDIATE; DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records;');
     migrateJournal(database);
     database.exec('PRAGMA user_version=9;');
@@ -251,6 +254,7 @@ test('v9 without any journal tables adds the full journal atomically without res
     database = openDatabase(filename);
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('keep-application', '{}', 'original-created', 'original-updated');
     database.exec("CREATE TABLE demo_metadata(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL); INSERT INTO demo_metadata VALUES('seed-version','1');");
+    createLegacyBaseCvTable(database);
     database.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; PRAGMA user_version=9;');
     const applications = database.prepare('SELECT * FROM applications').all();
     const metadata = database.prepare('SELECT * FROM demo_metadata').all();
@@ -279,6 +283,7 @@ test('v9 with a partial journal fails closed instead of recreating missing table
     const service = new JournalService(new JournalRepository(database));
     service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-28') });
     const records = database.prepare('SELECT * FROM journal_records').all();
+    createLegacyBaseCvTable(database);
     database.exec('DROP TABLE journal_positions; PRAGMA user_version=9;');
     database.close(); database = undefined;
     assert.throws(() => openDatabase(filename).close(), /Incomplete journal schema/);
@@ -296,6 +301,7 @@ test('failed initialization of a journal-less v9 database rolls back the whole f
   try {
     database = openDatabase(filename);
     database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run('keep-application', '{}', 'created', 'updated');
+    createLegacyBaseCvTable(database);
     database.exec('DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records; PRAGMA user_version=9;');
     database.exec('CREATE INDEX journal_records_by_date ON applications(created_at)');
     const applications = database.prepare('SELECT * FROM applications').all();

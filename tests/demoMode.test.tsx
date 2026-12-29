@@ -80,8 +80,8 @@ function withFixture(run: (fixture: Fixture) => void): void {
     const normalPath = path.join(directory, 'applications.sqlite');
     database = openDatabase(normalPath);
     const applications = new ApplicationService(new SqliteApplicationRepository(database), new SqliteActivityRepository(database));
-    applications.create({ ...emptyApplication(), position: 'Private role', company: 'Private company' });
-    database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Private master resume', notes: 'Private notes' }), clock().toISOString());
+    const privateApplication = applications.create({ ...emptyApplication(), position: 'Private role', company: 'Private company' });
+    saveResumeFile(database, { slot: 'tailored', applicationId: privateApplication.id }, 'private-resume.pdf', Buffer.from('%PDF-1.7'));
     database.close();
     database = undefined;
     const normalBytes = readFileSync(normalPath);
@@ -136,12 +136,10 @@ test('reset replaces only demo data and cascades demo resume drafts', () => {
     addInterviewFixture(database, old.id);
     saveResumeFile(database, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
     saveResumeFile(database, { slot: 'tailored', applicationId: old.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
-    database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Demo resume', notes: '' }), clock().toISOString());
     database.prepare('INSERT INTO cv_drafts VALUES(?,?,?,?)').run(old.id, JSON.stringify({ title: 'Demo draft', content: 'Demo', targetRole: '', language: 'English', notes: '' }), old.createdAt, old.updatedAt);
     initializeDemoData(database, profile, { reset: true, now: clock });
     assert.equal(activity(database).dashboard().applications.length, 13);
     assert.equal(new SqliteApplicationRepository(database).findById(old.id), null);
-    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM cv_drafts').get()?.count, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM resume_progress').get()?.count, 0);
@@ -156,7 +154,6 @@ test('a failed reset restores previous demo records and metadata atomically', ()
   withFixture(({ database, profile }) => {
     initializeDemoData(database, profile, { reset: false, now: clock });
     const before = activity(database).dashboard();
-    database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', JSON.stringify({ content: 'Keep demo master text', notes: '' }), clock().toISOString());
     saveResumeFile(database, { slot: 'master' }, 'master.pdf', Buffer.from('%PDF-1.7'));
     saveResumeFile(database, { slot: 'tailored', applicationId: before.applications[0]!.id }, 'tailored.pdf', Buffer.from('%PDF-1.7'));
     saveResumeProgress(database, before.applications[0]!.id, { tailored: 'In progress', apply: 'Failed' });
@@ -166,7 +163,6 @@ test('a failed reset restores previous demo records and metadata atomically', ()
     const libraryBefore = libraryRows(database);
     const progressBefore = database.prepare('SELECT * FROM resume_progress ORDER BY application_id').all();
     const filesBefore = database.prepare('SELECT * FROM resume_files ORDER BY id').all();
-    const masterBefore = database.prepare('SELECT * FROM base_cv').all();
     database.exec("CREATE TRIGGER reject_demo_events BEFORE INSERT ON application_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
     assert.throws(() => initializeDemoData(database, profile, { reset: true, now: clock }));
     assert.deepEqual(activity(database).dashboard(), before);
@@ -174,7 +170,6 @@ test('a failed reset restores previous demo records and metadata atomically', ()
     assert.deepEqual(interviewRows(database), interviewBefore);
     assert.deepEqual(database.prepare('SELECT * FROM resume_files ORDER BY id').all(), filesBefore);
     assert.deepEqual(database.prepare('SELECT * FROM resume_progress ORDER BY application_id').all(), progressBefore);
-    assert.deepEqual(database.prepare('SELECT * FROM base_cv').all(), masterBefore);
     assert.equal(database.prepare('SELECT value FROM demo_metadata WHERE key=?').get('seed-version')?.value, '1');
   });
 });

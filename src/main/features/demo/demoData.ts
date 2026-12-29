@@ -73,7 +73,6 @@ export function initializeDemoData(
     if (seeded && seeded.value !== '1') throw new Error('Unsupported demo seed version.');
     if (seeded && !options.reset) return;
     if (!seeded && !options.reset && (repository.list().length > 0
-      || database.prepare('SELECT COUNT(*) AS count FROM base_cv').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM resume_files').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM resume_progress').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM master_resumes').get()?.count !== 0
@@ -89,7 +88,6 @@ export function initializeDemoData(
       database.exec(
         'DELETE FROM practice_answers; DELETE FROM interview_prep_notes; DELETE FROM interview_progress; ' +
         'DELETE FROM personal_questions; DELETE FROM applications; DELETE FROM master_resumes; ' +
-        'DELETE FROM base_cv; ' +
         'DELETE FROM resume_files; DELETE FROM demo_metadata;',
       );
     }

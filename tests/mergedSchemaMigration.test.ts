@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
+import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 
 const applicationId = '11111111-1111-4111-8111-111111111111';
 const masterId = '22222222-2222-4222-8222-222222222222';
@@ -39,6 +40,7 @@ function snapshot(database: DatabaseSync, tables: readonly string[]): Record<str
 
 function seed(database: DatabaseSync): void {
   database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run(applicationId, '{}', timestamp, timestamp);
+  createLegacyBaseCvTable(database);
   database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run(
     'default', JSON.stringify({ content: 'Fictional reviewed legacy text', notes: 'Fictional notes' }), timestamp,
   );
@@ -67,6 +69,7 @@ test('new databases contain both feature schemas at the current version', () => 
     for (const table of [...libraryTables, ...interviewTables]) {
       assert.equal(database.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count, 0);
     }
+    assert.equal(database.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='base_cv'").get()?.count, 0);
   });
 });
 
@@ -77,7 +80,7 @@ for (const lineage of ['library', 'interview', 'both'] as const) {
       if (lineage === 'library') database.exec(dropInterview);
       if (lineage === 'interview') database.exec(dropLibrary);
       database.exec(dropJournal + 'PRAGMA user_version=7');
-      const commonBefore = snapshot(database, ['applications', 'base_cv']);
+      const commonBefore = snapshot(database, ['applications']);
       const filesBefore = database.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all();
       const libraryBefore = lineage === 'interview' ? undefined : snapshot(database, libraryTables);
       const interviewBefore = lineage === 'library' ? undefined : snapshot(database, interviewTables);
@@ -85,7 +88,8 @@ for (const lineage of ['library', 'interview', 'both'] as const) {
       const migrated = openDatabase(filename);
       try {
         assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
-        assert.deepEqual(snapshot(migrated, ['applications', 'base_cv']), commonBefore);
+        assert.deepEqual(snapshot(migrated, ['applications']), commonBefore);
+        assert.equal(migrated.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='base_cv'").get()?.count, 0);
         assert.deepEqual(migrated.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all(), filesBefore);
         if (libraryBefore) assert.deepEqual(snapshot(migrated, libraryTables), libraryBefore);
         if (interviewBefore) assert.deepEqual(snapshot(migrated, interviewTables), interviewBefore);

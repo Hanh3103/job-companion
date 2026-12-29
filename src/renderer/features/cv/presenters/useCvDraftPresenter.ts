@@ -5,7 +5,7 @@ import { resumeLibraryClient } from '../resumeLibraryClient';
 import {
   cvDraftInput,
   emptyCvDraft,
-  type BaseCv,
+  type ResumeText,
   type CvApi,
   type CvDraft,
   type CvDraftInput,
@@ -25,7 +25,7 @@ export interface CvDraftPresenter {
   masterOptionsError: string;
   selectMaster: (id: string | null) => Promise<void>;
   draft: CvDraft | null;
-  baseCv: BaseCv | null;
+  baseCv: ResumeText | null;
   fitAssessment: CvFitAssessment | null;
   isEditing: boolean;
   formValues: CvDraftInput;
@@ -66,7 +66,7 @@ export function useCvDraftPresenter(
   const [selectionError, setSelectionError] = useState('');
   const [masterOptionsError, setMasterOptionsError] = useState('');
   const [draft, setDraft] = useState<CvDraft | null>(null);
-  const [baseCv, setBaseCv] = useState<BaseCv | null>(null);
+  const [baseCv, setBaseCv] = useState<ResumeText | null>(null);
   const [fitAssessment, setFitAssessment] = useState<CvFitAssessment | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [formValues, setFormValues] = useState<CvDraftInput>(() => emptyCvDraft({

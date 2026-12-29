@@ -38,7 +38,7 @@ Typical feature files live under `src/renderer/features/<feature>/{models,presen
 | --- | --- |
 | `applications` | List, create, update, and remove application records. |
 | `activity` | Dashboard and per-application snapshots; add or edit interviews; add, edit, or remove personal entries. |
-| `cv` | Legacy base-text operations and per-application text drafts. The current Resume library and application master selection use a separate API. |
+| `cv` | Per-application text drafts. The retired profile-wide base-text operations were removed in schema version 11; the Resume library and application master selection use a separate API. |
 | `resumeLibrary` | List and manage masters, selection links, and tailored copies/removals; record an applied date through the current tailored-upload identity. |
 | `resumeFiles`, `resumeProgress` | Choose/read approved local file metadata and load/save per-application Resume progress. |
 | `resumeImport`, `libraryPdfFiles`, `resumeDuplicates` | Choose a PDF for text extraction, manage staged PDF choices and approved opens, and review/remove confirmed unused duplicate masters. Extraction is distinct from upload and Open PDF. |
@@ -49,7 +49,7 @@ No bridge exposes a generic IPC invocation, a renderer-chosen filesystem path, a
 
 ## Persistence and screen state
 
-- `applications.sqlite` stays under Electron’s active `userData` profile. The current schema is version 8 and upgrades either version-seven history without rerunning existing library imports. See [database migrations](database-migrations.md).
+- `applications.sqlite` stays under Electron’s active `userData` profile. The current schema is version 11; upgrades run historical migrations and preserve existing data, including importing legacy resume text before the legacy table is dropped. See [database migrations](database-migrations.md).
 - Pipeline holds a saved-record snapshot and an in-session query: Board/List, position/company/location search, status/work mode/location category/language filters, and sort. Pure renderer models derive visible records without mutating the snapshot. The same guarded update supports drag-and-drop and the labeled Move control; the presenter keeps the prior saved result until a write succeeds.
 - The applications presenter coordinates Dashboard, Pipeline, detail, and form navigation. Activity and Resume/Interview workspaces manage their own edits and report busy/dirty state to the parent. The close-window guard and navigation use that state to protect unsaved input. Dashboard has its own read snapshot and refresh clock.
 - Resume PDF bytes and reviewed text are separate. Selection links, master revisions, and tailored upload versions keep operations tied to saved identities. Interview slot times retain their UTC instant and wall-time fields; follow-up due dates stay date-only. See [migration details](database-migrations.md#saved-interview-times).

@@ -50,6 +50,6 @@ Local verification must check Electron path/lock behavior, startup-argument prop
 
 ## Current schema and reset coverage
 
-Demo operations require schema 8, using the same schema version constant as normal startup. Either supported version-seven database history can upgrade to eight; an older binary cannot reopen an upgraded profile. Switching branches does not reverse a migration. See [database migrations](database-migrations.md) for backups and recovery.
+Demo operations require schema 11, using the same schema version constant as normal startup. Historical version-seven databases upgrade through the Resume/Interview merge and later migrations, including removal of the legacy `base_cv` table in version eleven; an older binary cannot reopen an upgraded profile. Switching branches does not reverse a migration. See [database migrations](database-migrations.md) for backups and recovery.
 
 A confirmed Demo reset clears library masters, saved master PDF bytes, application/master links, tailored uploads, resume progress, and Interview preparation data (round progress, preparation notes, personal questions, and saved practice answers) in the same isolated transaction as applications, activity, and reseeding. A write failure rolls these changes back together. The seed adds no resumes or practice answers. Normal-profile records remain outside Demo operations. Database reset does not clear browser/session files or guarantee removal of temporary copies handed to an OS PDF viewer.
