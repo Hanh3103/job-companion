@@ -23,7 +23,8 @@ export function suggestedPosition(positions: JournalPosition[], from: string, to
   return matches.length === 1 ? { id: matches[0].id, title: matches[0].title } : undefined;
 }
 export function newDay(date: string, positions: JournalPosition[]): Editor<DayDraft> {
-  return editor(date, 0, { date, done: '', proof: '', blocker: '', promotionPoint: false, position: suggestedPosition(positions, date) });
+  // Day has no position picker: use the sole active timeline period or explicit Unassigned.
+  return editor(date, 0, { date, done: '', proof: '', blocker: '', promotionPoint: false, position: suggestedPosition(positions, date) ?? null });
 }
 export function newWeek(monday: string, positions: JournalPosition[]): Editor<WeekDraft> {
   return editor(monday, 0, {

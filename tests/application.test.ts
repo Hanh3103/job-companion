@@ -90,3 +90,4 @@ import './resumeDuplicates.test';
 
 import './aiSettings.test';
 import './journal.test';
+import './journalWeeklyPositionViews.test';

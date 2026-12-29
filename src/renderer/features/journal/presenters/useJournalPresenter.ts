@@ -47,7 +47,6 @@ export function useJournalPresenter() {
   const mounted = useRef(true);
   const leaveRef = useRef<(action: () => void) => void>(() => undefined);
   const pendingWindowToken = useRef<string | null>(null);
-  const pickedDayPosition = useRef(false);
   const pickedWeekPosition = useRef(false);
 
   useEffect(() => {
@@ -60,8 +59,8 @@ export function useJournalPresenter() {
     const result = requireData(await journalClient.positions());
     setTimeline(result);
     setDay(value => {
-      if (value.revision || pickedDayPosition.current) return value;
-      const input = { ...value.input, position: suggestedPosition(result.positions, value.input.date) };
+      if (value.revision) return value;
+      const input = { ...value.input, position: suggestedPosition(result.positions, value.input.date) ?? null };
       const baseline = { ...JSON.parse(value.baseline), position: input.position };
       return { ...value, input, baseline: JSON.stringify(baseline) };
     });
@@ -298,7 +297,7 @@ export function useJournalPresenter() {
     setError('');
     try {
       const record = requireData(await journalClient.get({ kind, key }));
-      if (kind === 'day') { pickedDayPosition.current = false; setDay(savedDay(record as JournalDay | null, key, timeline.positions)); }
+      if (kind === 'day') setDay(savedDay(record as JournalDay | null, key, timeline.positions));
       if (kind === 'week') { pickedWeekPosition.current = false; setWeek(savedWeek(record as JournalWeek | null, key, timeline.positions)); }
       if (kind === 'review') {
         if (!record?.input) throw new Error('That saved summary is no longer available.');
@@ -397,7 +396,6 @@ export function useJournalPresenter() {
     },
     requestExit, protect, reloadTimeline, initialize,
     startReview: () => protect('review', () => { setReview(newReview()); setReviewEpoch(value => value + 1); setTab('review'); }),
-    chooseDayPosition: (position: DayDraft['position']) => { pickedDayPosition.current = true; setFieldErrors({}); setDay(value => ({ ...value, input: { ...value.input, position } })); },
     chooseWeekPosition: (position: WeekDraft['position']) => { pickedWeekPosition.current = true; setFieldErrors({}); setWeek(value => ({ ...value, input: { ...value.input, position } })); },
     editDay: (input: DayDraft) => { setFieldErrors({}); setDay(value => ({ ...value, input })); },
     editWeek: (input: WeekDraft) => { setFieldErrors({}); setWeek(value => ({ ...value, input })); },

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { JournalAssignment, JournalPosition } from '../src/shared/contracts/journal';
 import { newDay, newWeek, newReview, serializeWeek } from '../src/renderer/features/journal/models/journalDrafts';
 import type { JournalPresenter } from '../src/renderer/features/journal/presenters/useJournalPresenter';
+import { JournalDay } from '../src/renderer/features/journal/views/JournalDay';
 import { JournalWeek } from '../src/renderer/features/journal/views/JournalWeek';
 import { JournalReview } from '../src/renderer/features/journal/views/JournalReview';
 
@@ -22,6 +23,32 @@ function presenter(position: JournalAssignment | undefined): JournalPresenter {
     chooseWeekPosition: noAction, setPositionDirty: noAction, startReview: noAction,
   } as unknown as JournalPresenter;
 }
+
+function dayPresenter(position: JournalAssignment | undefined): JournalPresenter {
+  const day = newDay('2026-12-22', positions);
+  day.input.position = position;
+  return {
+    day, timeline: { positions, revision: 1 }, refresh: 0, isBusy: false, uncertain: null, error: '',
+    navigate: noAction, save: async () => true, editDay: noAction, setError: noAction, setDeletionHold: noAction,
+    setExternalBusy: noAction, protect: noAction, mutate: async () => false, reconcile: async () => {},
+    setDay: noAction, cancelUncommitted: noAction,
+  } as unknown as JournalPresenter;
+}
+
+test('Day displays its timeline position read-only and leaves position changes to Year', () => {
+  const markup = renderToStaticMarkup(<JournalDay presenter={dayPresenter(assigned)} />);
+  assert.ok(markup.includes('Software Engineer II'));
+  assert.ok(markup.includes('Change date'));
+  assert.equal(markup.includes('Change date or position'), false);
+  assert.equal(markup.includes('Position for this day'), false);
+  assert.equal(markup.includes('Choose position'), false);
+  assert.equal(markup.includes('<select'), false);
+});
+
+test('new Day entries use the sole active position or explicit Unassigned', () => {
+  assert.equal(newDay('2026-12-22', positions).input.position?.id, assigned.id);
+  assert.equal(newDay('2025-12-22', positions).input.position, null);
+});
 
 test('Week displays read-only recap and evidence positions with no position dropdowns', () => {
   const value = presenter(assigned);

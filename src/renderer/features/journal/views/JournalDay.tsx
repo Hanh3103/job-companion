@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { JournalDay as SavedDay } from '../../../../shared/contracts/journal';
-import { addJournalDays, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
+import { addJournalDays, journalMonday, journalWeekday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { journalClient } from '../journalClient';
-import { Confirmation, JournalCard, JournalField, JournalHistory, PositionPicker, formatJournalDate } from './JournalControls';
+import { Confirmation, JournalCard, JournalField, JournalHistory, formatJournalDate } from './JournalControls';
 import { Icon } from '../../../components/ui/Icon';
 
 export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.Element {
-  const { day, timeline } = presenter;
+  const { day } = presenter;
   const input = day.input;
   const monday = journalMonday(input.date);
+  const isWeekend = [0, 6].includes(journalWeekday(input.date));
   const [records, setRecords] = useState<SavedDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -70,13 +71,11 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
     });
   }
   return <div className="journal-stack journal-day">
-    <JournalCard title="Daily journal" hint="optional, about 1 minute" leadingMetadata={<span className="journal-date-badge journal-mono">{formatJournalDate(input.date)}{input.date === todayDate() ? ' · Today' : ''}</span>} metadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position === undefined ? 'Choose position' : input.position?.title ?? 'Unassigned'}</span>} actions={<>
+    <JournalCard title="Daily journal" hint="optional, about 1 minute" leadingMetadata={<span className="journal-date-badge journal-mono">{formatJournalDate(input.date)}{input.date === todayDate() ? ' · Today' : ''}</span>} metadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'Unassigned'}</span>} actions={<>
       <button type="button" className="secondary journal-promotion-toggle" aria-pressed={input.promotionPoint} onClick={() => presenter.editDay({ ...input, promotionPoint: !input.promotionPoint })}><Icon name="star" className={input.promotionPoint ? 'journal-filled-star' : ''} /> Promotion point</button>
     </>}>
-      <details className="journal-context-controls"><summary>Change date or position</summary><div className="journal-grid journal-grid-two">
+      <details className="journal-context-controls"><summary>Change date</summary>
         <JournalField label="Choose date" type="date" value={input.date} onChange={value => { if (value) presenter.navigate('day', value); }} />
-        <PositionPicker label="Position for this day" positions={timeline.positions} from={input.date} value={input.position} path="position" onChange={presenter.chooseDayPosition} />
-      </div>
         <div className="journal-buttons journal-date-navigation"><button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, -1))}>Previous day</button>
 <button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, 1))}>Next day</button>
 <button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate())}>Today</button></div></details>
@@ -90,7 +89,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
         <JournalField label="Blocker (optional)" value={input.blocker} placeholder="Waiting on review, unclear spec, environment issue..." onChange={blocker => presenter.editDay({ ...input, blocker })} />
       </div>
       <div className="journal-row"><small className="journal-muted">Editing {formatJournalDate(input.date)}{input.date === todayDate() ? ' (Today)' : ''}</small>
-        <div className="journal-buttons">{day.revision > 0 && records.some(record => record.key === day.key) && <button type="button" className="danger secondary" onClick={() => {
+        <div className="journal-buttons">{isWeekend && day.revision > 0 && records.some(record => record.key === day.key) && <button type="button" className="danger secondary" onClick={() => {
           const record = records.find(record => record.key === day.key);
           if (record) requestDelete(record);
         }}>Delete {input.date}</button>}
