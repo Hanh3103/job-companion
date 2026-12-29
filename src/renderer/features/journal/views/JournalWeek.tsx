@@ -22,22 +22,20 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
     setRemoving(null);
   }
   return <div className="journal-stack">
-    <JournalCard title="Weekly recap" hint="about 10 minutes" actions={<>
-      <button type="button" className="secondary" onClick={() => presenter.navigate('week', addJournalDays(input.monday, -7))}>Previous week</button>
-      <button type="button" className="secondary" onClick={() => presenter.navigate('week', addJournalDays(input.monday, 7))}>Next week</button>
-      <button type="button" className="secondary" onClick={() => presenter.navigate('week', journalMonday(todayDate()))}>This week</button>
+    <JournalCard title="Weekly recap" hint="about 10 minutes" metadata={<span className="journal-position-badge"><Icon name="briefcase" size={16} />{input.position === undefined ? 'Choose position' : input.position?.title ?? 'Unassigned'}</span>} actions={<>
       <button type="button" onClick={() => { void presenter.save('week'); }}><Icon name="save" /> Save week</button>
     </>}>
       <div className="journal-grid journal-grid-two"><JournalField label="Choose week (normalized to Monday)" type="date" value={input.monday} onChange={value => { if (value) presenter.navigate('week', value); }} />
         <PositionPicker label="Position for this week" positions={presenter.timeline.positions} from={input.monday} to={addJournalDays(input.monday, 6)} value={input.position} path="position" onChange={presenter.chooseWeekPosition} /></div>
-      <span className="journal-mono">{input.monday} – {addJournalDays(input.monday, 6)}</span>
+        <div className="journal-buttons journal-date-navigation"><button type="button" className="secondary" onClick={() => presenter.navigate('week', addJournalDays(input.monday, -7))}>Previous week</button>
+<button type="button" className="secondary" onClick={() => presenter.navigate('week', addJournalDays(input.monday, 7))}>Next week</button>
+<button type="button" className="secondary" onClick={() => presenter.navigate('week', journalMonday(todayDate()))}>This week</button></div>
     </JournalCard>
-    <JournalHistory kind="week" before={input.monday} immediate={addJournalDays(input.monday, -7)} refresh={presenter.refresh} onOpen={key => presenter.navigate('week', key)} />
     <JournalCard title="Draft week from daily entries" hint="Summarize your daily notes into top results and promotion-ready proof.">
       <JournalSourceSummary kind="week" from={input.monday} to={addJournalDays(input.monday, 6)} refresh={presenter.refresh} />
       <div className="journal-buttons"><button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate() >= input.monday && todayDate() <= addJournalDays(input.monday, 6) ? todayDate() : input.monday)}>Open journal (optional)</button></div>
     </JournalCard>
-    <section className="journal-stack" aria-label="Top results">
+    <section className="journal-stack journal-section" aria-label="Top results">
       <div className="journal-row"><div className="journal-buttons"><h2>Top results</h2><span className="journal-pill" aria-live="polite">{input.results.length} / 3 max</span></div>
         <button type="button" className="secondary" disabled={input.results.length >= 3} aria-describedby="journal-results-cap" onClick={addResult}>+ Add result manually</button></div>
       <small id="journal-results-cap" className="journal-muted">Up to three results per week. Stars mark candidates only; they do not add anything to a review.</small>
@@ -60,6 +58,7 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
     </section>
     <JournalCard title="Weekly notes & growth"><div className="journal-grid journal-grid-two">{weekNoteFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder}
       path={'notes.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.notes[key]} onChange={value => presenter.editWeek({ ...input, notes: { ...input.notes, [key]: value } })} />)}</div></JournalCard>
-    {removing && <Confirmation title="Remove result?" confirmLabel="Remove result" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal from the recap. Save week to persist the change. Daily entries are not deleted.</p></Confirmation>}
+    <JournalHistory kind="week" before={input.monday} immediate={addJournalDays(input.monday, -7)} refresh={presenter.refresh} onOpen={key => presenter.navigate('week', key)} />
+      {removing && <Confirmation title="Remove result?" confirmLabel="Remove result" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal from the recap. Save week to persist the change. Daily entries are not deleted.</p></Confirmation>}
   </div>;
 }

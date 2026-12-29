@@ -1,9 +1,15 @@
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { JournalAssignment, JournalKind, JournalPosition, JournalReview, JournalDay, JournalWeek } from '../../../../shared/contracts/journal';
-import { journalWeekday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
+import { journalWeekday, addJournalDays, isCivilDate } from '../../../../shared/contracts/journalCalendar';
 import { Modal } from '../../../components/ui/Modal';
+import { Icon } from '../../../components/ui/Icon';
 import { journalClient } from '../journalClient';
+
+export function formatJournalDate(value: string): string {
+  if (!isCivilDate(value)) return value;
+  return new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z'));
+}
 
 export const JournalValidationContext = createContext<Record<string, string>>({});
 const fieldPaths: Record<string, string> = {
@@ -43,6 +49,8 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
   const error = path ? errors[path] : undefined;
   const active = positions.filter(position => position.start <= to && (position.end === null || position.end >= from));
   const missing = value && !active.some(position => position.id === value.id);
+  const currentPosition = value ? active.find(position => position.id === value.id) : undefined;
+  const changedTitle = value && currentPosition && value.title !== currentPosition.title;
   const overlaps = active.some((first, index) => active.slice(index + 1).some(second =>
     Math.max(first.start.localeCompare(second.end ?? '9999-12-31'), second.start.localeCompare(first.end ?? '9999-12-31')) <= 0
     && first.start <= to && second.start <= to && (first.end ?? to) >= from && (second.end ?? to) >= from));
@@ -58,17 +66,25 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
       }}>
       <option value="">Choose position…</option>
       <option value="unassigned">Unassigned</option>
-      {active.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
+      {active.map(position => <option key={position.id} value={position.id}>{value && value.id === position.id && value.title !== position.title ? value.title + ' (saved title; now ' + position.title + ')' : position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
       {missing && <option value={value.id}>{value.title} (saved attribution)</option>}
     </select>{error && <small id={id} className="journal-required">{error}</small>}</label>
     {overlaps && <span className="journal-pill journal-warning">Overlap — pick one</span>}
     {!overlaps && active.length > 1 && <small className="journal-muted">Several positions intersect this period. Choose one or Unassigned.</small>}
-    {missing && <small className="journal-muted">Saved attribution is outside this date's current timeline. It will not change unless you explicitly choose another position.</small>}
+    {currentPosition && changedTitle && <small className="journal-muted">This entry keeps its saved title. <button type="button" className="secondary" onClick={() => onChange({ id: currentPosition.id, title: currentPosition.title })}>Use current title</button></small>}
+      {missing && <small className="journal-muted">Saved attribution is outside this date's current timeline. It will not change unless you explicitly choose another position.</small>}
   </div>;
 }
 
-export function JournalCard({ title, children, actions, hint }: { title: string; children?: ReactNode; actions?: ReactNode; hint?: string }): JSX.Element {
-  return <section className={'journal-card' + (['Daily journal', 'Weekly recap', 'Year-end summary'].includes(title) ? ' journal-title-card' : '')}><div className="journal-row"><div><h2>{title}</h2>{hint && <p className="journal-muted">{hint}</p>}</div>{actions && <div className="journal-buttons">{actions}</div>}</div>{children}</section>;
+export function JournalCard({ title, children, actions, hint, metadata }: { title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode }): JSX.Element {
+  const titleCard = ['Daily journal', 'Weekly recap', 'Year-end summary'].includes(title);
+  const assistant = title.startsWith('Draft ');
+  return <section className={'journal-card' + (titleCard ? ' journal-title-card' : '') + (assistant ? ' journal-assistant' : '')}>
+    <div className="journal-row"><div className="journal-title-copy"><div className="journal-card-title"><h2>{assistant && <Icon name="sparkles" />} {title}</h2>{metadata}
+      {titleCard && hint && <span className="journal-pill journal-time-hint">{hint}</span>}</div>
+      {!titleCard && hint && <p className="journal-muted journal-card-hint">{hint}</p>}
+    </div>{actions && <div className="journal-buttons journal-header-actions">{actions}</div>}</div>{children}
+  </section>;
 }
 
 export function Confirmation({ title, children, onConfirm, onCancel, isBusy = false, confirmLabel = 'Confirm' }: {

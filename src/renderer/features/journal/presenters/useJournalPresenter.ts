@@ -20,7 +20,7 @@ function requireData<T>(result: JournalResult<T>): T {
 }
 
 export function useJournalPresenter() {
-  const [tab, setTab] = useState<JournalTab>('week');
+  const [tab, setTab] = useState<JournalTab>('review');
   const [timeline, setTimeline] = useState<PositionTimeline>({ revision: 0, positions: [] });
   const [day, setDay] = useState(() => newDay(todayDate(), []));
   const [week, setWeek] = useState(() => newWeek(initialWeek(), []));

@@ -10,12 +10,14 @@ import { isDirty, suggestedPosition } from '../models/journalDrafts';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { Confirmation, JournalCard, JournalField, JournalHistory, PositionPicker, ReviewPicker } from './JournalControls';
 import { JournalPositions } from './JournalPositions';
+import { JournalPositionEdit } from './JournalPositionEdit';
 import { JournalSourceSummary } from './JournalSourceSummary';
 
 export function JournalReview({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const input = presenter.review.input;
   const [filter, setFilter] = useState('all');
   const [showPositions, setShowPositions] = useState(false);
+  const [editingPositionId, setEditingPositionId] = useState<string | null>(null);
   const [showLoad, setShowLoad] = useState(false);
   const [adding, setAdding] = useState(false);
   const [date, setDate] = useState('');
@@ -29,6 +31,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     setDate('');
     setPosition(undefined);
     setShowPositions(false);
+    setEditingPositionId(null);
     setAddError('');
   }, [presenter.reviewEpoch]);
   const validRange = isJournalDate(input.from) && isJournalDate(input.to) && input.from <= input.to;
@@ -73,20 +76,22 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     presenter.editReview({ ...input, talking: { ...input.talking, [key]: value } });
   }
   return <div className="journal-stack">
-    <JournalCard title="Year-end summary" actions={<>
-      <button type="button" className="secondary" onClick={presenter.startReview}>New summary</button>
-      <button type="button" className="secondary" onClick={() => setShowLoad(true)}>Load summary</button>
-      <button type="button" onClick={() => { void presenter.save('review'); }}><Icon name="save" /> Save summary</button>
-    </>}>
-      <div className="journal-role-progression">
-        <JournalField label="Current role" limit={200} value={input.currentRole} placeholder="Current role" onChange={currentRole => presenter.editReview({ ...input, currentRole })} />
-        <span className="journal-accent" aria-hidden="true">→</span>
-        <JournalField label="Role I am asking for" limit={200} value={input.targetRole} placeholder="Role I am asking for" onChange={targetRole => presenter.editReview({ ...input, targetRole })} />
-      </div><small className="journal-muted">{presenter.review.key ? 'Editing saved summary' : 'New unsaved summary'} · {isDirty(presenter.review) ? 'Unsaved changes' : 'No unsaved changes'}</small>
-    </JournalCard>
-    <JournalHistory kind="review" excludeKey={presenter.review.key ?? ''} before={validRange ? input.from : ''} refresh={presenter.refresh} onOpen={() => undefined} />
+    <section className="journal-card journal-title-card journal-review-title" aria-label="Year-end summary header">
+        <div className="journal-row"><div className="journal-title-copy"><h2>Year-end summary</h2>
+          <div className="journal-role-progression" aria-label="Review role progression">
+            <span className={'journal-role-badge' + (!input.currentRole ? ' journal-muted' : '')}>{input.currentRole || 'Current role'}</span>
+            <span className="journal-accent" aria-hidden="true">→</span>
+            <span className={'journal-role-badge journal-accent' + (!input.targetRole ? ' journal-muted' : '')}>{input.targetRole || 'Role I am asking for'}</span>
+            <span className="journal-role-hint"><Icon name="shield" size={16} /> Managed in Review period and position</span>
+          </div><small className="journal-muted">{presenter.review.key ? 'Editing saved summary' : 'New unsaved summary'} · {isDirty(presenter.review) ? 'Unsaved changes' : 'No unsaved changes'}</small>
+        </div><div className="journal-buttons journal-header-actions">
+          <button type="button" className="secondary" onClick={presenter.startReview}>New summary</button>
+          <button type="button" className="secondary" onClick={() => setShowLoad(true)}>Load summary</button>
+          <button type="button" onClick={() => { void presenter.save('review'); }}><Icon name="save" /> Save summary</button>
+        </div></div>
+      </section>
     <JournalCard title="Review period and position" hint="Custom review window (any start and end date). Each entry retains its saved position or explicit Unassigned attribution."
-      actions={<button type="button" className="secondary" onClick={() => setShowPositions(true)}>+ New position</button>}>
+      actions={<button type="button" className="secondary" disabled={showPositions || editingPositionId !== null} onClick={() => setShowPositions(true)}>+ New position</button>}>
       <div className="journal-grid journal-grid-three">
         <JournalField label="From" type="date" required value={input.from} onChange={from => presenter.editReview({ ...input, from })} />
         <JournalField label="To" type="date" required value={input.to} onChange={to => presenter.editReview({ ...input, to })} />
@@ -97,16 +102,28 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         </select></label>
       </div>
       {!validRange && <p className="journal-required" role="alert">Enter valid From and To dates, with From on or before To. Existing achievements are retained.</p>}
-      <div className="journal-buttons"><button type="button" className="secondary journal-chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All positions</button>
-        {positions.map(position => <button type="button" className="secondary journal-chip" key={position.id} aria-pressed={filter === position.id} onClick={() => setFilter(filter === position.id ? 'all' : position.id)}>{position.title} <span className="journal-mono">{position.start} – {position.end ?? 'Present'}</span></button>)}
-        <button type="button" className="secondary journal-chip" aria-pressed={filter === 'unassigned'} onClick={() => setFilter(filter === 'unassigned' ? 'all' : 'unassigned')}>Unassigned</button>
-      </div>
-      {showPositions && <JournalPositions presenter={presenter} onClose={() => setShowPositions(false)} />}
+      <div className="journal-grid journal-grid-two journal-review-roles">
+          <JournalField label="Current role" limit={200} value={input.currentRole} placeholder="Current role" onChange={currentRole => presenter.editReview({ ...input, currentRole })} />
+          <JournalField label="Role I am asking for" limit={200} value={input.targetRole} placeholder="Role I am asking for" onChange={targetRole => presenter.editReview({ ...input, targetRole })} />
+        </div><small className="journal-muted">Review roles are independent of your position timeline. Editing a position does not rewrite this summary.</small>
+        <div className="journal-position-chips" aria-label="Position filters">
+          <button type="button" className="secondary journal-chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All positions</button>
+          {positions.map(position => <div className={'journal-position-chip' + (filter === position.id ? ' journal-active' : '')} key={position.id}>
+            <button type="button" className="journal-chip-filter" aria-pressed={filter === position.id} onClick={() => setFilter(filter === position.id ? 'all' : position.id)}>{position.title} <span className="journal-mono">{position.start} – {position.end ?? 'Present'}</span></button>
+            <button type="button" className="journal-chip-edit" aria-label={'Adjust ' + position.title} title="Adjust position" disabled={showPositions || editingPositionId !== null} onClick={() => setEditingPositionId(position.id)}><Icon name="edit" size={16} /></button>
+          </div>)}
+          <button type="button" className="secondary journal-chip" aria-pressed={filter === 'unassigned'} onClick={() => setFilter('unassigned')}>Unassigned</button>
+        </div>
+        {presenter.timeline.positions.length > 0 && <label className="journal-manage-positions">Adjust a saved position <span className="journal-muted">(all dates)</span><select value={editingPositionId ?? ''} disabled={showPositions || editingPositionId !== null} onChange={event => { if (event.target.value) setEditingPositionId(event.target.value); }}>
+          <option value="">Choose saved position…</option>{presenter.timeline.positions.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
+        </select></label>}
+        {showPositions && <JournalPositions presenter={presenter} onClose={() => setShowPositions(false)} />}
+        {editingPositionId && presenter.timeline.positions.find(position => position.id === editingPositionId) && <JournalPositionEdit key={editingPositionId} presenter={presenter} position={presenter.timeline.positions.find(position => position.id === editingPositionId)!} onClose={() => setEditingPositionId(null)} />}
     </JournalCard>
     <JournalCard title="Draft year from weekly recaps" hint="Synthesize your weekly recaps into top achievements, proof, and next-level skills.">
       <JournalSourceSummary kind="review" from={input.from} to={input.to} filter={filter} refresh={presenter.refresh} />
     </JournalCard>
-    <section className="journal-stack" aria-label="Top achievements"><div className="journal-row"><div className="journal-buttons"><h2>Top achievements</h2>
+    <section className="journal-stack journal-section" aria-label="Top achievements"><div className="journal-row"><div className="journal-buttons"><h2>Top achievements</h2>
       <span className="journal-pill" aria-live="polite">{input.achievements.length} / 5 slots</span><small>{visible.length} shown · {input.achievements.length - visible.length} hidden by filters</small></div>
       <button type="button" className="secondary" aria-describedby="journal-achievement-cap" disabled={!validRange || input.achievements.length >= 5} onClick={beginAdd}>+ Add achievement manually</button></div>
       <small className="journal-muted" id="journal-achievement-cap">Five slots per review, including hidden and out-of-range items. Filters never remove saved or staged achievements. Invalid items stay visible until corrected.</small>
@@ -136,7 +153,8 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     </section>
     <JournalCard title="Promotion readiness & reflections"><div className="journal-grid journal-grid-two">{reflectionFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={'reflections.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.reflections[key]} onChange={value => setReflection(key, value)} />)}</div></JournalCard>
     <JournalCard title="Meeting talking points" hint="Structured script for your promotion conversation"><div className="journal-grid journal-grid-two">{talkingFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={'talking.' + key} rows={2} wide={index === 4} limit={8000} value={input.talking[key]} onChange={value => setTalking(key, value)} />)}</div></JournalCard>
-    {showLoad && <ReviewPicker onCancel={() => setShowLoad(false)} onSelect={key => { setShowLoad(false); presenter.navigate('review', key); }} />}
+    <JournalHistory kind="review" excludeKey={presenter.review.key ?? ''} before={validRange ? input.from : ''} refresh={presenter.refresh} onOpen={() => undefined} />
+      {showLoad && <ReviewPicker onCancel={() => setShowLoad(false)} onSelect={key => { setShowLoad(false); presenter.navigate('review', key); }} />}
     {removing && <Confirmation title="Remove achievement?" confirmLabel="Remove achievement" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal. Save summary to persist the change. Source records are not deleted.</p></Confirmation>}
     {reveal && <Confirmation title="Reveal new achievement?" confirmLabel="Show all positions and add" onCancel={() => setReveal(false)} onConfirm={() => finishAdd(true)}><p>{date} · {position?.title ?? 'Unassigned'} is hidden by the current Show filter. Switch Show to All positions and add it?</p></Confirmation>}
     

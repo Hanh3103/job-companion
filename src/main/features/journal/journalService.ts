@@ -4,7 +4,7 @@ import {
   type JournalAssignment, type JournalPosition, type PositionPlan,
   type DayInput, type WeekInput, type ReviewInput,
   type saveDaySchema, type saveWeekSchema, type saveReviewSchema, type deleteDaySchema,
-  type positionPreviewSchema, type positionConfirmSchema,
+  type positionPreviewSchema, type positionConfirmSchema, type positionUpdateSchema,
 } from '../../../shared/contracts/journal';
 import { addJournalDays, inJournalRange } from '../../../shared/contracts/journalCalendar';
 import { JournalError, JournalRepository } from './journalRepository';
@@ -109,6 +109,20 @@ export class JournalService {
     if (this.plans.size >= 20) this.plans.delete(this.plans.keys().next().value ?? '');
     this.plans.set(plan.token, { plan, expires: now + 10 * 60 * 1000 });
     return plan;
+  }
+
+  updatePosition(request: z.infer<typeof positionUpdateSchema>) {
+    return this.repository.mutate(request.operationId, request, () => {
+      const timeline = this.repository.positions();
+      this.assertRevision(timeline.revision, request.expectedRevision);
+      const previous = timeline.positions.find(position => position.id === request.id);
+      if (!previous) throw new JournalError('NOT_FOUND', 'That saved position is no longer available.');
+      const data = { ...request.input, id: previous.id };
+      this.repository.database.prepare('UPDATE journal_positions SET data=?,updated_at=? WHERE id=?')
+        .run(JSON.stringify(data), this.repository.now(), previous.id);
+      this.repository.database.prepare('UPDATE journal_timeline SET revision=revision+1 WHERE id=1').run();
+      return { kind: 'positions', key: previous.id, revision: timeline.revision + 1 };
+    });
   }
 
   confirmPosition(request: z.infer<typeof positionConfirmSchema>) {

@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
   journalChannels, recordRequestSchema, listRequestSchema, saveDaySchema, saveWeekSchema,
-  saveReviewSchema, deleteDaySchema, positionPreviewSchema, positionConfirmSchema,
+  saveReviewSchema, deleteDaySchema, positionPreviewSchema, positionConfirmSchema, positionUpdateSchema,
   operationRequestSchema, sourceRequestSchema, type JournalResult,
 } from '../../../shared/contracts/journal';
 import { isCivilDate, journalMonday } from '../../../shared/contracts/journalCalendar';
@@ -47,5 +47,6 @@ export function registerJournalHandlers(database: DatabaseSync, trusted: SenderV
   register(journalChannels.sources, sourceRequestSchema, request => journalSources(repository, request));
   register(journalChannels.previewPosition, positionPreviewSchema, request => service.previewPosition(request));
   register(journalChannels.confirmPosition, positionConfirmSchema, request => repository.canonical(service.confirmPosition(request)), true);
+  register(journalChannels.updatePosition, positionUpdateSchema, request => repository.canonical(service.updatePosition(request)), true);
   return () => { for (const dispose of disposers) dispose(); };
 }

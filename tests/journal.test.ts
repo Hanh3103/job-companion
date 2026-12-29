@@ -222,3 +222,22 @@ test('a late v10 audit migration failure rolls back both audit columns and prese
     assert.deepEqual(v9JournalRows(database), before.rows);
   } finally { database?.close(); rmSync(directory, { recursive: true, force: true }); }
 });
+
+
+test('adjusting a saved position preserves record attribution and fences stale timeline edits', () => fixture((repository, service) => {
+  const plan = service.previewPosition({ input: { title: 'Engineer', start: '2026-01-01', targetRole: 'Senior Engineer' }, closeId: null, expectedRevision: 0 });
+  const created = service.confirmPosition({ token: plan.token, operationId: randomUUID() });
+  const entry = service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: { ...day('2026-12-28'), position: { id: created.key, title: 'Engineer' } } });
+  const before = repository.get('day', entry.key);
+  const createdAt = repository.positions().positions[0].createdAt;
+  const request = { operationId: randomUUID(), expectedRevision: 1, id: created.key,
+    input: { title: 'Senior Engineer', start: '2026-02-01', end: '2026-12-01', targetRole: 'Staff Engineer' } };
+  const updated = service.updatePosition(request);
+  assert.equal(updated.revision, 2);
+  assert.deepEqual(service.updatePosition(request), updated);
+  assert.equal(repository.positions().positions[0].title, 'Senior Engineer');
+  assert.equal(repository.positions().positions[0].createdAt, createdAt);
+  assert.deepEqual(repository.get('day', entry.key), before);
+  assert.throws(() => service.updatePosition({ ...request, operationId: randomUUID() }), error => error instanceof JournalError && error.code === 'CONFLICT');
+  assert.equal(repository.positions().revision, 2);
+}));

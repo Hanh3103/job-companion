@@ -124,6 +124,9 @@ export const saveWeekSchema = z.object({ ...mutation, input: weekInputSchema }).
 export const saveReviewSchema = z.object({ ...mutation, key: uuid.nullable(), input: reviewInputSchema }).strict();
 export const deleteDaySchema = z.object({ ...mutation, date: journalDate }).strict();
 export const positionPreviewSchema = z.object({ input: positionInputSchema, closeId: uuid.nullable(), expectedRevision: revision }).strict();
+export const positionUpdateInputSchema = positionInputSchema.extend({ end: journalDate.nullable() }).strict().refine(value => value.end === null || value.end >= value.start, { message: 'End date must be on or after Start date.', path: ['end'] });
+export type PositionUpdateInput = z.infer<typeof positionUpdateInputSchema>;
+export const positionUpdateSchema = z.object({ ...mutation, id: uuid, input: positionUpdateInputSchema }).strict();
 export const positionConfirmSchema = z.object({ token: uuid, operationId: uuid }).strict();
 export type PositionPlan = { token: string; revision: number; input: PositionInput; close: { id: string; title: string; start: string; end: string } | null; overlaps: JournalPosition[] };
 export type SavedJournalRecord = JournalDay | JournalWeek | JournalReview;
@@ -155,10 +158,11 @@ export interface JournalApi {
   positions(): Promise<JournalResult<PositionTimeline>>;
   previewPosition(request: z.infer<typeof positionPreviewSchema>): Promise<JournalResult<PositionPlan>>;
   confirmPosition(request: z.infer<typeof positionConfirmSchema>): Promise<JournalResult<JournalReceipt>>;
+  updatePosition(request: z.infer<typeof positionUpdateSchema>): Promise<JournalResult<JournalReceipt>>;
 }
 export const journalChannels = {
   operation: 'journal:operation', sources: 'journal:sources', windowState: 'journal:window-state', windowAction: 'journal:window-action', resolveWindow: 'journal:resolve-window', requestReload: 'journal:request-reload',
   get: 'journal:get', list: 'journal:list', saveDay: 'journal:save-day', saveWeek: 'journal:save-week',
   saveReview: 'journal:save-review', deleteDay: 'journal:delete-day', positions: 'journal:positions',
-  previewPosition: 'journal:preview-position', confirmPosition: 'journal:confirm-position',
+  previewPosition: 'journal:preview-position', confirmPosition: 'journal:confirm-position', updatePosition: 'journal:update-position',
 } as const;

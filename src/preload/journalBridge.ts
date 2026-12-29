@@ -25,5 +25,6 @@ export function createJournalBridge(): JournalApi {
     positions: () => ipcRenderer.invoke(journalChannels.positions),
     previewPosition: request => ipcRenderer.invoke(journalChannels.previewPosition, request),
     confirmPosition: request => ipcRenderer.invoke(journalChannels.confirmPosition, request),
+  updatePosition: request => ipcRenderer.invoke(journalChannels.updatePosition, request),
   };
 }

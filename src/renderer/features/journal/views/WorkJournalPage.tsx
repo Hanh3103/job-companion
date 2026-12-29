@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type JSX } from 'react';
 import { addJournalDays, journalMonday } from '../../../../shared/contracts/journalCalendar';
 import { Modal } from '../../../components/ui/Modal';
+import { Icon, type IconName } from '../../../components/ui/Icon';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { useJournalPresenter } from '../presenters/useJournalPresenter';
 import { isDirty, type JournalTab } from '../models/journalDrafts';
@@ -17,7 +18,7 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
   const presenter = useJournalPresenter();
   const navigation = useRef(presenter.requestExit);
   navigation.current = presenter.requestExit;
-  const tabs: { key: JournalTab; label: string }[] = [{ key: 'day', label: 'Day (optional)' }, { key: 'week', label: 'Week' }, { key: 'review', label: 'Year' }];
+  const tabs: { key: JournalTab; label: string; icon: IconName }[] = [{ key: 'review', label: 'Year', icon: 'assessment' }, { key: 'week', label: 'Week', icon: 'calendar' }, { key: 'day', label: 'Day (optional)', icon: 'file' }];
   useEffect(() => {
     onRegisterNavigation(action => navigation.current(action));
     return () => onRegisterNavigation(null);
@@ -35,7 +36,7 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
   return <JournalValidationContext.Provider value={presenter.fieldErrors}><div className="journal-page">
     <header className="journal-page-header"><div><div className="journal-buttons"><h1>Work Journal</h1><span className="journal-pill journal-success">Promotion log</span></div>
       <p>Collect weekly achievements, measurable proof, and growth notes for your promotion meeting.</p></div><span className="journal-mono">{period}</span></header>
-    <div role="tablist" aria-label="Work Journal views" className="journal-tabs">{tabs.map(({ key, label }, index) => <button type="button" role="tab" key={key}
+    <div role="tablist" aria-label="Work Journal views" className="journal-tabs">{tabs.map(({ key, label, icon }, index) => <button type="button" role="tab" key={key}
       id={'journal-tab-' + key} aria-controls={'journal-panel-' + key} aria-selected={presenter.tab === key} tabIndex={presenter.tab === key ? 0 : -1}
       disabled={presenter.isBlocked} onClick={() => presenter.setTab(key)} onKeyDown={event => {
         let next = index;
@@ -47,8 +48,8 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
         event.preventDefault();
         presenter.setTab(tabs[next].key);
         document.getElementById('journal-tab-' + tabs[next].key)?.focus();
-      }}>{label}{(key === 'day' ? isDirty(presenter.day) : key === 'week' ? isDirty(presenter.week) : isDirty(presenter.review)) && <span aria-label="unsaved changes"> *</span>}</button>)}</div>
-    {presenter.notice && <div className="notice" role="status"><span>{presenter.notice}</span><button type="button" className="secondary" onClick={() => presenter.setNotice('')}>Dismiss</button></div>}
+      }}><Icon name={icon} />{label}{(key === 'day' ? isDirty(presenter.day) : key === 'week' ? isDirty(presenter.week) : isDirty(presenter.review)) && <span aria-label="unsaved changes"> *</span>}</button>)}</div>
+    {presenter.notice && <div className="journal-banner" role="status"><span className="journal-buttons"><Icon name="check" />{presenter.notice}</span><button type="button" className="secondary" onClick={() => presenter.setNotice('')}>Dismiss</button></div>}
     {presenter.error && <div className="alert" role="alert" data-journal-error tabIndex={-1}>{presenter.error}{!presenter.isLoading && presenter.loadFailed && <button type="button" onClick={() => { void presenter.initialize(); }}>Retry loading</button>}</div>}
     {presenter.uncertain && <div className="journal-inset" role="status"><p>Navigation is paused until the pending write is reconciled. Your draft is retained.</p><button type="button" disabled={presenter.isBusy} onClick={() => { void presenter.reconcile(); }}>{presenter.uncertain?.label}</button></div>}
     {presenter.uncertain?.canCancel && <button type="button" className="secondary" onClick={presenter.cancelUncommitted}>Cancel uncommitted operation</button>}
