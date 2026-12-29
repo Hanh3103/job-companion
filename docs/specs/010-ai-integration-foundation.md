@@ -1,42 +1,21 @@
 # SPEC-010 — AI integration foundation and secure provider setup
 
-Status: source implemented on `feat/spec-010-ai-settings-implementation`; automated checks passed locally; manual and runtime acceptance pending. The manifest contains exact pins, and the matching lockfile has been regenerated and audited.
+Status: Proposed; not implemented. This spec authorizes planning only, not dependencies, network access, or implementation.
 
 ## Outcome
 
 Prepare one shared, opt-in AI integration boundary for future Resume and Interview features. Match the supplied Settings — AI Models & Keys design with cloud-provider cards, local-runtime configuration, and at most one active model across features. A user can save approved configurations and encrypted cloud keys, enter or remove session-only local tokens, discover local models explicitly, and test an exact configuration. Existing tracking, resume editing, local keyword assessment, PDF handling, and interview preparation remain usable offline without configuration.
 
-The prior application baseline had no provider integration or API-key storage. This source implementation does not turn the local fit assessment into AI scoring or generate resumes, answers, or feedback.
+The current application has no provider integration or API-key storage. This foundation does not turn the local fit assessment into AI scoring or generate resumes, answers, or feedback.
 
-## Requested implementation scope
+## Decisions required before implementation
 
-The user requested source-only implementation on a new branch, `feat/spec-010-ai-settings-implementation`, expanded from the original one-cloud-adapter recommendation to the following provider set. This changes the initial delivery scope, not the one-active-model or no-fallback rules.
-
-| Settings option | Adapter/dependency direction | Request destination and credentials |
-| --- | --- | --- |
-| Google Gemini | AI SDK Core `ai` with `@ai-sdk/google` | Fixed approved Google API host; separate encrypted Google key. Use `gemini-helium` as the requested Google model ID, subject to account access and the exact adapter's protocol compatibility. No startup activation or test. |
-| OpenAI | `@ai-sdk/openai` | Fixed `api.openai.com` HTTPS destination; separate encrypted OpenAI key and explicitly selected supported text-model ID. |
-| Anthropic | `@ai-sdk/anthropic` | Fixed `api.anthropic.com` HTTPS destination; separate encrypted Anthropic key and explicitly selected supported text-model ID. |
-| OpenCode inference | `@opencode/ai-sdk-provider` | Fixed `opencode.ai/inference` HTTPS inference destination; its own encrypted OpenCode key and explicitly selected supported text-model ID. This is a separately selected hosted provider, not a local coding agent. |
-| Ollama | Reviewed OpenAI-compatible adapter/protocol | Approved `localhost` endpoint; session-only local token if required. No runtime/model installation. |
-| LM Studio | Reviewed OpenAI-compatible adapter/protocol | Approved `localhost` endpoint; session-only local token if required. No runtime/model installation. |
-| llama.cpp server | Reviewed OpenAI-compatible adapter/protocol | Approved `localhost` endpoint; session-only local token if required. No runtime/model installation. |
-| Custom OpenAI-compatible local runtime | `@ai-sdk/openai-compatible` after review | Main-validated `localhost` only, with approved ports/API paths and a session-only token if required. Not arbitrary remote endpoints. |
-
-Keep all cloud cards visible in the same column and the four local-runtime choices in the reference form. OpenCode is an explicit exception to the earlier direct-provider-only recommendation, not permission for Vercel AI Gateway, arbitrary proxies, OpenCode workspace connections/Go modes, agents, tools, images, or embeddings. Display OpenCode's own destination/retention/billing notice when selected; hosted inference may process requests through its upstream providers. Never forward a saved Google/OpenAI/Anthropic key to OpenCode, or reuse one provider's credential for another. Do not silently route a model through OpenCode merely because its name matches a direct provider's model.
-
-The selected package set includes Core and the requested cloud/local adapters with exact pins. Preserve `.npmrc` exact pins, disabled lifecycle scripts, TLS checks, and the seven-day minimum release age. The matching `package-lock.json` was regenerated under those controls, and `npm ci --ignore-scripts`, the dependency audit, typecheck, tests, and build passed locally. The resolved graph includes `@ai-sdk/gateway` through `ai` and `@ai-sdk/xai` through `@opencode/ai-sdk-provider`; application code does not import or enable either package. Publication provenance, adapter compatibility, Electron integration, and manual/runtime acceptance still require review before release.
-
-The new branch contains the source implementation and authored regression tests. Runtime, adapter, dependency, and OS-protection compatibility remain unverified. See [implementation evidence](../verification/spec-010-implementation.md) for storage format, recovery, authored coverage, and outstanding acceptance checks.
-
-## Release gates and outstanding verification
-
-- Approve the initial cloud and/or loopback adapters and their supported models/protocols using current official documentation. Confirm authentication, request and response formats, data retention, regional availability, and pricing where applicable. The design permits several saved configurations but one active model; its sample providers/models do not select a default or approve a package version. The explicit requested scope above takes precedence over mockup examples; verify each selected adapter and fixed endpoint without broadening its permissions.
-- Review Vercel AI SDK Core and every requested cloud/local adapter under the existing dependency/security policy, including mutually compatible exact versions, transitive dependencies, npm publication/integrity metadata, a matching lockfile, and Electron compatibility. Google's requested model ID is listed above; other model IDs require explicit user selection in settings. Do not bypass package review or enable scripts to complete the expanded scope.
+- Approve the initial cloud and/or loopback adapters and their supported models/protocols using current official documentation. Confirm authentication, request and response formats, data retention, regional availability, and pricing where applicable. The design permits several saved configurations but one active model; its sample providers/models do not select a default or approve an adapter, endpoint, or package version. The SDK recommendation below does not waive dependency or network approval.
+- Review Vercel AI SDK Core and one initial direct cloud-provider adapter under the existing dependency/security policy, including exact versions, transitive dependencies, lockfile changes, and Electron compatibility. Provider/model selection and installation remain separate gates; add local-model adapters only after their own review.
 - Approve exact cloud destinations and the loopback scheme/address/port/path policy for each local adapter, plus discovery/test bounds, timeout, input/output bounds, concurrency, and per-request usage controls. Keep renderer network denial unchanged. Do not silently choose the cheapest model or a fallback provider.
-- Verify Electron async `safeStorage` support and OS-backed behavior on the supported Windows runtime before release. The source uses async availability, encryption, and structured decryption results, bounds protection calls, and fails closed on unsupported platforms. Settings use a separate versioned file with protected ciphertext and session-only local tokens; application and resume fields are not used for credentials.
+- Verify Electron async `safeStorage` support and OS-backed behavior on the reviewed Windows runtime, with fail-closed behavior when protection is unavailable. Reject Linux `basic_text` if Linux is supported. Define the encrypted cloud-key format, session-only local-token handling, and settings/migration/recovery before coding; never repurpose application or resume fields for credentials.
 
-These remain release gates rather than reasons to block the user-authorized source work. AI product features need their own approved scope and consent wording.
+These are implementation gates, not reasons to block this proposed spec. AI product features need their own approved scope and consent wording.
 
 ## Scope
 
@@ -54,7 +33,7 @@ Use the latest supplied **Settings — AI Models & Keys** HTML, including its up
 
 The **AI Models & Keys** category contains a full-width **Connected AI model** summary and active-model selector, followed by two equally sized desktop columns: **Cloud AI providers & API keys** and **Local models**. Use a 16 px gap, stack the configuration columns at 900 px and below, and wrap controls without page-level horizontal scrolling at 360 px. Use proper tablist/tab/tabpanel semantics with Arrow Left/Right, Home/End, roving focus, and visible keyboard focus. **General** is a clearly labeled future placeholder, not implemented workspace preferences, reminders, storage tools, or backup settings. Do not advertise those functions in the subtitle.
 
-The mockup names Google Gemini, OpenAI, and Anthropic cloud providers, plus Ollama, LM Studio, llama.cpp server, and a local OpenAI-compatible runtime. The user additionally requested an OpenCode cloud card. These are the requested settings options, not proof of installed SDKs, account/model access, or runtime compatibility. All model IDs, runtime suggestions, endpoint defaults, statuses, and key values in the HTML are illustrative. Do not copy sample credentials, preconfigured connections, fetched model lists, or automatic success messages into production or fixtures. Review supported models and protocols when implementing each adapter; show unsupported adapters as unavailable rather than working controls.
+The mockup names Google Gemini, OpenAI, and Anthropic cloud providers, plus Ollama, LM Studio, llama.cpp server, and a local OpenAI-compatible runtime. These are proposed configuration cards/adapters, not approved SDKs, supported-version promises, or a selected provider. All model IDs, runtime suggestions, endpoint defaults, statuses, and key values in the HTML are illustrative. Do not copy sample credentials, preconfigured connections, fetched model lists, or automatic success messages into production or fixtures. Review supported models and protocols when implementing each adapter; show unsupported adapters as unavailable rather than working controls.
 
 #### One active model, multiple saved configurations
 
@@ -111,7 +90,7 @@ Persist only encrypted cloud-key material in the dedicated credential store, wit
 
 Local-model tokens are **memory only**. After an explicit successful settings submission, main may retain a token for that profile/configuration in an app-session-only store, never on disk, even encrypted. Clear it on app shutdown/restart, profile switch, configuration deletion, or explicit removal; require re-entry after restart. Do not expose a read-back operation or restore a token from cloud storage. Show **Token available for this session** or **Re-enter token**, never Key saved/Stored locally for a local token. Saved local runtime/model/endpoint and active-choice metadata may survive restart, but a token-requiring configuration is not ready until the token is re-entered; do not test automatically or choose another model. Removing a required token clears the active choice under the existing removal rule; natural session expiry instead leaves any restored choice clearly not ready.
 
-Send each cloud key only through its approved, officially maintained provider library, including the separately selected OpenCode inference adapter for OpenCode keys only. Application code must not attach cloud keys to ad hoc HTTP calls, model discovery, local runtimes, community adapters, unapproved gateways, or arbitrary destinations. Apply the destination/redirect policy to the provider library's transport as well; using an official adapter is not a substitute for these controls.
+Send cloud keys only through the approved, officially maintained direct provider libraries, such as the reviewed official AI SDK provider adapter. Application code must not attach cloud keys to ad hoc HTTP calls, model discovery, local runtimes, community adapters, gateways, or arbitrary destinations. Apply the destination/redirect policy to the provider library's transport as well; using an official adapter is not a substitute for these controls.
 
 The renderer holds newly entered credentials only in its isolated unsaved editor. Dedicated validated save/test/discovery IPC may submit them for the exact allowed operation; tests/discovery never implicitly persist a cloud key or install a token into the session store. Successful Save settings persists approved cloud-key changes and installs approved local-token changes in memory only, then clears submitted inputs. A failed save preserves prior cloud credentials, the prior session token, and the masked editor draft; uncertain results require reconciliation. No arbitrary credential lookup or generic keychain API is exposed.
 
@@ -141,9 +120,9 @@ Follow the existing [feature architecture](../feature-architecture.md) and [secu
 
 ### Recommended integration approach
 
-Use **Vercel AI SDK Core** as a thin integration layer in Electron's main process, behind the app-owned validated IPC and request boundary. Use direct adapters for Google, OpenAI, and Anthropic, plus the separately selected OpenCode hosted inference adapter explicitly requested above. Do not use Vercel AI Gateway or add an app-hosted backend. The SDK recommendation does not waive exact dependency, endpoint-policy, or source-only restrictions.
+Use **Vercel AI SDK Core** as a thin integration layer in Electron's main process, behind the app-owned validated IPC and request boundary. Use direct provider adapters, not Vercel AI Gateway or a hosted backend. This is the recommended implementation direction, not authorization to install dependencies or enable network access.
 
-Implement Core and the **explicitly requested cloud and local adapters** listed above. This supersedes the earlier one-cloud-adapter-first recommendation; do not stop at a Google-only implementation or silently defer the other requested settings options. Unavailable/unimplemented adapters must remain truthfully unavailable. Review mutually compatible exact package versions, transitive dependencies, npm publication/integrity metadata, lockfile changes, and Electron main-process bundling/runtime compatibility. Add only packages needed for the requested adapters, not unrelated providers. No exact package version is approved merely by this document.
+Start with Core and **one explicitly approved direct cloud-provider adapter/model**. Add approved local-model adapters in a later increment while retaining the proposed cloud/local settings design; unavailable adapters must remain truthfully unavailable. Review the exact Core/provider package versions, transitive dependencies, lockfile changes, and Electron main-process bundling/runtime compatibility before approval. Do not add every provider package up front. No provider, model, or package version is selected here.
 
 Keep OS-protected credentials, active-configuration selection, endpoint allowlists and loopback checks, exact-content preview/consent, limits, cancellation, safe errors, and explicit saving in app-owned main-process logic. The SDK is not the security or persistence boundary. Do not expose SDK objects, generic SDK options, or credentials through preload or React.
 
@@ -195,7 +174,7 @@ For cloud use, the user pays the chosen provider directly using their own accoun
 
 ## Acceptance and verification plan
 
-The source implementation and regression tests are authored. No test, build, runtime, dependency-validation, or acceptance pass is claimed. Use fictional data and mocked providers for automated coverage.
+No implementation or verification pass is claimed by this document. When implementation is authorized, use fictional data and mocked providers for automated coverage.
 
 - Validate strict settings/test/request payloads, sender/frame checks, unknown fields, bounds, and rejected destinations. Confirm `contextIsolation: true`, `nodeIntegration: false`, sandboxing, strict CSP, local-only script loading, and renderer network denial remain intact across app windows.
 - Verify no network call on startup, settings read/save/activation, cancellation before send, or ordinary offline workflows. Explicit tests use only the disclosed fixed payload. Local discovery returns actual bounded metadata and does not test inference, activate a model, or send personal context.
@@ -212,10 +191,10 @@ The source implementation and regression tests are authored. No test, build, run
 
 ## Out of scope
 
-AI resume rewriting, AI fit or hiring scores, generated STAR answers or interview feedback, OCR, file upload to providers, agents/tool execution, automatic application submission, employer contact, cloud sync, shared accounts or app-managed hosted key proxies, arbitrary remote/custom provider URLs, LAN endpoints, multi-model or automatic provider routing, automatic model selection/failover, runtime/model installation or downloads, background discovery/generation, implemented General/Work Situations features, and packaging restoration. Multiple saved approved configurations and validated loopback endpoints are in scope; they do not permit multiple active models or arbitrary network access.
+AI resume rewriting, AI fit or hiring scores, generated STAR answers or interview feedback, OCR, file upload to providers, agents/tool execution, automatic application submission, employer contact, cloud sync, shared accounts or hosted key proxies, arbitrary remote/custom provider URLs, LAN endpoints, multi-model or automatic provider routing, automatic model selection/failover, runtime/model installation or downloads, background discovery/generation, implemented General/Work Situations features, and packaging restoration. Multiple saved approved configurations and validated loopback endpoints are in scope; they do not permit multiple active models or arbitrary network access.
 
 Future feature specs may use this foundation after approval. [SPEC-005](005-base-cv-and-job-drafts.md) remains local keyword matching, [SPEC-006](006-master-resume-import-pdf-sanitized.md) remains local extraction, and [SPEC-009](009-interview-application-progress.md) remains manually authored preparation until separate AI feature work is approved.
 
-SPEC-011 remains a separate proposal in [documentation PR #7](https://github.com/Hanh3103/job-companion/pull/7), dependent on this foundation. Its content-bearing requests remain unavailable until separately approved and implemented.
+[Proposed SPEC-011](011-ai-fit-assessment.md) defines AI fit assessment as a separate feature dependent on this foundation. Its content-bearing requests remain unavailable until that feature is approved and implemented.
 
 The [proposed SPEC-009 Interview extension](009-interview-application-progress.md#proposed-extension-interview-progress-and-answer-tailoring) and [SPEC-012 Question Bank](012-question-bank.md) share a separate proposed answer-tailoring operation. Local question/answer management does not require AI; content-bearing requests require separate feature approval and consent.

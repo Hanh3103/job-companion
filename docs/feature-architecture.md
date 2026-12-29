@@ -1,141 +1,59 @@
 # Feature-based Model–View–Presenter architecture
 
-The offline application tracker (SPEC-001 through SPEC-003) is organized by feature, with explicit boundaries between presentation, UI state, privileged operations, and persistence. Dashboard and activity compose with the existing application workflow.
+The application separates React views and UI state from privileged Electron operations and persistence. Application tracking, activity, Dashboard, Resume, and Interview preparation share this boundary without sharing one feature’s UI state.
 
 ## Request flow
 
 ```mermaid
 flowchart LR
-  View[React views] --> Presenter[Applications presenter]
-  Presenter --> Client[Typed application client]
+  View[React views] --> Presenter[Feature presenter]
+  Presenter --> Client[Typed client]
   Client --> Bridge[Sandboxed preload bridge]
   Bridge --> Handlers[Validated main IPC handlers]
-  Handlers --> Service[Application service]
-  Service --> Contract[Repository interface]
-  Contract --> SQLite[SQLite repository]
-  SQLite --> Database[(Local SQLite database)]
+  Handlers --> Domain[Service or feature operation]
+  Domain --> Storage[Repository or feature storage]
+  Storage --> DB[(Local SQLite)]
 ```
 
-Results return through the same boundaries. The presenter changes screen state in response to completed operations. Success is shown after persistence returns successfully; failed operations retain the form values.
+Views render controls, labels, errors, and results. Presenters own drafts, selection, in-flight state, and navigation guards. Typed clients communicate with the narrow preload methods. Main handlers validate the requesting window, main frame, local renderer URL, and payload. Main-side services or focused feature functions apply business rules and coordinate parameterized persistence. Results return through the same boundary; failed saves keep edits available to retry.
 
-## Current structure
+## Composition and current features
 
-```text
-src/
-  renderer/
-    App.tsx                         # Composition only
-    main.tsx                        # React startup
-    components/
-      layout/AppSidebar.tsx
-      ui/Modal.tsx
-      ui/TextField.tsx
-      ui/SelectField.tsx
-    features/applications/
-      applicationClient.ts
-      applicationActions.ts
-      models/applicationPipeline.ts
-      presenters/
-        useApplicationsPresenter.ts
-      views/
-        ApplicationsPage.tsx
-        PipelineToolbar.tsx
-        ApplicationBoard.tsx
-        ApplicationCard.tsx
-        ApplicationList.tsx
-        ApplicationDetails.tsx
-        applications.css
-        ApplicationForm.tsx
-        UnsavedChangesDialog.tsx
-        DeleteApplicationDialog.tsx
-  preload/
-    index.ts                        # Expose the narrow bridge
-    applicationBridge.ts
-  main/
-    index.ts                        # Composition and application lifecycle
-    createApplicationWindow.ts      # Window and navigation policy
-    infrastructure/
-      database/openDatabase.ts      # Connection and existing schema initialization
-      security/configureSession.ts  # Permission and network policy
-    features/applications/
-      applicationHandlers.ts
-      applicationService.ts
-      applicationRepository.ts      # Interface
-      sqliteApplicationRepository.ts
-  shared/contracts/
-    application.ts                  # Schemas, records, request/result types
-    applicationChannels.ts          # IPC names safe to import from preload
-```
+| Area | Current implementation |
+| --- | --- |
+| Electron startup | [`src/main/index.ts`](../src/main/index.ts) selects the profile, opens SQLite, wires handlers, and creates the window. Session and IPC guard helpers live under `src/main/infrastructure/`. |
+| Renderer shell | [`src/renderer/App.tsx`](../src/renderer/App.tsx) composes the app. `renderer/features/applications/views/ApplicationsPage.tsx` routes Dashboard, Pipeline, Resume library, application details, and create/edit. Shared UI and layout are under `src/renderer/components/`; global tokens are in `src/renderer/tokens.css`. |
+| Applications and activity | Renderer `applications` owns Pipeline query state, views, and write/navigation coordination. `activity` owns per-application editing; `dashboard` reads activity snapshots and derives its display. Main `applications` and `activity` share one SQLite connection; application changes and their audit writes commit together. |
+| Resume | Renderer and main keep the existing `cv` folder names. This feature owns text drafts, Resume-stage progress, library masters and application selections, tailored uploads, duplicate review, staged PDF choices, extraction, and external PDF opening. Text-draft service/repository and focused file/library modules share the active SQLite connection. Fit assessment is a local renderer model over saved reviewed text, not the attached file or an AI response. |
+| Interview | Renderer and main `interview` modules own round progress, round-specific preparation notes, built-in/personal questions, and local STAR answers. Scheduled interview records and events still belong to activity. Selecting a preparation round does not by itself change an application’s stage or schedule. |
+| Demo mode | Main `demo` modules select and verify an isolated profile before use, then seed or reset that profile through existing services and a transaction. There is no renderer reset API. |
 
-## Responsibilities
+Typical feature files live under `src/renderer/features/<feature>/{models,presenters,views}` with the typed client in the feature directory. Main implementations are under `src/main/features/<feature>`, and shared schemas, types, and channel constants are under `src/shared/contracts/`. Add only the layers a feature needs. Keep Electron types and Node-only dependencies out of code consumed by React.
 
-| Part | Owns | Does not own |
-| --- | --- | --- |
-| Views | Markup, labels, accessibility, controlled inputs, rendering feedback | Loading, persistence, SQL, or raw IPC |
-| Presenter | Drafts, selection, filters, loading/error states, save/delete coordination, unsaved-change guards | Electron privileges, SQL, or database paths |
-| Typed client | The frontend adapter to the application bridge | Screen state or business rules |
-| Preload | Four application operations and seven narrow activity operations | Generic IPC, SQL, filesystem, or shell APIs |
-| IPC handlers | Trusted sender checks before parsing, strict payload validation, safe result mapping | JSX, form state, or database queries |
-| Service | Domain validation, identity/timestamps, filtering/ordering, not-found semantics | Electron window state or SQL |
-| Repository interface | Persistence operations needed by the service | Concrete storage dependencies |
-| SQLite repository | Parameterized SQL and row mapping | UI workflow, status filtering, or success messages |
-| Infrastructure | Connection/schema initialization and session policy | Screen state or application business workflow |
+## Preload surface
 
-The Model is the domain record and schema together with the service and repository contract. The Presenter is a React hook because screen state participates in React rendering. No class-based presentation framework is needed. The service receives its repository and optional identity/time sources through constructor injection; the presenter accepts an injectable typed client.
+[`src/preload/index.ts`](../src/preload/index.ts) exposes frozen, named APIs and a read-only Demo flag. These names reflect code compatibility and are not necessarily UI labels.
 
-One responsibility per file does not mean one function per file. Closely related private helpers stay with the responsibility they support. Reusable controls are shared; application-specific views and behavior stay inside the application feature.
+| Renderer global | Purpose |
+| --- | --- |
+| `applications` | List, create, update, and remove application records. |
+| `activity` | Dashboard and per-application snapshots; add or edit interviews; add, edit, or remove personal entries. |
+| `cv` | Legacy base-text operations and per-application text drafts. The current Resume library and application master selection use a separate API. |
+| `resumeLibrary` | List and manage masters, selection links, and tailored copies/removals; record an applied date through the current tailored-upload identity. |
+| `resumeFiles`, `resumeProgress` | Choose/read approved local file metadata and load/save per-application Resume progress. |
+| `resumeImport`, `libraryPdfFiles`, `resumeDuplicates` | Choose a PDF for text extraction, manage staged PDF choices and approved opens, and review/remove confirmed unused duplicate masters. Extraction is distinct from upload and Open PDF. |
+| `interviewPrep` | Load/save round progress, preparation notes, and practice answers; manage personal questions. |
+| `isDemoMode` | Read-only boolean set at startup, not an IPC operation. |
 
-## Existing contracts and data
+No bridge exposes a generic IPC invocation, a renderer-chosen filesystem path, arbitrary SQL, or a shell command. Narrow file operations accept typed requests and use native file selection or stored identities. See [security](security.md) for the PDF worker and OS viewer boundaries.
 
-- window.applications retains list/create/update/remove. window.activity adds dashboard and per-application reads, interview create/update, and entry create/update/remove.
-- The database is still applications.sqlite beneath Electron's app.getPath('userData').
-- The existing applications table and JSON representation remain unchanged. SPEC-003 upgrades version-one databases to version two without backfilling history.
-- New databases initialize schema version two. See [database migrations](database-migrations.md) for backup and recovery.
-- Empty optional fields, Unicode input, UUID identity, creation/update timestamps, deadline ordering, and strict input validation are retained.
-- Form drafts stay in memory until saving succeeds. Cancel, selection changes, adding another application, and filter changes retain the unsaved-change confirmation flow.
-- Shared CSS tokens and form styles are retained. SPEC-002 adds feature-scoped sidebar, pipeline, and detail layout rules; it does not introduce a second design system.
+## Persistence and screen state
 
-## Security boundaries
+- `applications.sqlite` stays under Electron’s active `userData` profile. The current schema is version 8 and upgrades either version-seven history without rerunning existing library imports. See [database migrations](database-migrations.md).
+- Pipeline holds a saved-record snapshot and an in-session query: Board/List, position/company/location search, status/work mode/location category/language filters, and sort. Pure renderer models derive visible records without mutating the snapshot. The same guarded update supports drag-and-drop and the labeled Move control; the presenter keeps the prior saved result until a write succeeds.
+- The applications presenter coordinates Dashboard, Pipeline, detail, and form navigation. Activity and Resume/Interview workspaces manage their own edits and report busy/dirty state to the parent. The close-window guard and navigation use that state to protect unsaved input. Dashboard has its own read snapshot and refresh clock.
+- Resume PDF bytes and reviewed text are separate. Selection links, master revisions, and tailored upload versions keep operations tied to saved identities. Interview slot times retain their UTC instant and wall-time fields; follow-up due dates stay date-only. See [migration details](database-migrations.md#saved-interview-times).
 
-Shared renderer contracts contain no Node-only APIs. The preload imports application types only and runtime channel constants separately, so schema libraries and application services are not pulled into the sandboxed preload.
+## Adding a feature
 
-Main-process handlers validate the calling window, frame, and local renderer URL before parsing payloads. Services validate domain input independently of renderer checks. SQLite statements remain parameterized. Storage errors are mapped to safe messages rather than exposing SQL, paths, or input data.
-
-The refactor retains context isolation, sandboxing, disabled Node integration, denied permissions, blocked remote network requests, and blocked navigation, new windows, and webviews. Application links remain inert input text, not an instruction to open a browser.
-
-## SPEC-002 screen state and stage changes
-
-The applications presenter owns pipeline/detail/form navigation, the in-session Board/List choice, and the status filter. Views render the corresponding screen and manage DOM focus; they do not read the bridge. Pure model functions select and group records without mutating the input list.
-
-Card stage changes use applicationActions.updateApplicationStatus, which strips metadata and validates the full input before calling the existing typed update API. The presenter keeps the saved record until a successful response, then replaces it with the returned canonical record. A synchronous in-flight ref blocks overlapping writes and is read by the close-window guard.
-
-[SPEC-002](specs/002-application-pipeline-and-detail.md) added no database or IPC capability. [SPEC-003](specs/003-dashboard-and-application-activity.md) adds separate activity and dashboard feature folders, activity contracts/channels/client/bridge/handlers/service/repository, and shared trusted-handler/error infrastructure. Both services receive the same SQLite connection through their repositories. Application and activity audit writes commit atomically.
-
-The applications presenter coordinates Dashboard/Pipeline/detail/form navigation. Activity owns its editor and exposes only dirty/busy guard state to the parent. Dashboard owns its read snapshot and refresh clock. Activity views reuse shared controls, including DateTimeField, while retaining feature-scoped styles.
-
-## Adding another feature later
-
-Add a feature folder only when implementing an approved spec. Give it its own views, presenter, and client on the renderer side, and handlers/service/repository components on the main side when those responsibilities are needed. Compose it from the application entry points without adding its workflow to the application tracker's presenter.
-
-Reuse the shared UI controls, design tokens, and safe result conventions. Add narrow contracts and explicit preload operations instead of widening the bridge into a generic executor. Prefer composition and small interfaces; do not introduce inheritance hierarchies or speculative abstractions.
-
-CV handling, AI providers, fit assessment, mock-interview preparation, accounts, sync, and packaging remain separate work.
-
-## Verification status
-
-Source tests cover input validation, service behavior with an in-memory repository double, and compatibility with the existing version-one SQLite representation. The existing test entry imports these suites, so no package or lockfile change is needed.
-
-No dependencies were installed, no coding environment was started, and no type check, build, test, or runtime verification was executed as part of this refactor. Local verification remains necessary, including CRUD, unsaved-change confirmations, loading/storage failures, keyboard/dialog behavior, and responsive layout.
-
-## Related guidance
-
-- [Architecture overview](architecture.md)
-- [Code conventions](code-conventions.md)
-- [Security contract](security.md)
-- [SPEC-001](specs/001-track-application.md)
-- [Shared design system](../design/DESIGN.md)
-
-## SPEC-003 source verification
-
-The structure listing above retains the application feature detail. New renderer features are activity/{models,presenters,views} and dashboard/{models,presenters,views}; main/features/activity owns its repository contract, SQLite adapter, service, and handlers. preload/activityBridge.ts and shared/contracts/activity*.ts add the narrow activity boundary. shared/time/interviewTime.ts handles wall-time resolution without new dependencies.
-
-Regression source covers schema version two, atomic audit/cascade failures, ownership, restart persistence, timezone policy, and truthful dashboard models. None of the tests, type checks, builds, or runtime flows have been run. See [SPEC-003 evidence](verification/spec-003.md).
+Use an approved [spec](specs/README.md), reuse shared controls and [design tokens](../design/DESIGN.md), and add narrow contracts rather than widening an existing bridge. Keep concerns in their feature and compose them at the entry points. Treat planned AI, accounts, sync, and packaging as separate from current functionality. Historical implementation and verification records, including the early Pipeline and activity refactors, are in [verification](verification/). They do not establish current runtime behavior or release readiness.

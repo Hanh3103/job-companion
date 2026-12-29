@@ -11,12 +11,12 @@ The aesthetic pairs **Warm Parchment** tonal surfaces with **Crimson Brick** (`#
 
 ## Colors
 
-The palette preserves all four ColorHunt swatches verbatim—Crimson Brick (`#8B2626`), Vivid Tangerine (`#EF6905`), Warm Cream (`#F1E5A1`), and Forest Olive (`#486C2F`)—and maps them to contrast-compliant desktop surfaces and semantic status containers for application stages (`Saved`, `Applied`, `Interviewing`, `Offer`, `Rejected`, `Withdrawn`) and validation/error states.
+The palette retains the four ColorHunt swatches: Crimson Brick (`#8B2626`), Vivid Tangerine (`#EF6905`), Warm Cream (`#F1E5A1`), and Forest Olive (`#486C2F`). Pipeline stage pills use the current labels: Backlog, Resume, Interview, Offer, Rejected, and Discard. Use the paired text and container tokens; a palette entry alone is not evidence of contrast or accessibility compliance.
 
-- **Primary & Containers:** Crimson Brick (`#8B2626`, deepening to `#65080F` on hover) anchors primary actions such as **Add application** and **Save application**.
-- **Secondary & Highlights:** Forest Olive (`#486C2F`) supports secondary accents and `Offer` / `Success` states, while Vivid Tangerine (`#EF6905`, paired with high-contrast `#9E4300` text/icons) and Warm Cream (`#F1E5A1`) power `Interviewing` / `Warning` badges and warm highlights.
-- **Surfaces:** Warm Parchment (`#FAF9F5`) forms the window canvas, stepping up to pure white (`#FFFFFF`) for the list and form cards and `#EFECE2` / `#E8E4D8` for subtle toolbars and hover states.
-- **Status & Semantic Roles:** Semantic hues (`success`, `warning`, `info`, `error`) are paired with high-contrast `on-*-container` text and always accompanied by a text label—never color alone.
+- **Primary:** Crimson Brick deepens to `#65080F` on hover for actions such as **Add application** and **Save application**.
+- **Stages:** Backlog is neutral, Resume uses info tokens, Interview uses warning tokens, Offer uses success tokens, Rejected uses error tokens, and Discard uses an outline. Forest Olive also supports focus and secondary accents; Vivid Tangerine remains available as a highlight, not a required text color.
+- **Surfaces:** Warm Parchment (`#FAF9F5`) forms the canvas. White supports cards and fields; `#EFECE2` and `#E8E4D8` support tonal separation and hover states.
+- **Status and feedback:** Keep labels visible. Do not communicate state by color alone.
 
 ```yaml
 colors:
@@ -65,7 +65,7 @@ colors:
 
 ## Typography
 
-**Plus Jakarta Sans** provides crisp geometric headings, **Be Vietnam Pro** handles all UI labels, table cells, and multiline Vietnamese/English inputs with generous x-height and clean diacritic stacking, and **Fragment Mono** renders inert HTTPS URLs and date/code tokens.
+**Plus Jakarta Sans**, **Be Vietnam Pro**, and **Fragment Mono** are preferred faces in the local heading, body, and monospace stacks. They take effect when installed locally; no font files are bundled and no CDN is used. The fallback stacks use Segoe UI and system fonts for headings/body and Consolas/Courier New for monospace. Verify long Vietnamese text with the actual fonts available on Windows.
 
 ```yaml
 typography:
@@ -127,7 +127,9 @@ typography:
 
 ## Layout & Spacing
 
-A **Fluid Master-Detail Desktop Grid** adapts smoothly to Windows window resizing. At `1024px+`, the Applications list (42% width) sits beside the Create/Edit inspector (58% width). Below `1024px`, the layout stacks or switches between list and form while preserving all inputs. A 4px base step governs all spacing, with compact utility density (`36px`–`44px` table rows, `12px`–`16px` form gaps).
+The current shell uses a 200 px desktop sidebar and a flexible work area; a narrow window moves navigation above the content. Pipeline offers Board and List. The unfiltered board has six equal columns on wide content, then three, two, or one as its container narrows. It does not require horizontal stage scrolling. Application details and add/edit forms are separate views rather than a fixed 42/58 master-detail grid. Resume and Interview workspaces use their own responsive layouts while reusing the same spacing tokens and controls.
+
+Use compact spacing without clipping Vietnamese or forcing fixed-height cards on multiline content. Keep focus and actionable controls visible at narrow widths and increased zoom.
 
 ```yaml
 spacing:
@@ -181,19 +183,13 @@ motion:
 
 - **Tone of voice:** Direct, calm, and factual. Never celebratory or salesy.
 - **Capitalisation:** Sentence case for all headings, form labels, buttons, and status badges (`Add application`, `Save changes`, `Unsaved changes`).
-- **Terminology:** Consistently use *Application*, *Position*, *Company*, *Status*, and *Deadline*. Never substitute *Opportunity*, *Lead*, or *Role*.
-- **Action labels:** Use specific verb-object phrases (`Add application`, `Save application`, `Discard changes`, `Delete application`, `Retry delete`, `Clear filter`).
-- **Disclosures & errors:** State local-only unencrypted storage discreetly in the header/footer. Error messages state what failed, confirm that user input or the record was retained, and offer a clear next action.
+- **Terminology:** Use *Application*, *Position*, *Company*, *Status*, and *Deadline* for their respective record concepts. Use *Resume* and *Interview* for current workspaces; do not invent alternate stage labels.
+- **Action labels:** Use specific verb-object phrases (`Add application`, `Save application`, `Discard changes`, `Delete application`, `Retry delete`, `Clear filters`).
+- **Disclosures and errors:** Use clear local-storage copy without implying encryption. State what failed, whether input or the saved record was retained, and a next action. Disclose external OS viewing where a user can open an original PDF.
 - **Dates:** Display calendar dates in unambiguous `YYYY-MM-DD` format with `tabular-nums` so deadline sorting is immediately scannable.
 
 ## Components
 
-Component implementations live as individual HTML sticker sheet files in
-`components/`. Each file contains the canonical, styled HTML components with
-`<!-- COMPONENT: name -->` comment markers. Read each file before use.
+Use the production React controls under [`src/renderer/components/ui/`](../src/renderer/components/ui/), including `TextField`, `SelectField`, `DateTimeField`, `Modal`, and `Icon`. Shared button, form, and dialog styles live in [`src/renderer/styles.css`](../src/renderer/styles.css); design tokens live in [`src/renderer/tokens.css`](../src/renderer/tokens.css). Feature-specific cards and layouts stay in their feature stylesheets and reuse those tokens.
 
-- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
-- **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
-- **Input Field** → `@components/input-field.html` — `input-field-text`, `input-field-icon`
-- **Modal** → `@components/modal.html` — `modal-standard`, `modal-alert`, `modal-drawer`
-- **Select** → `@components/select.html` — `select-native`, `select-custom`
+The repository does not contain canonical HTML sticker sheets or a `design/components/` folder. Approved design exports, where referenced in planning records or Git history, are reference material rather than runtime assets. See [implementation notes](IMPLEMENTATION.md) for current source and verification limits.

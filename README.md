@@ -1,50 +1,38 @@
 # Job Companion
 
-Initial SPEC-001 implementation: offline application CRUD, status filtering, deadline ordering, required-language multi-select, validation, confirmation dialogs, and SQLite persistence. AI and CV processing are excluded.
+Job Companion is an offline Windows desktop app for tracking applications, managing resumes, and preparing for interviews. It requires no account or AI provider.
 
-## Verification status
+## What you can do
 
-Written without installing dependencies, compiling, launching Electron, running tests, or producing a package. This is an unverified implementation, not a release-ready build.
+- Start on Dashboard for saved application totals, upcoming interviews, and open follow-ups. Use Pipeline to search by position, company, or location, combine filters, sort results, and switch between Board and List. New applications default to Backlog. The six stages are Backlog, Resume, Interview, Offer, Rejected, and Discard.
+- Open an application to edit its details, schedule interviews, keep notes and follow-ups, and review saved history. In the Resume stage, select a master resume, run a local keyword assessment against saved reviewed text, manage a tailored draft or file, and record the date of an application you already submitted. Recording the date does not submit a file or change the pipeline stage.
+- Use the Resume library to manage active and archived masters and application-specific uploads. A master can store LaTeX source, reviewed text, and an original PDF. The separate PDF extraction action creates an editable, best-effort-redacted text draft; review it before saving. LaTeX is not compiled, and PDF extraction does not perform OCR.
+- Open an Interview-stage application to track HR, Behavioral, and Technical rounds, keep preparation notes, and write your own STAR answers to built-in or personal questions. The app does not generate answers or submit job applications. Saved job links are displayed as text, not opened.
 
-## Run locally on Windows
+## Run from source on Windows
 
-1. Install a current supported Node.js LTS release and npm.
-2. Run `npm install`. Review and pin resolved dependency versions, then commit the generated package-lock.json before sharing.
-3. Run `npm run typecheck` and `npm test`.
-4. Run `npm start` to build and launch the desktop app.
-5. For development, run `npm run dev` to watch renderer (`vite build --watch`), main, and preload/shared files (`esbuild --watch`). Renderer edits reload the Electron window in place (`--dev-reload`) without opening any localhost network server or weakening CSP/session restrictions; main, preload, or shared contract edits automatically restart the Electron process. (`--dev-reload` is ignored in packaged builds.)
-6. Run `npm run package` for an unpacked Windows app under out/. This does not create or sign an installer.
+1. Use Node.js 24, the version selected by the Windows verification workflow, and npm 11.10.0 or newer. Run `node --version` and `npm --version` to check. The npm minimum is needed to enforce the repository’s seven-day release-age policy.
+2. Use the committed `package-lock.json` to install with `npm ci --ignore-scripts`. Direct dependencies are pinned. Do not regenerate the lockfile for an ordinary checkout or enable every install script to get the app to launch.
+3. Run `npm run typecheck`, `npm test`, and `npm run build` for source checks. Run `npm run security:audit` for the high-severity dependency audit gate, which includes development dependencies.
+4. `npm start` builds and launches Electron. The locked install does not run dependency lifecycle scripts or guarantee that an Electron executable is available. Before launching, review and authorize only the installation steps your platform needs, including binary setup for the locked Electron version if needed. See [repository security setup](docs/repository-security.md#dependency-installation-scripts).
+5. Use `npm run dev` to watch source. Renderer rebuilds reload the Electron window without a localhost server; changes to the main, preload, or PDF worker bundles restart Electron. Shared changes follow the bundles that import them. Use `npm start -- --demo`, not the watcher, for [isolated fictional data](docs/demo-mode.md).
 
-Dependency tags use latest because no installation or compatibility resolution was performed. Pin versions after local verification; no lockfile has been fabricated. Electron must provide the built-in node:sqlite module. No external database binary, fonts, icons, or runtime CDN is required by the source.
+There is no packaging command or installer. Packaging is paused under the [security policy](SECURITY.md).
 
-## Architecture
+## Local data and safety
 
-React renderer -> restricted preload API -> validated IPC handlers -> SQLite repository. The first slice uses synchronous built-in SQLite in the main process for small local records. Renderer Node integration is disabled; isolation and sandboxing are enabled. The default session blocks network requests, permissions, new windows, and navigation.
+`applications.sqlite` lives under Electron’s `userData` directory, normally `%APPDATA%\job-companion` on Windows. The database and saved files are not encrypted by the app. Deletion does not guarantee forensic erasure. Close the app and make a consistent backup before upgrading an existing profile. The current database schema is version 8; see [migration and recovery guidance](docs/database-migrations.md). The app has no backup/restore UI. Do not commit real CVs, keys, or databases.
 
-The implementation follows the supplied Stitch visual direction with bundled CSS and Windows system fonts, not an exact pixel reproduction or a direct execution of the exported HTML.
+Position and company are required and limited to 200 characters each. Location is limited to 300, the absolute HTTPS link to 2,048 (no embedded credentials), and each of position requirements and job description to 30,000. Calendar fields keep `YYYY-MM-DD` values. Required languages are Vietnamese, English, Japanese, and Other; there is no custom text field for Other.
 
-## Data
+PDF extraction runs locally through a bounded worker; redaction can miss personal details. **Open PDF** is different: the app makes a temporary copy of the original, unsanitized PDF and opens it in your system’s default viewer outside Electron. Cleanup is best effort. See the [current PDF trust boundaries](docs/security.md#current-pdf-trust-boundaries).
 
-applications.sqlite lives in Electron userData, normally `%APPDATA%/job-companion` on Windows. It is not encrypted. Deletion does not guarantee forensic erasure. Do not commit real CVs, keys, or databases.
+## Verification
 
-Position/company limit: 200 characters; location: 300; HTTPS URL: 2048; requirements and job description: 30,000 each. Main-process validation rejects oversized values; nothing is silently truncated there. Input controls prevent additional typing at their limits. Dates retain YYYY-MM-DD calendar values. Language choices follow the supplied mockups; custom Other details are not implemented.
+The repository contains automated checks and [historical verification reports](docs/verification/). A result recorded there applies to the scope and revision described in that report, not automatically to the current checkout. This README does not assert a current build, test, audit, or runtime pass.
 
-## Manual verification checklist
-
-- Save only required fields; check Saved default.
-- Save every field, including multiple languages, and restart to compare.
-- Preserve Vietnamese text, line breaks, duplicates, and past deadlines.
-- Verify date/URL/length errors and input retention.
-- Verify filters, deadline ordering, ties, and undated records.
-- Verify discard confirmation when selecting another record, changing filters, or canceling.
-- Closing with unsaved edits triggers an Electron native keep-editing/discard-and-close prompt; verify that both choices work on Windows.
-- Confirm/cancel deletion and restart.
-- Exercise real storage failures; verify retained edits and retry.
-- Check keyboard focus, dialogs, resizing, and offline operation.
-- Review packaged IPC/CSP protections and executable-looking text.
-
-Tests are supplied for validation but have not run. Repository integration, UI, security, packaging, and recovery tests remain for local verification. Backup/restore, installer signing, exhaustive language selection, and any schema migration beyond initial version 1 are not implemented.
+For manual checks, use fictional data and an isolated profile. Exercise creating, editing, searching, stage changes, unsaved-edit prompts, deletion, restart persistence, and failure recovery. Check keyboard and narrow-window behavior, native pickers, PDF import and external opening, and Interview editing. Packaging and Windows installer checks remain release gates, not available setup steps.
 
 ## Documentation
 
-Read [product](docs/product.md), [architecture](docs/architecture.md), [security](docs/security.md), and [SPEC-001](docs/specs/001-track-application.md). Exported documents are snapshots. The older brief defers PDF parsing while later Linear CV issues bring it into scope; reconcile that before CV work. Search, external link opening, AI, CV upload, and accounts are intentionally absent from this slice.
+See [current product scope](docs/product.md), [architecture](docs/architecture.md), [feature boundaries](docs/feature-architecture.md), [security requirements](docs/security.md), [contributing](CONTRIBUTING.md), and the [specification index](docs/specs/README.md). Earlier planning snapshots are labeled as historical. Design references guide the implementation; they are not production HTML or evidence of visual parity.

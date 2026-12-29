@@ -12,7 +12,7 @@ Make the sidebar Resume page a local library of reusable masters and application
 
 - Show active master resumes with title, focus/version note, actual file metadata, source availability, updated date, and usage count derived from saved application links. Source-only entries must not fabricate a filename or size.
 - Show each application's current tailored upload with its real position, company, stage badge/color, size, and upload date. This is not a version history; replacing the application's file replaces this listing.
-- Provide **Detect duplicates** in the library header for read-only master duplicate detection (exact PDF content or normalized reviewed text, including archived masters) and confirmed deletion of unused non-retained duplicates. See SPEC-006 for grouping, inactive-link blocking, warnings, and transactional cleanup rules.
+- Provide **Detect duplicates** in the library header for read-only master duplicate detection (exact PDF content or normalized reviewed text, including archived masters) and confirmed deletion of unused non-retained duplicates. [SPEC-006](006-master-resume-import-pdf-sanitized.md) covers grouping, blocking deletion of any linked non-retained master, warnings, and transactional cleanup.
 - Provide Add master, Edit, Copy to Master, and confirmed removal. Copy creates an independent master file and leaves the application's file, text draft, applied date, and tracking statuses unchanged.
 - Archive linked masters instead of deleting them. Archived masters remain visible in a separate section, retain existing links, and cannot be newly selected. Allow restoring them. Delete an unused master only with confirmation; reject deletion if it acquired a link meanwhile.
 - Removing a tailored upload requires confirmation and leaves the application, draft, recorded applied date, and manual tracking statuses unchanged. Removing or replacing a file must not silently remove a newer upload.
@@ -33,7 +33,7 @@ Make the sidebar Resume page a local library of reusable masters and application
 
 - Add an explicit master selector to application resume preparation, including SPEC-007 and other stages' draft panels. Do not automatically assign migrated masters to applications.
 - Persist one optional master link per application. Clearing or changing it does not overwrite the tailored file or draft, change pipeline/manual statuses, or record an application.
-- Fit matching and Copy from Resume use only the selected master's saved reviewed plain text and notes. No fallback to unrelated global base_cv text. Clear in-memory assessment/checklist results when selection changes; block changing selection while editing a draft or recording an applied date.
+- Fit matching uses only the selected master’s saved reviewed plain text. **Copy from Resume** fills only the draft’s content from that text; it does not copy master notes. Neither action falls back to unrelated global `base_cv` text. Clear in-memory assessment/checklist results when selection changes; block changing selection while editing a draft or recording an applied date.
 - Previously selected archived masters remain usable by that application until changed or cleared. New selections must use an active master.
 
 ```mermaid
@@ -50,11 +50,11 @@ flowchart LR
 
 ## Data and migration
 
-Schema version seven adds master_resumes, master_resume_files, and application_master_resumes. Masters have UUID identity, an incrementing revision, and a last-save operation identity for retry/reconciliation. Tailored uploads gain a fresh opaque UUID version on every replacement. Copies are idempotent per upload version, including after navigation or a lost response. Master files cascade only with their master. Application links cascade with application deletion, but master deletion is restricted by references.
+The Resume library’s original branch introduced `master_resumes`, `master_resume_files`, and `application_master_resumes` as its version-seven schema. Masters have UUID identity, an incrementing revision, and a last-save operation identity for retry and reconciliation. Tailored uploads gain a fresh opaque UUID version on every replacement. Copies are idempotent per upload version, including after navigation or a lost response. Master files cascade only with their master. Application links cascade with application deletion, but master deletion is restricted by references.
 
-Migration is atomic and preserves all existing application rows, events, drafts, progress, base_cv, and resume_files bytes. Import legacy base_cv text/notes as one master and the independent legacy global master file as another. Do not infer that their contents match. Keep their original timestamps and leave existing tailored files attached to applications. New databases have no fake resume entries. Reopening version seven must not import duplicates. Old global APIs/data remain for compatibility, but the library and fit workflow no longer use the global master slot.
+Current main reconciles the library and Interview histories in [schema version eight](../database-migrations.md#version-eight-merged-resume-library-and-interview-schemas). When the library schema is absent, migration imports nonblank legacy `base_cv` text or notes as one master and an independent legacy global master file as another, if present. It preserves their original timestamps without inferring a match, and leaves existing tailored files attached to applications. A complete library is kept without repeating imports or changing existing upload versions. New databases have no seeded resume entries. Old global APIs/data remain for compatibility, but the library and fit workflow no longer use the global master slot.
 
-Demo profile validation moves to version seven. Explicit demo reset clears the library and links transactionally within the isolated demo database only. No normal-profile reset, seed resumes, or data access is introduced.
+The demo guard requires the current schema, version eight. Explicit demo reset clears the library and links along with Interview data in one transaction in the isolated demo database. The guard may compare normal and demo database file metadata to verify that they are distinct. Demo operations do not open the normal database in SQLite, read its contents, or reset it. Demo seeding does not add resumes.
 
 ## Trust boundary
 
@@ -68,7 +68,7 @@ Local verification must exercise both HTML-derived screens, keyboard/focus/dialo
 
 ## Out of scope
 
-SPEC-006 PDF extraction/redaction, OCR, automatic LaTeX conversion, AI rewriting, compiled/exported PDFs, embedded document previews, opening external links, file-version history, and Profile target roles. A saved PDF/LaTeX source alone is not ready for fit assessment. SPEC-005's reviewed-text editing and SPEC-007's manual statuses remain conceptually separate.
+PDF extraction/redaction is separate from attachment management and is implemented in the master editor by [SPEC-006](006-master-resume-import-pdf-sanitized.md). OCR, automatic LaTeX conversion, AI rewriting, compiled/exported PDFs, embedded document previews, opening external links, file-version history, and Profile target roles are out of scope. The explicit **Open PDF** action described below uses the OS viewer, not an embedded preview. A saved PDF/LaTeX source alone is not ready for fit assessment. SPEC-005’s reviewed-text editing and SPEC-007’s manual statuses remain conceptually separate.
 
 Selection and master-option reads are separate from draft loading. Reloading selection never resets the draft editor, and a library read error must not hide a healthy saved draft.
 

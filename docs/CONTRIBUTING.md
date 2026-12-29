@@ -1,5 +1,17 @@
 # Agent workflow, UI design, and release checklist
 
+## Current development and release workflow
+
+Read the [current product scope](product.md), [architecture](architecture.md), [feature boundaries](feature-architecture.md), and [security requirements](security.md). Use the selected [spec](specs/README.md) for behavior, the [design system](../design/DESIGN.md) for UI rules, and focused review for changes. Keep user-visible behavior and security boundaries consistent across docs, implementation, and checks.
+
+Follow the [current Windows source setup](../README.md#run-from-source-on-windows) and [repository security setup](repository-security.md). With authorization, run relevant tests, type checking, a source build, and the dependency audit as appropriate. Use fictional fixtures and an isolated profile for manual Electron checks. Record the actual revision, checks run, results, and gaps. A checked-in test or a source review is not a recorded runtime pass.
+
+Packaging is paused. Do not require a packaged smoke test for an ordinary source change or claim that an unavailable package was inspected. Packaged Windows behavior, signing, and distribution remain release gates before sharing an installer. AI and backup/restore checks in the historical pilot list apply only if those features are introduced.
+
+## Historical workflow and pilot checklist
+
+The original workflow below is a dated planning snapshot. It predates the repository and current source setup; its proposed repository structure, feature scope, and pilot steps are not instructions to run unavailable commands.
+
 ## Working agreement
 
 Use the specification as the behavior contract, issues as bounded work tracking, and tests as evidence. Do not generate separate long specifications for every small issue. Shared architecture and security rules remain central; issue descriptions hold feature-specific criteria.

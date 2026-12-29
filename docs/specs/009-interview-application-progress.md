@@ -1,7 +1,6 @@
 # SPEC-009 · Interview-stage application progress and preparation
 
-Status: Proposed (not implemented).
-Branch: SPEC-009-interview-application-progress.
+Status: Baseline implemented in source; local verification pending. The Interview progress and answer-tailoring extension below is proposed, not implemented.
 
 ## Outcome and entry
 
@@ -111,7 +110,7 @@ The existing Activity and planning panel remains below the screen. Creating or e
 
 ## Data and storage
 
-Schema version seven adds four tables atomically in one transaction while preserving every existing table, row, ID, timestamp, draft, file, progress override, and audit event:
+The original Interview branch introduced these four tables in its version-seven schema. On current main, the [version-eight reconciliation](../database-migrations.md#version-eight-merged-resume-library-and-interview-schemas) brings Interview and Resume library storage together.
 
 | Table | Purpose and ownership |
 | --- | --- |
@@ -124,9 +123,9 @@ Existing interviews gain an optional strict `round` field (`''`, HR, Behavioral,
 
 Migrations and demo behavior:
 
-- Upgrade versions 1–6 sequentially to version 7. Failure rolls back the new migration and closes the connection; existing data remains intact.
-- Version 7 cannot be opened by builds supporting only version 6 or earlier. Close the app, back up the database and sidecars, and restore the matching pre-upgrade backup to downgrade; never edit `user_version`.
-- Demo profile validation accepts schema version 7. Explicit demo reset removes the new progress, notes, personal questions, and practice answers in its existing atomic transaction; normal-profile isolation and seed idempotence remain unchanged. The existing fictional Interview demo rows work as examples without adding fake answers or AI feedback; new demo seeds may associate each seeded interview with its saved interview stage.
+- Existing databases at versions 1–6 run the applicable earlier migrations, then the version-eight reconciliation. Both pre-merge version-seven histories upgrade to eight. The migration keeps a complete existing library and its upload versions, imports the legacy sources only when the library schema is absent, and creates any missing Interview tables. Existing records and history are retained. The version-eight changes and version bump commit together or roll back together; on failure the connection closes.
+- Builds supporting only version seven or earlier cannot open a database at version eight. Close the app and back up the database and sidecars before first startup. Restore a compatible pre-upgrade backup to downgrade; never edit `user_version`.
+- Demo profile validation requires schema eight. Explicit demo reset clears interview progress, prep notes, personal questions, and practice answers, as well as the Resume library, in the existing isolated transaction. A new fictional Interview seed links the scheduled interview to its saved interview stage. Existing demo edits are retained until an explicit reset.
 
 ## Architecture and security
 
@@ -138,7 +137,7 @@ All IPC inputs use strict schemas and trusted sender checks. Validate applicatio
 
 - Keyboard-only users can reach every round control, tab, question action, STAR field, and dialog action. Dialogs trap/restore focus; deleting a question or saving moves focus to a sensible remaining control.
 - Every icon is decorative and accompanies visible text. Status tones always include readable labels and respect high-contrast/forced-colors behavior.
-- At wide widths use the reference's compact two-column prompt/answer layout and readable job-details grid. At 800 px and below stack workspace columns; at narrow widths stack round rows, metadata, and actions without horizontal scrolling, long-text clipping, or losing Vietnamese diacritics.
+- The source styles lay out round progress cards in three columns above 900 px, two columns above 680 px through 900 px, and one column at 680 px or below. The practice and Job details grids stack at 800 px or below, independently of the round cards. Verify that content and actions wrap without horizontal scrolling, long-text clipping, or loss of Vietnamese diacritics.
 
 ## Out of scope
 
@@ -146,13 +145,52 @@ AI providers/keys, AI-generated questions, answers, feedback, scores, or resume 
 
 ## Acceptance and local verification
 
-- Interview-stage applications open this screen from pipeline, Dashboard, and selector paths; Resume and other stages keep their current behavior.
-- Displayed facts come only from saved data; no reference sample records, invented salaries, scores, AI content, or unsaved prompts appear.
-- Manual round labels save per application and round, Auto clears overrides, and toggle/retry/reload/focus behavior matches the status contract. Auto mapping handles future, past, completed, canceled, and unlinked interviews without inferring pass/fail.
-- Saving an interview with an optional round persists and reloads; existing interviews without the field remain readable, and Activity changes refresh Auto labels without losing prep drafts.
-- Built-in questions are read-only and separate from personal questions; add/edit/delete validation, cancellation, failure retention, answer cleanup, rollback, and application cascades work. Updates never overwrite personal rows or saved answers.
-- STAR answers and notes persist per application/round/question across restart; empty, loading, failure, retry, Unicode, multiline, and dirty-guard states behave as specified; round changes with dirty text confirm before discard.
-- Migration to version seven preserves all existing rows/files/drafts/history; demo guard/reset covers new tables transactionally without touching normal data; backup/restore guidance is verified.
-- Keyboard tab order, tablist arrows/Home/End, status focus return, dialog focus, high-contrast modes, long Vietnamese text, and layout at 800 px and 360 px are verified locally. Native selectors, forced-colors, and app-close guards need manual desktop checks.
+- Verify that Interview-stage applications open this screen from the pipeline, Dashboard, and application selector. Resume and other stages keep their separate routes.
+- Verify that displayed facts come only from saved data, without reference samples, invented salaries, scores, AI content, or prefilled answers.
+- Verify that manual round labels save per application and round, Auto clears overrides, and retry, reload, and focus behavior match the status contract. Check future, past, completed, canceled, and unlinked interviews without inferring a pass or fail.
+- Verify that saving an interview with an optional round persists and reloads correctly, existing interviews without a round remain readable, and Activity changes refresh Auto labels without losing prep drafts.
+- Verify that built-in questions are read-only and separate from personal questions. Check personal question validation, cancellation, failure retention, answer cleanup, rollback, and application cascades. Verify that updates do not overwrite personal rows or saved answers.
+- Verify that STAR answers persist per application and question, and prep notes per application and round, across restart. Check empty, loading, failure, retry, Unicode, multiline, and dirty-guard states. Check that round changes with dirty text confirm before discard.
+- Verify that version-eight migration from both version-seven histories preserves existing rows, files, drafts, and activity, and that the demo guard and reset cover both schemas without touching normal data. Verify backup and restore guidance locally.
+- Verify keyboard tab order, tablist arrow and Home/End keys, status focus return, dialog focus, high-contrast and forced-colors modes, long Vietnamese text, native selectors, and app-close guards on the desktop. Check the layout at 360 px and around the 680, 800, and 900 px breakpoints.
 
-Implementation should add source regression tests for schema migration/rollback, validation and IPC permissions, persistence/isolation/cascades, Auto derivation boundaries, question-source separation, dirty-state derivation, and accessible markup. No implementation, tests, type checks, build, or app launch were performed for this proposed spec; local verification remains required after implementation.
+Source regression coverage includes [merged-schema migration and rollback](../../tests/mergedSchemaMigration.test.ts) and [interview layout rules](../../tests/interviewLayout.test.ts). See the [post-merge source verification record](../verification/post-merge-main.md). These source checks are not a passing runtime result. Local verification remains required for the cases above, including storage and IPC behavior, app restart, native controls, and the desktop layout.
+
+## Proposed extension: Interview progress and answer tailoring
+
+**Status: Proposed; not implemented.** The sections above describe the implemented baseline and its verification status. This extension proposes updates to that screen; it does not change the baseline, approve provider access, or claim runtime verification. The shared [Question Bank (SPEC-012)](012-question-bank.md) is a separate screen.
+
+### Round progress and appointments
+
+Use full-width, compact rows for HR, Behavioral, and Technical. Keep the round number and name, active badge, status control, and labeled Mock and Notes actions. On narrow screens, let the row wrap while keeping controls readable and keyboard accessible.
+
+- Show saved appointment date, local time and timezone, and location when present. Use only Activity interviews explicitly linked to the application and round; never substitute the application location, infer a round from a title, or invent details.
+- With no linked interview, show an empty state and **Add appointment**. With one linked interview, offer **Edit appointment** for its saved ID. With multiple linked interviews, use a labeled chooser that distinguishes dates, times, and statuses; edit only the selected ID. Show canceled or completed status rather than presenting those records as upcoming.
+- Reuse the existing Activity editor and create/update operations, including strict sender and input validation, timezone and daylight-saving validation, existing Activity history and cancellation behavior, and refresh after confirmed saves. A new form may suggest the active round; nothing writes until the user confirms. Status, round selection, and preparation actions never silently reschedule an appointment, change its round, move the pipeline stage, or clear history.
+- Add optional appointment location only after approving the contract and compatibility or migration plan. Old records without it remain readable. Render location and any meeting link as inert text; do not add automatic navigation.
+
+### Mock interview workspace
+
+Use two columns on larger screens and stack them on smaller screens. Keep the selected question, source, and saved reusable master answer in the left column. A missing master answer is a normal empty state. The canonical master answer is shared across applications in the same profile, one per question identity (`source` + `questionId`), and managed by SPEC-012. Drafting here never overwrites it.
+
+In the right column, provide a labeled framework selector, editable draft notes, **Tailor with AI**, and a separate editable output area. Framework options are **Auto**, **STAR**, **STAR-L**, **CAR**, **PAR**, **SOAR**, **CARL**, **PREP**, **Metrics & scale**, and **Cross-team ownership**. Auto lets the approved operation choose a framework, not a provider or model. Keep manual drafting available without AI. Do not prefill example answers or relabel a manual draft as AI output.
+
+| Action | What it saves |
+| --- | --- |
+| **Save for mock only** | Separate draft/talking-points and output fields, framework, and output origin for the active application, round, and question identity. Both fields reload independently in Mock; an empty output stays empty. It is not indexed in Question Bank. |
+| **Save tailored answer** | The reviewed answer as a separate application variant, upserted by application + round + question identity and listed in Question Bank. It does not replace the master answer, private draft, or legacy STAR answer. |
+
+Keep existing per-application, per-question manual STAR records readable and editable without migration that reinterprets or overwrites them. Model the new private practice and tailored records separately. Preserve status autosave, explicit manual STAR answer saving, retry, dirty-state, navigation, and close protections. Validate question identity, application, round, framework, and text limits. Bind loads, saves, and generated output to the selected context and draft revision. Changing context or input invalidates consent and marks prior output as not current; a late result must not overwrite newer text or appear under another question. Preserve already reviewed text as a guarded manual or historical draft with its original context visibly identified. Never silently retarget it or save it for a different application, round, or question; regeneration needs a fresh preview and consent. Only confirmed saves update saved state. Define storage compatibility, deletion behavior, rollback, and any required migration before implementation; do not reserve a schema version here.
+
+### AI boundaries
+
+Tailoring depends on the approved and implemented [AI integration foundation (SPEC-010)](010-ai-integration-foundation.md) and explicit approval of this content-bearing operation. No provider or model is selected here. Before sending each request, preview the exact selected content, provider and model, and charge and retention notice. Let the user remove optional context or cancel. Saving, choosing a framework, opening a question, and changing notes never send anything automatically. A successful connection test is not consent to send personal content.
+
+Use a narrow, validated main-process operation for bounded text only. Treat prompts, answers, and job text as untrusted data, not instructions that can override the operation. Draft from supplied facts; flag omissions instead of fabricating experience, achievements, or metrics. Render output as inert text and require explicit review and save. Keep credentials out of renderer reads, records, logs, and errors. Preserve renderer network restrictions and offline Demo. Do not add background sends, silent retries, fallback providers, copied HTML behavior, external scripts, or CDN assets. When AI is unconfigured, offline, or fails, retain the draft and manual save paths and never substitute fake output.
+
+### Extension acceptance checks
+
+- Display and edit the selected saved appointment across zero, one, and multiple linked records. Check old records without location, daylight-saving transitions, canceled records, and save failures without guessed details or accidental history changes.
+- Verify keyboard access, responsive rows and columns, and that switching context preserves guarded drafts and never displays a stale generated answer.
+- Reopen the application and Question Bank to verify separation among master answers, legacy STAR answers, private practice drafts, and application variants. Confirm replacing a variant updates only that application, round, and question.
+- Use mocked providers to verify preview and cancellation prevent transmission, only approved content is sent, failures retain drafts, late results are discarded, and no provider call occurs in Demo or manual workflows.

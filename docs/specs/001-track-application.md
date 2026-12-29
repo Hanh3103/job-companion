@@ -1,6 +1,10 @@
 # SPEC-001 - Track a job application offline
 
-## Status and ownership
+## Current implementation
+
+The original scope below is preserved as a historical snapshot. The local application workflow is implemented in source; see the [spec index](README.md) for verification status. The current statuses are Backlog (the default), Resume, Interview, Offer, Rejected, and Discard. Saving opens the saved application’s detail screen. Back returns to the pipeline, where deadline order is the default and other sort orders are available. See [SPEC-002](002-application-pipeline-and-detail.md) and [SPEC-004](004-pipeline-search-filter-and-sort.md) for current navigation, stages, and filtering.
+
+## Original status and ownership
 
 Draft for review. Implements the first vertical slice of [HAN-2](https://linear.app/hanhng/issue/HAN-2/create-and-update-locally-saved-job-applications). No AI or network access. Shared rules apply from [Architecture and technical decisions](../architecture.md) and [Security requirements and threat model](../security.md). These detailed rules are proposals until reviewed, not inferred user decisions.
 

@@ -1,5 +1,19 @@
 # Architecture and technical decisions
 
+## Current implementation
+
+Job Companion runs locally with Electron, React, TypeScript, Vite, esbuild, Zod, and Electron’s built-in `node:sqlite`. Electron owns privileged operations and opens `applications.sqlite` in the active profile. The renderer uses typed preload APIs and trusted, validated IPC handlers; it does not receive generic filesystem, shell, or database access. The [feature architecture](feature-architecture.md) describes current entry points and module boundaries.
+
+The active database schema is version 8. It combines application records and activity, Resume library data, and Interview preparation. [Migration guidance](database-migrations.md) covers both pre-merge version-seven histories and recovery. [Demo mode](demo-mode.md) uses a separately marked profile and the same schema. The app does not implement a backup or restore feature.
+
+The Resume library stores original attachments separately from reviewed text. Local PDF import returns a reviewable draft from a bounded worker; only the saved reviewed text is used for local keyword matching. Opening a PDF is a separate operation that hands the original temporary copy to the OS viewer. See the [security boundary and limits](security.md#current-pdf-trust-boundaries).
+
+No AI SDK, provider, API-key storage, hosted backend, synchronization, or external job-link opener is part of the current application. [Packaging is paused](../SECURITY.md), with no packaging command or Forge dependency in the manifest.
+
+## Historical architecture proposal
+
+The following planning snapshot preserves the original decisions and open questions. Its diagrams, data models, proposed dependencies, AI/key flow, external browser flow, and packaging plan are not descriptions of the implemented runtime.
+
 ## Status and decisions
 
 Proposed architecture, pending validation against developer familiarity and an early packaged Windows build. Confirmed requirements are Windows desktop, separate local installations, and bring-your-own AI keys. Do not treat framework or package versions as approved yet.

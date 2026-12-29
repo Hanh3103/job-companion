@@ -1,47 +1,51 @@
 # Repository security setup
 
-## Changes in this hardening pass
+## Current dependency policy
 
-Removed @electron-forge/cli and the package script from package.json to stop declaring the observed Forge → rebuild → node-gyp → tar 7 dependency path. The Electron app and development scripts remain. This is not proof that a refreshed dependency tree has no findings: regenerate the lockfile and audit it.
+The manifest pins direct dependencies and the repository commits `package-lock.json`, including `pdfjs-dist`. The presence of a version and integrity entry is not provenance verification or vulnerability clearance. `.npmrc` enables exact saves, lockfiles, auditing, and strict TLS, blocks lifecycle scripts by default, and sets `min-release-age=7`. Use npm 11.10.0 or newer so the release-age setting is enforced. The age requirement can delay new security fixes as well as ordinary updates.
 
-Pinned all remaining direct dependencies to the installed versions in the uploaded lockfile. Versions were not downloaded or independently verified during this change. No package-lock.json was fabricated. Added exact-save defaults and disabled dependency lifecycle scripts by default. Added weekly Dependabot configuration, a security policy, and manually runnable/pull-request checks using SHA-pinned actions with read-only repository permissions and no persisted checkout credentials.
+Packaging is paused. The earlier hardening pass removed the Forge CLI and package command. `forge.config.cjs` remains a reference, not an active packaging path. Restoring packaging requires a reviewed toolchain, a fresh full dependency audit, and Windows installation testing. Inspect the resolved packaging tree so the previously removed Forge-to-node-gyp/tar dependency path is not inadvertently restored. See [security policy](../SECURITY.md).
 
-## Required local completion
+## Local setup and checks
 
-Preserve any uncommitted work and local lockfile before pulling. Then run these from the repository directory:
+Use Node.js 24 to match the Windows verification workflow. Check the installed versions before installing dependencies. From a checkout with the committed lockfile and with authorization to run the checks:
 
 ```powershell
-git pull
-npm.cmd install --package-lock-only --ignore-scripts
+node --version
+npm.cmd --version
 npm.cmd ci --ignore-scripts
-npm.cmd audit
+npm.cmd run security:audit
 npm.cmd run typecheck
 npm.cmd test
 npm.cmd run build
 ```
 
-Stop on a failing command and inspect the output; do not use --force. Review package.json and package-lock.json, confirm the unwanted chain is gone with npm ls tar, then commit the refreshed package-lock.json. A missing lockfile intentionally fails the CI check. npm ci will not repair a mismatched lockfile.
+`security:audit` is `npm audit --audit-level=high`; it includes development dependencies. Review the full output; the threshold is not a claim that lower-severity findings are absent. If a command fails, stop and review the result instead of forcing an upgrade or loosening protections.
 
-Installation, tests, build, audit, Electron launch, and packaged Windows checks were NOT run as part of this change. The build-and-test workflow runs only for pull requests or manual dispatch; the security workflow additionally runs on pushes to `main`, pull requests, a weekly schedule, and manual dispatch. Neither was started by committing these files. Review GitHub Actions billing/allowances before running them. The build workflow builds source only and does not download an Electron binary through its install script or test the desktop runtime.
+Do not regenerate the lockfile for ordinary setup. If an approved dependency change or confirmed lockfile repair is needed, preserve local work, use `npm.cmd install --package-lock-only --ignore-scripts`, review the complete manifest/lockfile diff and resolved tree, then rerun the relevant checks. `npm ci` does not repair a mismatch. Review license, optional/native packages, and provenance separately for a new resolution.
 
 ## Dependency installation scripts
 
-.npmrc blocks installation lifecycle scripts. Electron normally downloads its executable during installation, and esbuild may need its installation step depending on platform/package availability. Do not globally enable all scripts to work around this. Review the exact locked package and script, then use the installed npm version's per-package approval flow to approve only the required packages. Explicit script execution/rebuild must be scoped and reviewed. Application launch can fail until those reviewed installation steps are completed.
+The locked install does not execute dependency lifecycle scripts. Launching Electron needs the executable for the locked Electron version; esbuild can also need platform-specific setup. Review the exact package, installed version, and script, then use a narrowly scoped, approved per-package setup step when required. Do not enable all lifecycle scripts. `npm run build` is a source build, not a launch or installer test.
 
-## GitHub owner settings still required
+## Repository workflows
 
-These files do NOT enable administrative settings. In the repository settings, review and enable features supported by its visibility and plan:
+- **Build and test:** Pull requests and manual dispatch. The Windows job uses Node.js 24, fails if npm is older than 11.10.0 or the committed lockfile is missing, installs locked dependencies with lifecycle scripts disabled, and runs the high-severity npm audit gate, type checking, tests, and source build. It does not launch Electron or package the app.
+- **Security checks:** Pushes to `main`, pull requests, Mondays at 03:00 UTC, and manual dispatch. Separate jobs run Semgrep source analysis, Trivy dependency/configuration scanning, and Gitleaks secret scanning across Git history. The GitHub actions used for checkout/setup are SHA-pinned; this does not pin every scanner container or its rules to an immutable digest.
+- **Dependabot:** The committed configuration schedules monthly npm and GitHub Actions version updates with a seven-day cooldown for each ecosystem. These PRs are separate from Dependabot alerts and security updates, which depend on GitHub settings.
 
-- Dependency graph, Dependabot alerts, and Dependabot security updates. The committed dependabot.yml schedules version-update PRs; this is distinct from enabling alerts.
-- Secret scanning and push protection. Confirm availability; do not assume the configuration is active.
-- CodeQL default setup for JavaScript/TypeScript if available.
-- Main-branch rules requiring pull requests and the repository verify check after it has run successfully. Block force pushes and branch deletion. For a solo developer, do not require an independent approval that nobody is available to provide; use manual review and required checks.
-- Least-privilege collaborator and integration access, account 2FA, and review of any write-capable tokens.
+The workflows use read-only repository contents permissions and do not persist checkout credentials. Configuration and historical [verification reports](verification/) do not establish a current successful run. Review Actions allowances before dispatching checks.
 
-No branch rules, secret scanning, CodeQL, or Dependabot alert settings were changed through this connection because it exposes no repository-administration operation. These remain manual actions, not completed protections.
+## GitHub owner settings
 
-## Sources and maintenance
+Repository files do not enable administrative settings. Review the following in GitHub based on the repository’s visibility and plan:
+
+- Dependency graph, Dependabot alerts, and Dependabot security updates.
+- Secret scanning and push protection. Do not assume these are enabled.
+- CodeQL default setup for JavaScript and TypeScript, if available.
+- Branch rules requiring pull requests and appropriate checks after they have actually run successfully. Block force pushes and branch deletion. For solo maintenance, require checks and manual review without requiring an unavailable independent approver.
+- Least-privilege collaborator and integration access, account 2FA, and review of write-capable tokens.
+
+## References
 
 [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/), [npm configuration](https://docs.npmjs.com/cli/v11/using-npm/config/), and [GitHub repository security](https://docs.github.com/en/code-security/getting-started/quickstart-for-securing-your-repository).
-
-Earlier README packaging/latest-tag instructions are superseded by this document and the current manifest. Preserve current security boundaries when restoring packaging; require Windows installation testing and a fresh full dependency audit before sharing builds.
