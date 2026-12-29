@@ -8,6 +8,7 @@ import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
 import { ActivityPanel } from '../../activity/views/ActivityPanel';
 import { ResumeLibraryPage } from '../../cv/views/ResumeLibraryPage';
+import { QuestionBankPage } from '../../questionBank/views/QuestionBankPage';
 import { CvDraftPanel } from '../../cv/views/CvDraftPanel';
 import { useApplicationsPresenter } from '../presenters/useApplicationsPresenter';
 import type { ApplicationStatus } from '../models/applicationPipeline';
@@ -31,16 +32,17 @@ export function ApplicationsPage(): JSX.Element {
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
+  const isQuestions = presenter.screen === 'questions';
   const isSettings = presenter.screen === 'settings';
   const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
   const isInterviewDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Interview';
   const isStageDetails = isResumeDetails || isInterviewDetails;
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
-  let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : 'Pipeline';
-  let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
+  let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : isQuestions ? 'Questions' : 'Pipeline';
+  let subtitle = isDashboard || isBaseCv || isQuestions ? 'Stored only on this computer'
     : presenter.applications.length + ' applications · Stored only on this computer';
 
-  if (!isPipeline && !isDashboard && !isBaseCv && !isSettings) {
+  if (!isPipeline && !isDashboard && !isBaseCv && !isQuestions && !isSettings) {
     title = presenter.selectedApplication?.position ?? 'New application';
     subtitle = presenter.selectedApplication?.company ?? 'Create a locally saved application';
   }
@@ -81,15 +83,17 @@ export function ApplicationsPage(): JSX.Element {
         onDashboard={presenter.openDashboard}
         isPipelineCurrent={isPipeline}
         isBaseCvCurrent={isBaseCv}
+        isQuestionsCurrent={isQuestions}
         isDisabled={isBusy || presenter.isLoading}
         onPipeline={presenter.returnToPipeline}
         onBaseCv={isBaseCv ? () => undefined : presenter.openBaseCv}
+        onQuestions={isQuestions ? () => undefined : presenter.openQuestions}
       />
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
-        {!isSettings && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
+        {!isSettings && !isQuestions && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
-            {!isPipeline && !isDashboard && !isBaseCv && (
+            {!isPipeline && !isDashboard && !isBaseCv && !isQuestions && (
               <button
                 type="button"
                 className="secondary back-to-pipeline icon-label"
@@ -141,6 +145,13 @@ export function ApplicationsPage(): JSX.Element {
           )}
           {isBaseCv && (
             <ResumeLibraryPage
+              isDisabled={isBusy || presenter.isLoading}
+              onGuardChange={presenter.setCvGuard}
+            />
+          )}
+          {isQuestions && (
+            <QuestionBankPage
+              applications={presenter.applications}
               isDisabled={isBusy || presenter.isLoading}
               onGuardChange={presenter.setCvGuard}
             />

@@ -2,7 +2,7 @@ import { migratePipelineStatuses } from './pipelineMigration';
 import { migrateResumeLibrary } from './resumeLibraryMigration';
 import { DatabaseSync } from 'node:sqlite';
 
-export const currentDatabaseVersion = 8;
+export const currentDatabaseVersion = 9;
 
 const versionTwoSchema = [
   'CREATE TABLE application_events (id TEXT PRIMARY KEY NOT NULL, application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, kind TEXT NOT NULL, summary TEXT NOT NULL, occurred_at TEXT NOT NULL)',
@@ -24,6 +24,13 @@ const interviewSchema = [
   "CREATE TABLE IF NOT EXISTS personal_questions (id TEXT PRIMARY KEY NOT NULL, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), prompt TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
   'CREATE INDEX IF NOT EXISTS personal_questions_by_round ON personal_questions(round, created_at, id)',
   "CREATE TABLE IF NOT EXISTS practice_answers (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, question_source, question_id))",
+];
+
+const questionBankSchema = [
+  "CREATE TABLE IF NOT EXISTS personal_question_categories (question_id TEXT PRIMARY KEY NOT NULL REFERENCES personal_questions(id) ON DELETE CASCADE, category TEXT NOT NULL CHECK(category IN ('Behavioral','Technical','System Design','HR & Culture')))",
+  "CREATE TABLE IF NOT EXISTS master_answers (question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, content TEXT NOT NULL, revision TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (question_source, question_id))",
+  "CREATE TABLE IF NOT EXISTS answer_variants (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, framework TEXT NOT NULL, resolved_framework TEXT NOT NULL, origin TEXT NOT NULL CHECK(origin IN ('manual','ai')), content TEXT NOT NULL, revision TEXT NOT NULL, operation_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round, question_source, question_id))",
+  "CREATE TABLE IF NOT EXISTS mock_answer_drafts (application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, round TEXT NOT NULL CHECK(round IN ('HR','Behavioral','Technical')), question_source TEXT NOT NULL CHECK(question_source IN ('builtin','personal')), question_id TEXT NOT NULL, draft_text TEXT NOT NULL, tailored_text TEXT NOT NULL, framework TEXT NOT NULL, origin TEXT NOT NULL CHECK(origin IN ('manual','ai')), updated_at TEXT NOT NULL, PRIMARY KEY (application_id, round, question_source, question_id))",
 ];
 
 /** Each migration is atomic; status migration preserves application timestamps and history. */
@@ -89,7 +96,7 @@ export function openDatabase(filename: string): DatabaseSync {
         database.exec('COMMIT');
       } catch (error) { database.exec('ROLLBACK'); throw error; }
     }
-    if (version < currentDatabaseVersion) {
+    if (version < 8) {
       database.exec('BEGIN IMMEDIATE');
       try {
         // Both pre-merge branches used version seven for different feature schemas.
@@ -103,6 +110,19 @@ export function openDatabase(filename: string): DatabaseSync {
           throw new Error('Incomplete resume library schema');
         }
         for (const statement of interviewSchema) {
+          database.exec(statement);
+        }
+        database.exec('PRAGMA user_version=8');
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+    }
+    if (version < currentDatabaseVersion) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        for (const statement of questionBankSchema) {
           database.exec(statement);
         }
         database.exec(`PRAGMA user_version=${currentDatabaseVersion}`);

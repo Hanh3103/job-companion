@@ -64,13 +64,17 @@ export function initializeDemoData(
       || database.prepare('SELECT COUNT(*) AS count FROM interview_progress').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM interview_prep_notes').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM personal_questions').get()?.count !== 0
-      || database.prepare('SELECT COUNT(*) AS count FROM practice_answers').get()?.count !== 0)) {
+      || database.prepare('SELECT COUNT(*) AS count FROM practice_answers').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM master_answers').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM answer_variants').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM mock_answer_drafts').get()?.count !== 0)) {
       throw new Error('Unrecognized demo data. Explicitly reset this isolated profile to replace it.');
     }
     if (options.reset) {
       // This connection was verified against the marked demo profile, never a renderer-supplied path.
       // Foreign keys remove demo events, entries, interviews, and resume drafts together.
       database.exec(
+        'DELETE FROM master_answers; DELETE FROM answer_variants; DELETE FROM mock_answer_drafts; ' +
         'DELETE FROM practice_answers; DELETE FROM interview_prep_notes; DELETE FROM interview_progress; ' +
         'DELETE FROM personal_questions; DELETE FROM applications; DELETE FROM master_resumes; ' +
         'DELETE FROM base_cv; ' +

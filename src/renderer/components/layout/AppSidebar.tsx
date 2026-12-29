@@ -8,14 +8,26 @@ interface AppSidebarProps {
   isDashboardCurrent: boolean;
   isPipelineCurrent: boolean;
   isBaseCvCurrent?: boolean;
+  isQuestionsCurrent?: boolean;
   isDisabled: boolean;
   onDashboard: () => void;
   onPipeline: () => void;
   onBaseCv?: () => void;
+  onQuestions?: () => void;
 }
 
 export function AppSidebar({
-  isSettingsCurrent = false, onSettings, isDashboardCurrent, isPipelineCurrent, isBaseCvCurrent = false, isDisabled, onDashboard, onPipeline, onBaseCv,
+  isSettingsCurrent = false,
+  onSettings,
+  isDashboardCurrent,
+  isPipelineCurrent,
+  isBaseCvCurrent = false,
+  isQuestionsCurrent = false,
+  isDisabled,
+  onDashboard,
+  onPipeline,
+  onBaseCv,
+  onQuestions,
 }: AppSidebarProps): JSX.Element {
   return (
     <aside className="app-sidebar" aria-label="Application navigation">
@@ -48,6 +60,17 @@ export function AppSidebar({
             onClick={onBaseCv}
           >
             <Icon name="file" /> Resume
+          </button>
+        )}
+        {onQuestions && (
+          <button
+            type="button"
+            className="sidebar-link"
+            aria-current={isQuestionsCurrent ? 'page' : undefined}
+            disabled={isDisabled}
+            onClick={onQuestions}
+          >
+            <Icon name="edit" /> Questions
           </button>
         )}
         {onSettings && <button type="button" className="sidebar-link"
