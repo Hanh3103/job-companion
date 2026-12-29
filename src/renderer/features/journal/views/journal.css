@@ -172,3 +172,38 @@
 .journal-history-result { display:flex; gap:6px; align-items:flex-start; }
 .journal-history-result > .app-icon { flex-shrink:0; color:var(--warning); }
 .journal-history-excerpt { display:block; color:var(--on-surface-variant); font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Reference Week/Year layout. Counters stay accessible, errors stay visible. */
+.journal-visually-hidden, :is(.journal-week, .journal-year) .journal-field-count:not(.journal-required) { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+:is(.journal-week, .journal-year) { gap:16px; }
+:is(.journal-week, .journal-year) .journal-card { padding:16px; gap:12px; border-radius:12px; }
+:is(.journal-week, .journal-year) .journal-section { gap:12px; }
+:is(.journal-week, .journal-year) .journal-grid { gap:12px; }
+:is(.journal-week, .journal-year) .journal-field { position:relative; gap:4px; }
+:is(.journal-week, .journal-year) .journal-field input, :is(.journal-week, .journal-year) .journal-field textarea { padding:4px 8px; }
+:is(.journal-week, .journal-year) .journal-field textarea { resize:vertical; }
+.journal-week .journal-title-card { gap:0; }
+.journal-week .journal-title-card .journal-title-copy { flex-basis:auto; }
+.journal-week .journal-header-actions { width:auto; margin-left:auto; justify-content:flex-end; flex-shrink:0; }
+:is(.journal-week, .journal-year) .journal-assistant-icon { background:#fce4cf; color:#8b3d24; }
+:is(.journal-week, .journal-year) .journal-source-summary { gap:0; }
+:is(.journal-week, .journal-year) .journal-source-actions { padding-top:4px; }
+:is(.journal-week, .journal-year) .journal-source-actions button:not(.secondary) { padding:4px 12px; font-size:var(--label-md); line-height:16px; }
+.journal-week .journal-result-card h3, .journal-year .journal-achievement-card h3 { font:600 var(--label-lg)/20px var(--font-heading); }
+.journal-week .journal-history, .journal-year .journal-history { padding:12px; gap:8px; }
+.journal-week .journal-history-preview, .journal-year .journal-history-preview { padding:12px; }
+.journal-year .journal-role-badge { padding:2px 8px; font-size:var(--body-sm); font-weight:600; }
+.journal-year .journal-role-badge.journal-accent { background:color-mix(in srgb,var(--primary) 10%,var(--surface-container-lowest)); }
+.journal-year section[aria-label='Review period and position'] .journal-card-hint { font-size:var(--label-sm); }
+.journal-year section[aria-label='Meeting talking points'] .journal-title-copy { flex-direction:row; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+.journal-year section[aria-label='Meeting talking points'] .journal-card-hint { font-size:var(--label-sm); }
+.journal-summary-settings, .journal-achievement-metadata { font-size:var(--label-sm); color:var(--on-surface-variant); }
+.journal-summary-settings > summary, .journal-achievement-metadata > summary { cursor:pointer; width:fit-content; }
+.journal-summary-settings[open] > summary, .journal-achievement-metadata[open] > summary { margin-bottom:12px; }
+.journal-summary-settings > .journal-stack { border-top:1px solid var(--outline-variant); padding-top:12px; }
+.journal-year .journal-form-actions { justify-content:flex-end; margin-top:12px; }
+.journal-year .journal-field .journal-required[aria-hidden='true'] { color:var(--primary); }
+.journal-history-year-preview h3 { font:600 var(--label-md)/16px var(--font-heading); margin:0 0 4px; }
+.journal-history-year-preview p { margin:0 0 4px; font-size:var(--body-sm); white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(min-width:768px) { .journal-year .journal-grid-four { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:480px) { :is(.journal-week, .journal-year) .journal-card { padding:12px; } }

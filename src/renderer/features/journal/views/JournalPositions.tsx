@@ -43,8 +43,8 @@ export function JournalPositions({ presenter, onClose }: { presenter: JournalPre
     setPlan(null);
     if (saved) onClose();
   }
-  return <section className="journal-inset journal-stack" aria-label="Add new position">
-    <h3>Add new position</h3><p className="journal-muted">Choose one earlier open position to close, or leave existing positions open. Saved journal attribution will not change.</p>
+  return <section className="journal-inset journal-stack journal-position-form" aria-label="Add new position">
+    <div className="journal-row"><h3>Add new position</h3><small className="journal-muted">Choose one earlier open position to close, or leave existing positions open. Saved journal attribution will not change.</small></div>
     <fieldset disabled={pending || presenter.isBlocked} className="journal-fieldset"><div className="journal-grid journal-grid-three">
       <JournalField label="Title" required limit={200} value={input.title} placeholder="e.g. Senior Software Engineer" autoFocus onChange={title => { setInput({ ...input, title }); setPlan(null); }} />
       <JournalField label="Start date" type="date" required value={input.start} onChange={start => { setInput({ ...input, start }); setCloseId(''); setPlan(null); }} />
@@ -53,7 +53,7 @@ export function JournalPositions({ presenter, onClose }: { presenter: JournalPre
       {presenter.timeline.positions.filter(position => position.end === null && position.start < input.start).map(position => <option value={position.id} key={position.id}>{position.title} ({position.start} – Present)</option>)}
     </select></label>
     {error && <p role="alert" className="journal-required">{error}</p>}
-    <div className="journal-buttons"><button type="button" className="secondary" onClick={() => { if (dirty) setCanceling(true); else onClose(); }}>Cancel</button>
+    <div className="journal-buttons journal-form-actions"><button type="button" className="secondary" onClick={() => { if (dirty) setCanceling(true); else onClose(); }}>Cancel</button>
       <button type="button" onClick={() => { void preview(); }}>{pending ? 'Preparing preview…' : 'Save position'}</button></div></fieldset>
     {plan && <Confirmation title="Confirm new position" confirmLabel="Confirm position" isBusy={presenter.isBusy} onCancel={() => setPlan(null)} onConfirm={() => { void confirm(); }}>
       <p>Add {plan.input.title}, starting {plan.input.start}, with no end date.</p>
