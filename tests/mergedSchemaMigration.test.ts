@@ -1,3 +1,4 @@
+import { restorePreRelationalJournal } from './helpers/preRelationalJournal';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -41,6 +42,7 @@ function snapshot(database: DatabaseSync, tables: readonly string[]): Record<str
 function seed(database: DatabaseSync): void {
   database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run(applicationId, '{}', timestamp, timestamp);
   createLegacyBaseCvTable(database);
+  restorePreRelationalJournal(database);
   database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run(
     'default', JSON.stringify({ content: 'Fictional reviewed legacy text', notes: 'Fictional notes' }), timestamp,
   );

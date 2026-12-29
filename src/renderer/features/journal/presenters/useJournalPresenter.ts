@@ -1,3 +1,4 @@
+import { reconcileJournalItem } from '../models/journalDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   dayInputSchema, weekInputSchema, reviewInputSchema,
@@ -340,13 +341,11 @@ export function useJournalPresenter() {
     }
     if (conflict.kind === 'week') {
       const canonical = savedWeek(saved as JournalWeek | null, week.input.monday, timeline.positions);
-      const existingIds = new Set(canonical.input.results.map(result => result.id));
-      setWeek({ ...canonical, input: { ...week.input, results: week.input.results.map(result => ({ ...result, id: result.id && existingIds.has(result.id) ? result.id : null })) } });
+      setWeek({ ...canonical, input: { ...week.input, results: week.input.results.map(result => reconcileJournalItem(result, canonical.input.results)) } });
     }
     if (conflict.kind === 'review') {
       const canonical = saved ? savedReview(saved as JournalReview) : newReview();
-      const existingIds = new Set(canonical.input.achievements.map(item => item.id));
-      setReview({ ...canonical, input: { ...review.input, achievements: review.input.achievements.map(item => ({ ...item, id: item.id && existingIds.has(item.id) ? item.id : null })) } });
+      setReview({ ...canonical, input: { ...review.input, achievements: review.input.achievements.map(item => reconcileJournalItem(item, canonical.input.achievements)) } });
     }
     setGuard(null);
     setConflict(null);

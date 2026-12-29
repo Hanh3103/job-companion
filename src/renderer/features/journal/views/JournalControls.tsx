@@ -29,7 +29,7 @@ export function JournalField({ label, value, onChange, placeholder = '', rows, l
   const invalid = Boolean(error) || count > limit;
   const describedBy = [type !== 'date' ? id + '-limit' : '', error ? id + '-error' : ''].filter(Boolean).join(' ') || undefined;
   return <label className={'journal-field' + (wide ? ' journal-span' : '')}>
-    <span>{label}{required && <span aria-hidden="true" className="journal-required"> *</span>}</span>
+    <span>{label.endsWith(' (optional)') ? <>{label.slice(0, -11)} <span className="journal-optional">(optional)</span></> : label}{required && <span aria-hidden="true" className="journal-required"> *</span>}</span>
     {rows ? <textarea id={id} rows={rows} value={value} required={required} placeholder={placeholder} autoFocus={autoFocus}
       data-journal-path={fieldPath} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={event => onChange(event.target.value)} />
       : <input id={id} type={type} value={value} required={required} placeholder={placeholder} autoFocus={autoFocus}
@@ -76,14 +76,15 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
   </div>;
 }
 
-export function JournalCard({ title, children, actions, hint, metadata }: { title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode }): JSX.Element {
+export function JournalCard({ title, children, actions, hint, metadata, leadingMetadata }: { title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode; leadingMetadata?: ReactNode }): JSX.Element {
   const titleCard = ['Daily journal', 'Weekly recap', 'Year-end summary'].includes(title);
   const assistant = title.startsWith('Draft ');
-  return <section className={'journal-card' + (titleCard ? ' journal-title-card' : '') + (assistant ? ' journal-assistant' : '')}>
-    <div className="journal-row"><div className="journal-title-copy"><div className="journal-card-title"><h2>{assistant && <Icon name="sparkles" />} {title}</h2>{metadata}
-      {titleCard && hint && <span className="journal-pill journal-time-hint">{hint}</span>}</div>
-      {!titleCard && hint && <p className="journal-muted journal-card-hint">{hint}</p>}
-    </div>{actions && <div className="journal-buttons journal-header-actions">{actions}</div>}</div>{children}
+  return <section aria-label={title} className={'journal-card' + (titleCard ? ' journal-title-card' : '') + (assistant ? ' journal-assistant' : '')}>
+    <div className="journal-row"><div className="journal-assistant-heading">{assistant && <span className="journal-assistant-icon"><Icon name="sparkles" size={20} /></span>}<div className="journal-title-copy">
+      <div className="journal-card-title"><h2>{title}</h2>{leadingMetadata}
+        {titleCard && hint && <span className={(title === 'Daily journal' ? 'journal-muted' : 'journal-pill') + ' journal-time-hint'}>{title === 'Weekly recap' && <Icon name="clock" size={14} />}{hint}</span>}{metadata}
+      </div>{!titleCard && hint && <p className="journal-muted journal-card-hint">{hint}</p>}
+    </div></div>{actions && <div className="journal-buttons journal-header-actions">{actions}</div>}</div>{children}
   </section>;
 }
 
@@ -108,6 +109,8 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen, exclu
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showOlder, setShowOlder] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const historyBodyId = useId();
   const [full, setFull] = useState(false);
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
@@ -169,23 +172,30 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen, exclu
     } catch (failure) { if (current === generation.current) setError(failure instanceof Error ? failure.message : 'Could not load older history.'); }
     finally { if (current === generation.current) setLoading(false); }
   }
-  return <section className="journal-card journal-history">
-    <details open><summary>{title}{primary?.input && <span className="journal-mono"> · {historyLabel(kind, primary)}</span>}</summary>
+  return <section className="journal-card journal-history" aria-label={title + ' history'}>
+    <div className="journal-row journal-history-heading">
+      <button type="button" className="journal-history-toggle" aria-expanded={expanded} aria-controls={historyBodyId} onClick={() => setExpanded(value => !value)}>
+        <Icon name={expanded ? 'chevronDown' : 'chevronRight'} /><strong>{title}</strong>
+        {primary?.input && <span className="journal-mono">{historyLabel(kind, primary)}</span>}
+      </button>
+      {expanded && <div className="journal-buttons journal-compact-actions">
+        {primary?.input && kind !== 'review' && <button type="button" className="secondary" onClick={() => onOpen(primary.key)}><Icon name="edit" size={15} />Edit {primary.key}</button>}
+        {(records.some(record => record.key !== primary?.key) || hasMore) && <button type="button" className="secondary" aria-expanded={showOlder} onClick={() => setShowOlder(value => !value)}>{showOlder ? 'Hide older ' : 'Older '}{older}</button>}
+      </div>}
+    </div>
+    <div id={historyBodyId} hidden={!expanded} className="journal-history-body">
       {isLoading && !records.length && <p role="status">Loading saved history…</p>}
       {error && <p role="alert">{error} <button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Retry history</button></p>}
-      {!isLoading && !error && !primary?.input && <p className="journal-inset">{before ? 'Nothing saved yet' : 'Enter a valid review range to view earlier summaries.'}</p>}
-      {!error && primary?.input && <div className="journal-inset">
+      {!isLoading && !error && !primary?.input && <p className="journal-history-empty">{before ? 'Nothing saved yet' : 'Enter a valid review range to view earlier summaries.'}</p>}
+      {!error && primary?.input && <div className="journal-inset journal-history-preview">
         <HistoryContent kind={kind} record={primary} full={full} />
-        {kind === 'review' ? <button type="button" className="secondary" onClick={() => setFull(value => !value)}>{full ? 'Hide full summary' : 'View full summary'}</button>
-          : <button type="button" className="secondary" onClick={() => onOpen(primary.key)}>Edit {primary.key}</button>}
+        {kind === 'review' && <button type="button" className="secondary" onClick={() => setFull(value => !value)}>{full ? 'Hide full summary' : 'View full summary'}</button>}
       </div>}
-      {(records.some(record => record.key !== primary?.key) || hasMore) && <button type="button" className="secondary" onClick={() => setShowOlder(value => !value)}>{showOlder ? 'Hide older ' : 'Older '}{older}</button>}
-      {showOlder && <div className="journal-history-older">{records.filter(record => record.key !== primary?.key).map(record => <details key={record.key}>
-        <summary>{historyLabel(kind, record)}</summary>
-        <HistoryContent kind={kind} record={record} full={kind === 'review'} />
+      {showOlder && <div className="journal-history-older">{records.filter(record => record.key !== primary?.key).map(record => <details className="journal-history-older-row" key={record.key}>
+        <summary><span className="journal-mono">{historyLabel(kind, record)}</span>{kind !== 'review' && <span className="journal-history-excerpt">{kind === 'day' ? (record as JournalDay).input?.done : (record as JournalWeek).input?.results.filter(item => item.starred).map(item => item.action).join(' · ') || 'No starred results'}</span>}</summary><HistoryContent kind={kind} record={record} full={kind === 'review'} />
         {kind !== 'review' && <button type="button" className="secondary" onClick={() => onOpen(record.key)}>Edit {record.key}</button>}
       </details>)}{hasMore && <button type="button" className="secondary" disabled={isLoading} onClick={() => { void loadMore(); }}>Load more older {older}</button>}</div>}
-    </details>
+    </div>
   </section>;
 }
 
@@ -201,23 +211,27 @@ export function HistoryContent({ kind, record, full = true }: { kind: JournalKin
   if (!record.input) return <p>Nothing saved yet</p>;
   if (kind === 'day') {
     const input = (record as JournalDay).input!;
-    return <div className="journal-prose"><span className="journal-pill">{input.promotionPoint ? '★ Promotion point' : '☆ Not starred'}</span>
+    return <div className="journal-prose journal-history-day"><div className="journal-row"><span className="journal-mono">{record.key}</span><span className={'journal-pill' + (input.promotionPoint ? ' journal-promotion-pill' : '')}><Icon name="star" size={14} className={input.promotionPoint ? 'journal-filled-star' : ''} />{input.promotionPoint ? 'Promotion point' : 'Not starred'}</span></div>
       <span className="journal-pill">{input.position?.title ?? 'Unassigned'}</span><p>{input.done}</p>
-      {input.proof && <p>Proof: {input.proof}</p>}{input.blocker && <p className="journal-required">Blocker: {input.blocker}</p>}</div>;
+      <div className="journal-entry-meta">{input.proof && <span>Proof: {input.proof}</span>}{input.blocker && <span className="journal-blocker">Blocker: {input.blocker}</span>}</div></div>;
   }
   if (kind === 'week') {
     const input = (record as JournalWeek).input!;
-    return <div className="journal-prose">{input.results.filter(result => result.starred).map(result => <p key={result.id}>★ {result.action}{result.impact && ' · ' + result.impact}</p>)}
+    return <div className="journal-prose">{input.results.filter(result => result.starred).map((result, index) => <p className="journal-history-result" key={result.storageKey ?? result.id ?? 'result-' + index}><Icon name="star" size={14} className="journal-filled-star" />{result.action}{result.impact && ' · ' + result.impact}</p>)}
       {!input.results.some(result => result.starred) && <p>No starred results.</p>}
       <p><strong>Planned focus: </strong>{input.notes.nextFocus || 'No focus recorded.'}</p></div>;
   }
   const input = (record as JournalReview).input!;
   return <div className="journal-prose"><p>{[input.currentRole, input.targetRole].filter(Boolean).join(' → ')}</p>
-    <h3>Top achievements</h3>{input.achievements.filter(item => item.date >= input.from && item.date <= input.to).map(item => <div key={item.id}>
+    <h3>Top achievements</h3>{input.achievements.filter(item => item.date >= input.from && item.date <= input.to).map((item, index) => <div key={item.storageKey ?? item.id ?? 'achievement-' + index}>
       <p><strong>{item.achievement}</strong> · {item.date} · {item.position?.title ?? 'Unassigned'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
     </div>)}<p><strong>Goals recorded for the next period: </strong>{input.reflections.nextGoals || 'No goals recorded.'}</p>
     {full && <><h3>Promotion readiness &amp; reflections</h3>{Object.entries(input.reflections).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
-      <h3>Meeting talking points</h3>{Object.entries(input.talking).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}</>}
+      <h3>Meeting talking points</h3>{Object.entries(input.talking).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
+      {input.positionSections?.map(section => <section key={section.position?.id ?? 'unassigned'}><h3>{section.position?.title ?? 'Unassigned'} notes</h3>
+        {Object.entries(section.reflections).map(([key, value]) => value && <p key={'reflection-' + key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
+        {Object.entries(section.talking).map(([key, value]) => value && <p key={'talking-' + key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
+      </section>)}</>}
   </div>;
 }
 const reviewLabels: Record<string, string> = { previousGoals: 'Goals from last review', nextResponsibilities: 'Responsibilities at the next level', feedback: 'Feedback from others', improving: 'Area I am improving', nextGoals: 'Goals for next year', open: 'Open', evidence: 'Evidence', ask: 'Ask', ifNotYet: 'If not yet', close: 'Close' };

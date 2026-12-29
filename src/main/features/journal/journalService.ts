@@ -52,10 +52,13 @@ export class JournalService {
       }
       const ids = new Set<string>();
       input.results = input.results.map(result => {
-        const old = result.id ? previous?.results.find(item => item.id === result.id) : undefined;
-        if (result.id && (!old || ids.has(result.id))) throw new JournalError('VALIDATION', 'Invalid or duplicate result identity.');
-        const id = result.id ?? randomUUID();
-        ids.add(id);
+        const old = result.storageKey ? previous?.results.find(item => item.storageKey === result.storageKey)
+          : result.id ? previous?.results.find(item => item.id === result.id && !item.storageKey) : undefined;
+        if ((result.storageKey && (!old || old.id !== result.id)) || (result.id && !old)) throw new JournalError('VALIDATION', 'Invalid result identity.');
+        const id = old ? old.id : randomUUID();
+        const identity = result.storageKey ?? id!;
+        if (ids.has(identity)) throw new JournalError('VALIDATION', 'Duplicate result identity.');
+        ids.add(identity);
         return { ...result, id, position: this.validateAssignment(result.position, result.date, old) };
       });
       return this.repository.write('week', input.monday, input, request.expectedRevision);
@@ -70,15 +73,27 @@ export class JournalService {
       if (request.key && !saved) throw new JournalError('NOT_FOUND', 'That summary is no longer available. Start a new summary explicitly.');
       const previous = saved?.input as ReviewInput | null | undefined;
       const input = structuredClone(request.input);
+      input.positionSections?.forEach(section => {
+        if (!section.position) return;
+        const savedSection = previous?.positionSections?.find(old => old.position?.id === section.position?.id);
+        if (savedSection && JSON.stringify(savedSection.position) === JSON.stringify(section.position)) return;
+        const actual = this.repository.positions().positions.find(position => position.id === section.position?.id
+          && position.start <= input.to && (position.end === null || position.end >= input.from));
+        if (!actual) throw new JournalError('VALIDATION', 'Choose a position intersecting the review window for new position notes. Existing historical notes are retained.');
+        section.position = { id: actual.id, title: actual.title };
+      });
       const ids = new Set<string>();
       input.achievements = input.achievements.map(achievement => {
-        const old = achievement.id ? previous?.achievements.find(item => item.id === achievement.id) : undefined;
-        if (achievement.id && (!old || ids.has(achievement.id))) throw new JournalError('VALIDATION', 'Invalid or duplicate achievement identity.');
+        const old = achievement.storageKey ? previous?.achievements.find(item => item.storageKey === achievement.storageKey)
+          : achievement.id ? previous?.achievements.find(item => item.id === achievement.id && !item.storageKey) : undefined;
+        if ((achievement.storageKey && (!old || old.id !== achievement.id)) || (achievement.id && !old)) throw new JournalError('VALIDATION', 'Invalid achievement identity.');
         if ((!old || old.date !== achievement.date) && !inJournalRange(achievement.date, input.from, input.to)) {
           throw new JournalError('VALIDATION', 'New evidence must be inside the review window. Existing hidden evidence is retained.');
         }
-        const id = achievement.id ?? randomUUID();
-        ids.add(id);
+        const id = old ? old.id : randomUUID();
+        const identity = achievement.storageKey ?? id!;
+        if (ids.has(identity)) throw new JournalError('VALIDATION', 'Duplicate achievement identity.');
+        ids.add(identity);
         return { ...achievement, id, position: this.validateAssignment(achievement.position, achievement.date, old) };
       });
       return this.repository.write('review', key, input, request.expectedRevision);

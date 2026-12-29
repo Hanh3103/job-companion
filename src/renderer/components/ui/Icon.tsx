@@ -2,6 +2,13 @@ import type { JSX } from 'react';
 import './icon.css';
 
 const shapes = {
+clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>,
+badge: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M9 5V3h6v2M14 11h4m-4 4h4"/><circle cx="8" cy="11" r="2"/><path d="M5 17c0-3 6-3 6 0"/></>,
+calendarToday: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/><rect x="7" y="14" width="4" height="4" rx=".5"/></>,
+close: <path d="m6 6 12 12M6 18 18 6"/>,
+chevronRight: <path d="m9 5 7 7-7 7"/>,
+chevronDown: <path d="m5 9 7 7 7-7"/>,
   save: <><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></>,
   key: <><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-3-3 3-3m-6 0 3-3"/></>,
   settings: <><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></>,
@@ -32,7 +39,7 @@ export const iconNames = Object.keys(shapes) as IconName[];
 
 /** Decorative icons supplement visible text; they never replace accessible labels. */
 export function Icon({ name, size = 18, className = '' }: {
-  name: IconName; size?: 16 | 18 | 20 | 24 | 32; className?: string;
+  name: IconName; size?: 14 | 15 | 16 | 18 | 20 | 24 | 32; className?: string;
 }): JSX.Element {
   return <svg className={'app-icon' + (className ? ' ' + className : '')} width={size} height={size}
     viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}

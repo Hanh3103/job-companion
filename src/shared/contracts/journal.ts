@@ -46,6 +46,7 @@ export const dayInputSchema = z.object({
 }).strict();
 export const resultSchema = z.object({
   id: uuid.nullable(),
+  storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
   position: assignmentSchema,
   action: journalEvidence.refine(value => Boolean(value.trim()), 'What I did is required.'),
@@ -70,12 +71,14 @@ export const weekInputSchema = z.object({
 });
 export const achievementSchema = z.object({
   id: uuid.nullable(),
+  storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
   position: assignmentSchema,
   achievement: journalEvidence.refine(value => Boolean(value.trim()), 'Achievement is required.'),
   impact: journalEvidence,
   skill: journalEvidence,
 }).strict();
+export const reviewPositionSectionSchema = z.object({ position: assignmentSchema, reflections: reflectionsSchema, talking: talkingSchema }).strict();
 export const reviewInputSchema = z.object({
   from: journalDate,
   to: journalDate,
@@ -84,10 +87,18 @@ export const reviewInputSchema = z.object({
   achievements: z.array(achievementSchema).max(5),
   reflections: reflectionsSchema,
   talking: talkingSchema,
+  positionSections: z.array(reviewPositionSectionSchema).max(100).optional(),
 }).strict().superRefine((value, context) => {
+  const scopes = new Set<string>();
+  value.positionSections?.forEach((section, index) => {
+    const scope = section.position?.id ?? 'unassigned';
+    if (scopes.has(scope)) context.addIssue({ code: 'custom', message: 'Only one notes section is allowed per position.', path: ['positionSections', index, 'position'] });
+    scopes.add(scope);
+  });
   if (value.from > value.to) context.addIssue({ code: 'custom', message: 'From must be on or before To.', path: ['to'] });
   if (!value.currentRole.trim() && !value.targetRole.trim() && !value.achievements.length
-    && !Object.values(value.reflections).some(text => text.trim()) && !Object.values(value.talking).some(text => text.trim())) {
+    && !Object.values(value.reflections).some(text => text.trim()) && !Object.values(value.talking).some(text => text.trim())
+    && !value.positionSections?.some(section => [...Object.values(section.reflections), ...Object.values(section.talking)].some(text => text.trim()))) {
     context.addIssue({ code: 'custom', message: 'Add meaningful summary content before saving.', path: ['currentRole'] });
   }
 });

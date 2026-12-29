@@ -44,12 +44,12 @@ export function savedDay(record: JournalDay | null, date: string, positions: Jou
   return editor(record.key, record.revision, record.input);
 }
 export function savedWeek(record: JournalWeek | null, monday: string, positions: JournalPosition[]): Editor<WeekDraft> {
-  if (!record?.input) return newWeek(monday, positions);
-  return editor(record.key, record.revision, { ...record.input, results: record.input.results.map(result => ({ ...result, draftKey: result.id ?? crypto.randomUUID() })) });
+  if (!record?.input) return { ...newWeek(monday, positions), revision: record?.revision ?? 0 };
+  return editor(record.key, record.revision, { ...record.input, results: record.input.results.map(result => ({ ...result, draftKey: result.storageKey ?? result.id ?? crypto.randomUUID() })) });
 }
 export function savedReview(record: JournalReview): Editor<ReviewDraft> {
   if (!record.input) return newReview();
-  return editor(record.key, record.revision, { ...record.input, achievements: record.input.achievements.map(item => ({ ...item, draftKey: item.id ?? crypto.randomUUID() })) });
+  return editor(record.key, record.revision, { ...record.input, achievements: record.input.achievements.map(item => ({ ...item, draftKey: item.storageKey ?? item.id ?? crypto.randomUUID() })) });
 }
 export function initialWeek(): string {
   return addJournalDays(journalMonday(todayDate()), -7);
@@ -59,4 +59,11 @@ export function serializeWeek(input: WeekDraft): unknown {
 }
 export function serializeReview(input: ReviewDraft): unknown {
   return { ...input, achievements: input.achievements.map(({ draftKey: _draftKey, ...achievement }) => achievement) };
+}
+
+/** Keep draft content, but adopt identities from the version explicitly compared in the conflict dialog. */
+export function reconcileJournalItem<T extends { id: string | null; storageKey?: string }>(held: T, saved: readonly { id: string | null; storageKey?: string }[]): T {
+  const existing = held.storageKey ? saved.find(item => item.storageKey === held.storageKey)
+    : held.id ? saved.find(item => item.id === held.id && !item.storageKey) : undefined;
+  return { ...held, id: existing?.id ?? null, storageKey: existing?.storageKey };
 }

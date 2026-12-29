@@ -1,3 +1,4 @@
+import { migrateJournalRelations } from './journalRelationsMigration';
 import { migrateJournalAudit } from './journalAuditMigration';
 import { migrateJournal } from './journalMigration';
 import { dropLegacyBaseCv } from './legacyBaseCvMigration';
@@ -5,7 +6,7 @@ import { migratePipelineStatuses } from './pipelineMigration';
 import { migrateResumeLibrary } from './resumeLibraryMigration';
 import { DatabaseSync } from 'node:sqlite';
 
-export const currentDatabaseVersion = 11;
+export const currentDatabaseVersion = 12;
 
 const versionTwoSchema = [
   'CREATE TABLE application_events (id TEXT PRIMARY KEY NOT NULL, application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, kind TEXT NOT NULL, summary TEXT NOT NULL, occurred_at TEXT NOT NULL)',
@@ -150,6 +151,14 @@ export function openDatabase(filename: string): DatabaseSync {
       try {
         dropLegacyBaseCv(database);
         database.exec('PRAGMA user_version=11');
+        database.exec('COMMIT');
+      } catch (error) { database.exec('ROLLBACK'); throw error; }
+    }
+    if (version < 12) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        migrateJournalRelations(database);
+        database.exec('PRAGMA user_version=12');
         database.exec('COMMIT');
       } catch (error) { database.exec('ROLLBACK'); throw error; }
     }

@@ -2,7 +2,7 @@
 
 ## Current schema and upgrade paths
 
-The current schema is version 11. It combines applications and activity, the Resume library, Interview preparation, and Journal data, and supports upgrades from both pre-merge version-seven histories and earlier versions through version eleven. A new database runs the early migrations through version six, applies the combined version-eight migration, then applies versions nine through eleven; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility, [version eleven](#version-eleven-remove-the-legacy-base_cv-slot) for the legacy table removal, and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
+The current schema is version 12. It combines applications and activity, the Resume library, Interview preparation, and Journal data, and supports upgrades from both pre-merge version-seven histories and earlier versions through version twelve. A new database runs the early migrations through version six, applies the combined version-eight migration, then applies versions nine through twelve; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility, [version eleven](#version-eleven-remove-the-legacy-base_cv-slot) for the legacy table removal, and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
 
 ## Version two
 
@@ -69,3 +69,30 @@ Version eleven drops the retired `base_cv` table in its own transaction after al
 If `base_cv` is already missing at an earlier schema version, the migration fails without resetting data and leaves the version unchanged. Any failure while dropping the table, including a foreign-key dependency, rolls the transaction back and leaves version ten and the legacy row intact. A new database runs through version eleven and has no `base_cv` table. Older binaries cannot reopen version eleven; close the app and make a consistent backup before upgrading, and restore a compatible backup to downgrade. Demo reset no longer references `base_cv` because the table is absent at the current schema version.
 
 Regression coverage includes fresh database schema shape, version-ten upgrade with preserved application, draft, and file rows, missing-table rejection, drop rollback, and version-seven upgrade importing legacy text before the table is dropped.
+
+## Version twelve, position-owned journal notes
+
+Version twelve adds relational position ownership without changing application, Resume, or Interview storage. It adds explicit position title, start/end dates, target role, archival state, and historical-reference state to `journal_positions`, then creates `journal_notes`, `journal_reviews`, `journal_review_positions`, and `journal_review_evidence` with foreign keys and position/date indexes.
+
+Day entries and weekly reflection sets become notes owned by their explicit saved position. Each weekly result and review achievement becomes a separate ordered note with its own evidence date and saved position-title snapshot. A recap's position never overrides its results. Review sections explicitly associate reflections and talking points with one position or Unassigned. Existing review-wide text and role strings remain review-wide; the migration does not distribute them based on achievements or role names. The review editor provides a separate Notes belong to choice for new position-owned text.
+
+```mermaid
+erDiagram
+    journal_positions ||--o{ journal_notes : owns
+    journal_records ||--o{ journal_notes : versions
+    journal_records ||--o| journal_reviews : versions
+    journal_reviews ||--o{ journal_review_positions : contains
+    journal_positions ||--o{ journal_review_positions : scopes
+    journal_review_positions ||--o{ journal_review_evidence : includes
+    journal_notes ||--o{ journal_review_evidence : supplies
+```
+
+The migration preserves original aggregate keys, revisions, creation/update timestamps, nested public IDs, ordering, operation receipts, explicit Unassigned values, saved title snapshots, tombstones, and out-of-window achievements. Repeated legacy nested IDs receive distinct deterministic internal identities without rewriting their public IDs. A missing historical position becomes a marked historical reference with unknown dates, not a selectable invented timeline interval. Foreign keys restrict deleting referenced positions.
+
+The original `journal_records` payloads remain a synchronized compatibility mirror, not a frozen text archive. Reads reconstruct content from relational tables; saves update the mirror and relational rows in the same transaction as the aggregate revision and operation receipt. Deleting a day clears both content copies while retaining the tombstone revision. Position field extraction triggers keep the existing position write surface synchronized. Saved-source counts query relational notes and continue to use saved revisions, item-level attribution, all seven days for weekly inventories, and the existing 200-item revision-inventory cap without truncating counts.
+
+All new DDL, position columns, backfill, relationship checks, and `user_version=12` commit in one `BEGIN IMMEDIATE` transaction. A failure rolls back version twelve without reconstructing partial data. This does not make earlier migrations part of that transaction. Version eleven and its legacy-table behavior are unchanged. Close the app and make a consistent profile backup before first startup; no automatic backup, recovery, or downgrade workflow is added.
+
+The Day and Week screens follow the supplied HTML's compact title rows, local SVG icons, card spacing, weekday summaries, result grid, growth fields, assistant footer, and expandable history. Date/position navigation remains available in compact disclosures. No external font/CDN dependency, simulated AI result, PDF export, or Year date controls are introduced.
+
+Regression coverage includes v11 backfill and reopen, mixed and missing position ownership, duplicate/null child IDs, hidden review evidence, receipt replay, rollback, tombstone/source cleanup, explicit scoped notes, immutable saved titles, and missing evidence links. These tests were added but not executed; builds, type checks, and application code were not run.

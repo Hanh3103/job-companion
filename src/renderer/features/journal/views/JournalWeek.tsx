@@ -21,29 +21,29 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
     presenter.editWeek({ ...input, results: input.results.filter(result => result.draftKey !== draftKey) });
     setRemoving(null);
   }
-  return <div className="journal-stack">
-    <JournalCard title="Weekly recap" hint="about 10 minutes" metadata={<span className="journal-position-badge"><Icon name="briefcase" size={16} />{input.position === undefined ? 'Choose position' : input.position?.title ?? 'Unassigned'}</span>} actions={<>
+  return <div className="journal-stack journal-week">
+    <JournalCard title="Weekly recap" hint="about 10 minutes" metadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position === undefined ? 'Choose position' : input.position?.title ?? 'Unassigned'}</span>} actions={<>
       <button type="button" onClick={() => { void presenter.save('week'); }}><Icon name="save" /> Save week</button>
     </>}>
-      <div className="journal-grid journal-grid-two"><JournalField label="Choose week (normalized to Monday)" type="date" value={input.monday} onChange={value => { if (value) presenter.navigate('week', value); }} />
+      <details className="journal-context-controls"><summary>Change week or position</summary><div className="journal-grid journal-grid-two"><JournalField label="Choose week (normalized to Monday)" type="date" value={input.monday} onChange={value => { if (value) presenter.navigate('week', value); }} />
         <PositionPicker label="Position for this week" positions={presenter.timeline.positions} from={input.monday} to={addJournalDays(input.monday, 6)} value={input.position} path="position" onChange={presenter.chooseWeekPosition} /></div>
         <div className="journal-buttons journal-date-navigation"><button type="button" className="secondary" onClick={() => presenter.navigate('week', addJournalDays(input.monday, -7))}>Previous week</button>
 <button type="button" className="secondary" onClick={() => presenter.navigate('week', addJournalDays(input.monday, 7))}>Next week</button>
-<button type="button" className="secondary" onClick={() => presenter.navigate('week', journalMonday(todayDate()))}>This week</button></div>
+<button type="button" className="secondary" onClick={() => presenter.navigate('week', journalMonday(todayDate()))}>This week</button></div></details>
     </JournalCard>
     <JournalCard title="Draft week from daily entries" hint="Summarize your daily notes into top results and promotion-ready proof.">
-      <JournalSourceSummary kind="week" from={input.monday} to={addJournalDays(input.monday, 6)} refresh={presenter.refresh} />
-      <div className="journal-buttons"><button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate() >= input.monday && todayDate() <= addJournalDays(input.monday, 6) ? todayDate() : input.monday)}>Open journal (optional)</button></div>
+      <JournalSourceSummary kind="week" from={input.monday} to={addJournalDays(input.monday, 6)} refresh={presenter.refresh}
+        onOpenJournal={() => presenter.navigate('day', todayDate() >= input.monday && todayDate() <= addJournalDays(input.monday, 6) ? todayDate() : input.monday)} />
     </JournalCard>
     <section className="journal-stack journal-section" aria-label="Top results">
       <div className="journal-row"><div className="journal-buttons"><h2>Top results</h2><span className="journal-pill" aria-live="polite">{input.results.length} / 3 max</span></div>
         <button type="button" className="secondary" disabled={input.results.length >= 3} aria-describedby="journal-results-cap" onClick={addResult}>+ Add result manually</button></div>
       <small id="journal-results-cap" className="journal-muted">Up to three results per week. Stars mark candidates only; they do not add anything to a review.</small>
       {!input.results.length && <p className="journal-empty">No top results added yet. Click "+ Add result manually".</p>}
-      {input.results.map((result, index) => <article className="journal-card" key={result.draftKey}>
-        <div className="journal-row"><h3 className="journal-accent">Result {index + 1}</h3><div className="journal-buttons">
-          <button type="button" className="secondary" aria-pressed={result.starred} onClick={() => updateResult(result.draftKey, { starred: !result.starred })}>{result.starred ? '★' : '☆'} In year-end summary</button>
-          <button type="button" className="danger secondary" aria-label={'Remove result ' + (index + 1)} onClick={() => {
+      {input.results.map((result, index) => <article className="journal-card journal-result-card" key={result.draftKey}>
+        <div className="journal-row"><h3 className="journal-accent">Result {index + 1}</h3><div className="journal-buttons journal-compact-actions">
+          <button type="button" className="secondary journal-result-star" aria-pressed={result.starred} onClick={() => updateResult(result.draftKey, { starred: !result.starred })}><Icon name="star" size={16} className={result.starred ? 'journal-filled-star' : ''} /> In year-end summary</button>
+          <button type="button" className="danger secondary journal-icon-button" aria-label={'Remove result ' + (index + 1)} onClick={() => {
             if (result.action || result.impact || result.proof) setRemoving(result.draftKey); else remove(result.draftKey);
           }}><Icon name="trash" size={16} /></button></div></div>
         <div className="journal-grid journal-grid-three">
@@ -51,7 +51,7 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
           <JournalField path={'results.' + index + '.impact'} label="What changed" value={result.impact} placeholder="Measurable outcome or impact..." onChange={impact => updateResult(result.draftKey, { impact })} />
           <JournalField path={'results.' + index + '.proof'} label="Proof" value={result.proof} placeholder="PR link, metric, or doc..." onChange={proof => updateResult(result.draftKey, { proof })} />
         </div>
-        <div className="journal-grid journal-grid-two"><JournalField path={'results.' + index + '.date'} label="Evidence date" type="date" required value={result.date} onChange={date => updateResult(result.draftKey, { date, position: suggestedPosition(presenter.timeline.positions, date) })} />
+        <div className="journal-grid journal-grid-two journal-evidence-context"><JournalField path={'results.' + index + '.date'} label="Evidence date" type="date" required value={result.date} onChange={date => updateResult(result.draftKey, { date, position: suggestedPosition(presenter.timeline.positions, date) })} />
           <PositionPicker path={'results.' + index + '.position'} label="Position" positions={presenter.timeline.positions} from={result.date} value={result.position} onChange={position => updateResult(result.draftKey, { position })} /></div>
         <small className="journal-muted">Evidence must be dated {input.monday} – {addJournalDays(input.monday, 6)}. Manual entry.</small>
       </article>)}

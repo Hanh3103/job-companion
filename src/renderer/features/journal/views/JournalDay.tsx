@@ -16,6 +16,10 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
   const [retry, setRetry] = useState(0);
   const [deleting, setDeleting] = useState<SavedDay | null>(null);
   const heldBeforeDelete = useRef<typeof day | null>(null);
+  function openEntry(date: string): void {
+    if (date === input.date) document.querySelector<HTMLTextAreaElement>('[data-journal-path="done"]')?.focus();
+    else presenter.navigate('day', date);
+  }
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -65,20 +69,20 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
       requestAnimationFrame(() => document.getElementById('journal-write-' + request.date)?.focus());
     });
   }
-  return <div className="journal-stack">
-    <JournalCard title="Daily journal" hint="optional, about 1 minute" metadata={<><span className="journal-date-badge journal-mono">{formatJournalDate(input.date)}{input.date === todayDate() ? ' · Today' : ''}</span><span className="journal-position-badge"><Icon name="briefcase" size={16} />{input.position === undefined ? 'Choose position' : input.position?.title ?? 'Unassigned'}</span></>} actions={<>
-      <button type="button" className="secondary" aria-pressed={input.promotionPoint} onClick={() => presenter.editDay({ ...input, promotionPoint: !input.promotionPoint })}>{input.promotionPoint ? '★' : '☆'} Promotion point</button>
+  return <div className="journal-stack journal-day">
+    <JournalCard title="Daily journal" hint="optional, about 1 minute" leadingMetadata={<span className="journal-date-badge journal-mono">{formatJournalDate(input.date)}{input.date === todayDate() ? ' · Today' : ''}</span>} metadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position === undefined ? 'Choose position' : input.position?.title ?? 'Unassigned'}</span>} actions={<>
+      <button type="button" className="secondary journal-promotion-toggle" aria-pressed={input.promotionPoint} onClick={() => presenter.editDay({ ...input, promotionPoint: !input.promotionPoint })}><Icon name="star" className={input.promotionPoint ? 'journal-filled-star' : ''} /> Promotion point</button>
     </>}>
-      <div className="journal-grid journal-grid-two">
+      <details className="journal-context-controls"><summary>Change date or position</summary><div className="journal-grid journal-grid-two">
         <JournalField label="Choose date" type="date" value={input.date} onChange={value => { if (value) presenter.navigate('day', value); }} />
         <PositionPicker label="Position for this day" positions={timeline.positions} from={input.date} value={input.position} path="position" onChange={presenter.chooseDayPosition} />
       </div>
         <div className="journal-buttons journal-date-navigation"><button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, -1))}>Previous day</button>
 <button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, 1))}>Next day</button>
-<button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate())}>Today</button></div>
+<button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate())}>Today</button></div></details>
     </JournalCard>
-    <JournalHistory kind="day" before={input.date} refresh={presenter.refresh} onOpen={key => presenter.navigate('day', key)} />
-    <section className="journal-card" aria-label="Daily journal entry">
+    <JournalHistory kind="day" before={input.date} refresh={presenter.refresh} onOpen={openEntry} />
+    <form noValidate className="journal-card journal-day-form" aria-label="Daily journal entry" onSubmit={event => { event.preventDefault(); void presenter.save('day'); }}>
       <JournalField label="What did I get done today?" value={input.done} required rows={3} limit={8000}
         placeholder="Shipped a fix, unblocked a teammate, led a design review..." onChange={done => presenter.editDay({ ...input, done })} />
       <div className="journal-grid journal-grid-two">
@@ -90,28 +94,28 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
           const record = records.find(record => record.key === day.key);
           if (record) requestDelete(record);
         }}>Delete {input.date}</button>}
-          <button type="button" onClick={() => { void presenter.save('day'); }}><Icon name="save" /> {input.date === todayDate() ? 'Save today' : 'Save entry'}</button>
+          <button type="submit"><Icon name="save" /> {input.date === todayDate() ? 'Save today' : 'Save entry'}</button>
         </div>
       </div>
-    </section>
+    </form>
     <section className="journal-stack journal-section" aria-label="This week entries">
       <div className="journal-row"><div className="journal-buttons"><h2>This week</h2>
         {!loading && !error && <><span className="journal-pill">{weekdayCount} / 5 days logged</span><span className="journal-pill">{weekendCount} / 2 weekend days logged</span></>}
       </div><small className="journal-muted">Monday to Friday · Used to draft your weekly recap</small></div>
       {loading && <p role="status">Loading saved entries…</p>}
       {error && <p role="alert">{error} <button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-      {!loading && !error && days.slice(0, 5).map((date, index) => {
+      <div className="journal-day-list">{!loading && !error && days.slice(0, 5).map((date, index) => {
         const record = records.find(record => record.key === date);
         const saved = record?.input;
-        return <article className={'journal-day-row' + (date === input.date ? ' journal-selected' : '')} key={date}>
+        return <article className={'journal-day-row' + (date === input.date ? ' journal-selected' : '')} aria-current={date === input.date ? 'true' : undefined} key={date}>
           <div className="journal-prose"><div className="journal-buttons"><strong>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][index]}</strong><span className="journal-mono">{date}</span>
-            {date === todayDate() && <span className="journal-pill journal-success">Today</span>}{date === input.date && <span className="journal-pill">Selected</span>}
-            {saved && <span className="journal-pill">{saved.position?.title ?? 'Unassigned'}</span>}{saved?.promotionPoint && <span className="journal-pill">★ Promotion point</span>}
-          </div>{saved ? <><p>{saved.done}</p>{saved.proof && <p className="journal-muted">Proof: {saved.proof}</p>}{saved.blocker && <p className="journal-required">Blocker: {saved.blocker}</p>}</> : <p><em>Not written yet</em></p>}</div>
-          <div className="journal-buttons"><button id={'journal-write-' + date} type="button" className="secondary" onClick={() => presenter.navigate('day', date)}><Icon name="edit" size={16} /> {saved ? 'Edit' : 'Write'}</button>
-            {record && <button type="button" className="danger secondary" onClick={() => requestDelete(record)} aria-label={'Delete entry for ' + date}><Icon name="trash" size={16} /> Delete</button>}</div>
+            {date === todayDate() && <span className="journal-pill journal-success">Today</span>}
+            {saved && <span className="journal-pill">{saved.position?.title ?? 'Unassigned'}</span>}{saved?.promotionPoint && <span className="journal-pill journal-promotion-pill"><Icon name="star" size={14} className="journal-filled-star" />Promotion point</span>}
+          </div>{saved ? <><p>{saved.done}</p><div className="journal-entry-meta">{saved.proof && <span>Proof: {saved.proof}</span>}{saved.blocker && <span className="journal-blocker">Blocker: {saved.blocker}</span>}</div></> : <p><em>Not written yet</em></p>}</div>
+          <div className="journal-buttons journal-compact-actions"><button id={'journal-write-' + date} type="button" className="secondary" aria-label={(saved ? 'Edit' : 'Write') + ' entry for ' + date} onClick={() => openEntry(date)}><Icon name="edit" size={15} /> {saved ? 'Edit' : 'Write'}</button>
+            {record && <button type="button" className="danger secondary" onClick={() => requestDelete(record)} aria-label={'Delete entry for ' + date}><Icon name="trash" size={15} /> Delete</button>}</div>
         </article>;
-      })}
+      })}</div>
     </section>
     {deleting && <Confirmation title={'Delete entry for ' + deleting.key + '?'} confirmLabel="Delete entry" isBusy={presenter.isBusy}
       onCancel={() => {

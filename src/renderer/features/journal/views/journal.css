@@ -107,3 +107,68 @@
 
 .journal-manage-positions { max-width: 560px; font-size: var(--label-md); }
 .journal-card button[aria-pressed="true"]:not(.journal-chip):not(.journal-chip-filter) { background: color-mix(in srgb, var(--primary) 10%, var(--surface-container-lowest)); color: var(--primary); border-color: var(--primary); }
+
+/* Day/Week reference layout: local fonts/icons only; no CDN or simulated AI. */
+.journal-assistant-heading { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
+.journal-assistant-icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; flex:0 0 36px; border-radius:var(--radius); background:var(--info-container); color:var(--on-info-container); }
+.journal-page-header > .journal-mono { color:var(--on-surface-variant); }
+.journal-page-header .journal-success { font-size:var(--label-md); font-weight:600; }
+.journal-time-hint { display:inline-flex; align-items:center; gap:4px; }
+.journal-day .journal-time-hint { font-size:var(--body-sm); line-height:19px; }
+.journal-day .journal-date-badge { padding-block:2px; color:var(--on-surface-variant); }
+.journal-context-controls { font-size:var(--label-sm); color:var(--on-surface-variant); }
+.journal-context-controls > summary { cursor:pointer; width:fit-content; }
+.journal-context-controls[open] > summary { margin-bottom:12px; }
+.journal-context-controls .journal-date-navigation { margin-top:8px; }
+.journal-source-actions { border-top:1px solid var(--outline-variant); padding-top:4px; gap:12px; }
+.journal-filled-star { fill:currentColor; }
+.journal-card button.journal-promotion-toggle[aria-pressed='true'] { background:color-mix(in srgb,var(--primary) 10%,var(--surface-container-lowest)); color:var(--primary); border-color:var(--primary); }
+.journal-card button.journal-result-star[aria-pressed='true'] { background:var(--warning-container); color:var(--on-warning-container); border-color:var(--outline-variant); }
+.journal-optional { font-size:var(--label-sm); font-weight:400; color:var(--on-surface-variant); }
+.journal-day-form > .journal-row { padding-top:4px; }
+.journal-day-form > .journal-row > small { font-size:var(--label-sm); }
+.journal-day-form button[type='submit'] { padding:8px 16px; font-size:var(--label-lg); line-height:20px; }
+.journal-day-form .journal-field .journal-required[aria-hidden='true'] { color:var(--primary); }
+.journal-day-list { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.journal-day-row { gap:12px; }
+.journal-day-row.journal-selected { border-color:color-mix(in srgb,var(--primary) 50%,var(--surface-container-lowest)); }
+.journal-day-row > .journal-prose { display:flex; flex-direction:column; gap:4px; }
+.journal-day-row .journal-prose > p { margin:0; }
+.journal-day-row .journal-prose > .journal-buttons { gap:8px; }
+.journal-day-row .journal-prose > .journal-buttons > strong { font-size:var(--body-sm); font-weight:600; }
+.journal-day-row .journal-mono { color:var(--on-surface-variant); }
+.journal-promotion-pill { background:color-mix(in srgb,var(--primary) 10%,var(--surface-container-lowest)); color:var(--primary); }
+.journal-entry-meta { display:flex; flex-wrap:wrap; gap:4px 12px; padding-top:2px; font-size:var(--label-sm); line-height:15px; color:var(--on-surface-variant); }
+.journal-blocker { color:var(--error); }
+.journal-compact-actions { gap:4px !important; }
+.journal-page .journal-compact-actions button.secondary { gap:4px; padding:4px 8px; font-size:var(--label-sm); line-height:15px; }
+.journal-page .journal-compact-actions button.danger { color:var(--on-surface-variant); }
+.journal-page .journal-compact-actions button.danger:hover:not(:disabled) { color:var(--error); background:var(--error-container); }
+.journal-page button.journal-icon-button { padding:6px; }
+.journal-result-card h3.journal-accent { font:600 var(--label-lg)/20px var(--font-heading); }
+.journal-result-card .journal-grid-three > .journal-field:last-child input { font-family:var(--font-mono); font-size:var(--mono-sm); }
+.journal-evidence-context { border-top:1px solid var(--outline-variant); padding-top:12px; }
+.journal-history { gap:8px; }
+.journal-history-heading { gap:8px; }
+.journal-page .journal-history-toggle { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:8px; padding:0; border:0; background:transparent; color:var(--on-surface); text-align:left; }
+.journal-history-toggle strong { font-size:var(--body-sm); font-weight:600; }
+.journal-history-toggle .journal-mono { color:var(--on-surface-variant); }
+.journal-history-body { display:flex; flex-direction:column; gap:8px; }
+.journal-history-empty { margin:0; font-size:var(--body-sm); color:var(--on-surface-variant); font-style:italic; }
+.journal-history-preview { padding:12px; }
+.journal-history-preview .journal-prose { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+.journal-history-preview .journal-prose p { margin:0; }
+.journal-history-older-row { padding:8px 12px; border-radius:var(--radius); background:var(--surface-container-low); }
+.journal-page .journal-banner .journal-icon-button { padding:4px; border:0; }
+@media(min-width:640px) { .journal-day-row > .journal-compact-actions { flex-shrink:0; } }
+@media(forced-colors:active) { .journal-filled-star { fill:ButtonText; } .journal-promotion-pill { outline:1px solid Highlight; } }
+
+.journal-page .journal-compact-actions button.journal-icon-button { padding:6px; }
+.journal-page .journal-source-actions .journal-compact-actions button.secondary { padding:4px 12px; font-size:var(--label-md); line-height:16px; }
+.journal-result-card .journal-grid-three > .journal-field:last-child input { font-size:var(--body-sm); }
+.journal-history-preview .journal-history-day { display:block; }
+.journal-history-day > .journal-row { margin-bottom:6px; }
+.journal-history-day > .journal-row .journal-pill { margin-left:auto; }
+.journal-history-result { display:flex; gap:6px; align-items:flex-start; }
+.journal-history-result > .app-icon { flex-shrink:0; color:var(--warning); }
+.journal-history-excerpt { display:block; color:var(--on-surface-variant); font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

@@ -1,3 +1,4 @@
+import { restorePreRelationalJournal } from './helpers/preRelationalJournal';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -38,6 +39,7 @@ function tableExists(database: DatabaseSync, name: string): boolean {
 
 function seedLegacySlot(database: DatabaseSync): void {
   createLegacyBaseCvTable(database);
+  restorePreRelationalJournal(database);
   database.prepare('INSERT INTO base_cv VALUES(?,?,?)').run('default', legacyData, timestamp);
 }
 

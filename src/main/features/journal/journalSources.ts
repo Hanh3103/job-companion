@@ -12,7 +12,7 @@ export function journalSources(repository: JournalRepository, request: z.infer<t
   const to = request.kind === 'week' ? addJournalDays(request.monday, 6) : request.to;
   const kind = request.kind === 'week' ? 'day' : 'week';
   const lower = request.kind === 'review' ? journalMonday(from) : from;
-  const rows = repository.database.prepare('SELECT record_key FROM journal_records WHERE kind=? AND data IS NOT NULL AND record_key>=? AND record_key<=? ORDER BY record_key').all(kind, lower, to);
+  const rows = repository.database.prepare('SELECT DISTINCT record_key FROM journal_notes WHERE record_kind=? AND kind=? AND note_date>=? AND note_date<=? ORDER BY record_key').all(kind, request.kind === 'week' ? 'day' : 'result', lower, to);
   for (const row of rows) {
     const record = repository.get(kind, z.string().parse(row.record_key));
     if (!record?.input) continue;

@@ -16,6 +16,7 @@ import { JournalSourceSummary } from './JournalSourceSummary';
 export function JournalReview({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const input = presenter.review.input;
   const [filter, setFilter] = useState('all');
+  const [notesScope, setNotesScope] = useState('review-wide');
   const [showPositions, setShowPositions] = useState(false);
   const [editingPositionId, setEditingPositionId] = useState<string | null>(null);
   const [showLoad, setShowLoad] = useState(false);
@@ -27,6 +28,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => {
     setFilter('all');
+    setNotesScope('review-wide');
     setAdding(false);
     setDate('');
     setPosition(undefined);
@@ -36,7 +38,22 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   }, [presenter.reviewEpoch]);
   const validRange = isJournalDate(input.from) && isJournalDate(input.to) && input.from <= input.to;
   const positions = presenter.timeline.positions.filter(position => validRange && position.start <= input.to && (position.end === null || position.end >= input.from));
-  const capturedPositions = input.achievements.flatMap(item => item.position ? [item.position] : []);
+  const capturedPositions = [...input.achievements.flatMap(item => item.position ? [item.position] : []), ...(input.positionSections ?? []).flatMap(section => section.position ? [section.position] : [])];
+  const savedNotePositions = (input.positionSections ?? []).flatMap(section => section.position ? [section.position] : []);
+  const notePositions = [...positions, ...savedNotePositions.filter(position => !positions.some(item => item.id === position.id))].filter((position, index, values) => values.findIndex(item => item.id === position.id) === index);
+  const notesScopeIsAvailable = notesScope === 'review-wide' || notesScope === 'unassigned' || notePositions.some(position => position.id === notesScope);
+  useEffect(() => { if (!notesScopeIsAvailable) setNotesScope('review-wide'); }, [notesScopeIsAvailable]);
+  const scopedSection = input.positionSections?.find(section => (section.position?.id ?? 'unassigned') === notesScope);
+  const scopePath = 'positionSections.' + (scopedSection ? input.positionSections!.indexOf(scopedSection) : (input.positionSections?.length ?? 0));
+  const shownReflections = notesScope === 'review-wide' ? input.reflections : scopedSection?.reflections ?? { previousGoals: '', nextResponsibilities: '', feedback: '', improving: '', nextGoals: '' };
+  const shownTalking = notesScope === 'review-wide' ? input.talking : scopedSection?.talking ?? { open: '', evidence: '', ask: '', ifNotYet: '', close: '' };
+  function savePositionNotes(reflections: ReviewInput['reflections'], talking: ReviewInput['talking']): void {
+    const selected = notesScope === 'unassigned' ? null : scopedSection?.position ?? notePositions.find(position => position.id === notesScope);
+    if (selected === undefined) return;
+    const section = { position: selected === null ? null : { id: selected.id, title: selected.title }, reflections, talking };
+    const old = input.positionSections ?? [];
+    presenter.editReview({ ...input, positionSections: scopedSection ? old.map(item => item === scopedSection ? section : item) : [...old, section] });
+  }
   const knownFilter = filter === 'all' || filter === 'unassigned' || positions.some(position => position.id === filter) || capturedPositions.some(position => position.id === filter);
   const visible = input.achievements.filter(item => !isJournalDate(item.date) || item.position === undefined || (validRange && item.date >= input.from && item.date <= input.to
     && (filter === 'all' || (filter === 'unassigned' ? item.position === null : item.position?.id === filter))));
@@ -70,10 +87,12 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     setRemoving(null);
   }
   function setReflection(key: keyof ReviewInput['reflections'], value: string): void {
-    presenter.editReview({ ...input, reflections: { ...input.reflections, [key]: value } });
+    if (notesScope === 'review-wide') presenter.editReview({ ...input, reflections: { ...input.reflections, [key]: value } });
+    else savePositionNotes({ ...shownReflections, [key]: value }, shownTalking);
   }
   function setTalking(key: keyof ReviewInput['talking'], value: string): void {
-    presenter.editReview({ ...input, talking: { ...input.talking, [key]: value } });
+    if (notesScope === 'review-wide') presenter.editReview({ ...input, talking: { ...input.talking, [key]: value } });
+    else savePositionNotes(shownReflections, { ...shownTalking, [key]: value });
   }
   return <div className="journal-stack">
     <section className="journal-card journal-title-card journal-review-title" aria-label="Year-end summary header">
@@ -149,8 +168,14 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         </div>
       </article>)}
     </section>
-    <JournalCard title="Promotion readiness & reflections"><div className="journal-grid journal-grid-two">{reflectionFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={'reflections.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.reflections[key]} onChange={value => setReflection(key, value)} />)}</div></JournalCard>
-    <JournalCard title="Meeting talking points" hint="Structured script for your promotion conversation"><div className="journal-grid journal-grid-two">{talkingFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={'talking.' + key} rows={2} wide={index === 4} limit={8000} value={input.talking[key]} onChange={value => setTalking(key, value)} />)}</div></JournalCard>
+    <JournalCard title="Position notes" hint="Choose which position owns the reflections and talking points below. Existing review-wide notes stay separate and are never reassigned automatically.">
+      <label className="journal-manage-positions">Notes belong to<select value={notesScope} onChange={event => setNotesScope(event.target.value)}>
+        <option value="review-wide">Review-wide notes (not assigned)</option><option value="unassigned">Unassigned</option>
+        {notePositions.map(position => <option key={position.id} value={position.id}>{position.title}</option>)}
+      </select></label>
+    </JournalCard>
+    <JournalCard title="Promotion readiness & reflections"><div className="journal-grid journal-grid-two">{reflectionFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={notesScope === 'review-wide' ? 'reflections.' + key : scopePath + '.reflections.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={shownReflections[key]} onChange={value => setReflection(key, value)} />)}</div></JournalCard>
+    <JournalCard title="Meeting talking points" hint="Structured script for your promotion conversation"><div className="journal-grid journal-grid-two">{talkingFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={notesScope === 'review-wide' ? 'talking.' + key : scopePath + '.talking.' + key} rows={2} wide={index === 4} limit={8000} value={shownTalking[key]} onChange={value => setTalking(key, value)} />)}</div></JournalCard>
     <JournalHistory kind="review" excludeKey={presenter.review.key ?? ''} before={validRange ? input.from : ''} refresh={presenter.refresh} onOpen={() => undefined} />
       {showLoad && <ReviewPicker onCancel={() => setShowLoad(false)} onSelect={key => { setShowLoad(false); presenter.navigate('review', key); }} />}
     {removing && <Confirmation title="Remove achievement?" confirmLabel="Remove achievement" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal. Save summary to persist the change. Source records are not deleted.</p></Confirmation>}

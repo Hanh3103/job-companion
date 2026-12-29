@@ -18,7 +18,7 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
   const presenter = useJournalPresenter();
   const navigation = useRef(presenter.requestExit);
   navigation.current = presenter.requestExit;
-  const tabs: { key: JournalTab; label: string; icon: IconName }[] = [{ key: 'review', label: 'Year', icon: 'assessment' }, { key: 'week', label: 'Week', icon: 'calendar' }, { key: 'day', label: 'Day (optional)', icon: 'file' }];
+  const tabs: { key: JournalTab; label: string; icon: IconName }[] = [{ key: 'review', label: 'Year', icon: 'assessment' }, { key: 'week', label: 'Week', icon: 'calendar' }, { key: 'day', label: 'Day (optional)', icon: 'calendarToday' }];
   useEffect(() => {
     onRegisterNavigation(action => navigation.current(action));
     return () => onRegisterNavigation(null);
@@ -49,7 +49,7 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
         presenter.setTab(tabs[next].key);
         document.getElementById('journal-tab-' + tabs[next].key)?.focus();
       }}><Icon name={icon} />{label}{(key === 'day' ? isDirty(presenter.day) : key === 'week' ? isDirty(presenter.week) : isDirty(presenter.review)) && <span aria-label="unsaved changes"> *</span>}</button>)}</div>
-    {presenter.notice && <div className="journal-banner" role="status"><span className="journal-buttons"><Icon name="check" />{presenter.notice}</span><button type="button" className="secondary" onClick={() => presenter.setNotice('')}>Dismiss</button></div>}
+    {presenter.notice && <div className="journal-banner" role="status"><span className="journal-buttons"><Icon name="check" />{presenter.notice}</span><button type="button" className="secondary journal-icon-button" aria-label="Dismiss notification" onClick={() => presenter.setNotice('')}><Icon name="close" size={16} /></button></div>}
     {presenter.error && <div className="alert" role="alert" data-journal-error tabIndex={-1}>{presenter.error}{!presenter.isLoading && presenter.loadFailed && <button type="button" onClick={() => { void presenter.initialize(); }}>Retry loading</button>}</div>}
     {presenter.uncertain && <div className="journal-inset" role="status"><p>Navigation is paused until the pending write is reconciled. Your draft is retained.</p><button type="button" disabled={presenter.isBusy} onClick={() => { void presenter.reconcile(); }}>{presenter.uncertain?.label}</button></div>}
     {presenter.uncertain?.canCancel && <button type="button" className="secondary" onClick={presenter.cancelUncommitted}>Cancel uncommitted operation</button>}

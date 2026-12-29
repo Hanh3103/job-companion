@@ -1,3 +1,4 @@
+import { readJournalInput, syncJournalRecord } from './journalRelationalStore';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
@@ -31,15 +32,16 @@ export class JournalRepository {
     if (!raw) return null;
     const row = rowSchema.parse(raw);
     const metadata = { key: row.record_key, revision: row.revision, createdAt: row.created_at, updatedAt: row.updated_at };
-    if (kind === 'day') return { ...metadata, input: row.data === null ? null : dayInputSchema.parse(JSON.parse(row.data)) };
-    if (kind === 'week') return { ...metadata, input: row.data === null ? null : weekInputSchema.parse(JSON.parse(row.data)) };
-    return { ...metadata, input: row.data === null ? null : reviewInputSchema.parse(JSON.parse(row.data)) };
+    const input = row.data === null ? null : readJournalInput(this.database, kind, key);
+    if (kind === 'day') return { ...metadata, input: input === null ? null : dayInputSchema.parse(input) };
+    if (kind === 'week') return { ...metadata, input: input === null ? null : weekInputSchema.parse(input) };
+    return { ...metadata, input: input === null ? null : reviewInputSchema.parse(input) };
   }
 
   list(request: ListRequest): { records: SavedJournalRecord[]; hasMore: boolean } {
     const { kind, before, offset, purpose = 'saved', excludeKey = '', from = '', to = '' } = request;
-    const boundary = kind === 'review' ? "json_extract(data, '$.to')" : 'record_key';
-    const order = kind === 'review' && before ? "json_extract(data, '$.to') DESC, updated_at DESC, record_key ASC" : kind === 'review' ? 'updated_at DESC, record_key ASC' : 'record_key DESC';
+    const boundary = kind === 'review' ? "(SELECT period_end FROM journal_reviews WHERE id=record_key)" : 'record_key';
+    const order = kind === 'review' && before ? `${boundary} DESC, updated_at DESC, record_key ASC` : kind === 'review' ? 'updated_at DESC, record_key ASC' : 'record_key DESC';
     const weekdays = kind === 'day' && purpose === 'history' ? " AND strftime('%w',record_key) NOT IN ('0','6')" : '';
     const rows = this.database.prepare(
       `SELECT record_key FROM journal_records WHERE kind=? AND data IS NOT NULL AND record_key<>?
@@ -64,8 +66,8 @@ export class JournalRepository {
 
   positions(): PositionTimeline {
     const revision = z.number().int().parse(this.database.prepare('SELECT revision FROM journal_timeline WHERE id=1').get()?.revision);
-    const positions = this.database.prepare('SELECT data,created_at,updated_at FROM journal_positions').all()
-      .map(row => ({ ...positionSchema.parse(JSON.parse(z.string().parse(row.data))), createdAt: z.string().parse(row.created_at), updatedAt: z.string().parse(row.updated_at) }))
+    const positions = this.database.prepare('SELECT * FROM journal_positions WHERE is_historical=0 AND archived_at IS NULL').all()
+      .map(row => ({ ...positionSchema.parse({ id: row.id, title: row.title, start: row.start_date, end: row.end_date, targetRole: row.target_role }), createdAt: z.string().parse(row.created_at), updatedAt: z.string().parse(row.updated_at) }))
       .sort((first, second) => first.start.localeCompare(second.start) || first.id.localeCompare(second.id));
     return { revision, positions };
   }
@@ -76,10 +78,19 @@ export class JournalRepository {
       throw new JournalError('CONFLICT', 'The saved record changed. Your draft is retained. Compare the saved version before choosing which to keep.');
     }
     const now = this.now();
+    const parsed = input === null ? null : kind === 'day' ? dayInputSchema.parse(input) : kind === 'week' ? weekInputSchema.parse(input) : reviewInputSchema.parse(input);
+    this.database.exec('SAVEPOINT journal_record_write');
+    try {
     this.database.prepare(`
       INSERT INTO journal_records(kind, record_key, data, revision, created_at, updated_at) VALUES(?,?,?,?,?,?)
       ON CONFLICT(kind, record_key) DO UPDATE SET data=excluded.data, revision=excluded.revision, updated_at=excluded.updated_at
     `).run(kind, key, input === null ? null : JSON.stringify(input), expectedRevision + 1, previous?.createdAt ?? now, now);
+    syncJournalRecord(this.database, kind, key, parsed, { revision: expectedRevision + 1, createdAt: previous?.createdAt ?? now, updatedAt: now });
+    this.database.exec('RELEASE journal_record_write');
+    } catch (error) {
+      this.database.exec('ROLLBACK TO journal_record_write; RELEASE journal_record_write');
+      throw error;
+    }
     return { kind, key, revision: expectedRevision + 1 };
   }
 
