@@ -82,7 +82,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
             <span className={'journal-role-badge' + (!input.currentRole ? ' journal-muted' : '')}>{input.currentRole || 'Current role'}</span>
             <span className="journal-accent" aria-hidden="true">→</span>
             <span className={'journal-role-badge journal-accent' + (!input.targetRole ? ' journal-muted' : '')}>{input.targetRole || 'Role I am asking for'}</span>
-            <span className="journal-role-hint"><Icon name="shield" size={16} /> Managed in Review period and position</span>
+            <span className="journal-role-hint"><Icon name="shield" size={16} /> Managed in Review roles and positions</span>
           </div><small className="journal-muted">{presenter.review.key ? 'Editing saved summary' : 'New unsaved summary'} · {isDirty(presenter.review) ? 'Unsaved changes' : 'No unsaved changes'}</small>
         </div><div className="journal-buttons journal-header-actions">
           <button type="button" className="secondary" onClick={presenter.startReview}>New summary</button>
@@ -90,18 +90,16 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
           <button type="button" onClick={() => { void presenter.save('review'); }}><Icon name="save" /> Save summary</button>
         </div></div>
       </section>
-    <JournalCard title="Review period and position" hint="Custom review window (any start and end date). Each entry retains its saved position or explicit Unassigned attribution."
+    <JournalCard title="Review roles and positions" hint="Organize evidence by saved position. The summary period is shown in the page header."
       actions={<button type="button" className="secondary" disabled={showPositions || editingPositionId !== null} onClick={() => setShowPositions(true)}>+ New position</button>}>
       <div className="journal-grid journal-grid-three">
-        <JournalField label="From" type="date" required value={input.from} onChange={from => presenter.editReview({ ...input, from })} />
-        <JournalField label="To" type="date" required value={input.to} onChange={to => presenter.editReview({ ...input, to })} />
-        <label>Show<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All positions{validRange ? ' (' + input.from + ' – ' + input.to + ')' : ''}</option><option value="unassigned">Unassigned</option>
+        <label>Show<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All positions</option><option value="unassigned">Unassigned</option>
           {positions.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
           {capturedPositions.filter((position, index, values) => !positions.some(item => item.id === position.id) && values.findIndex(item => item.id === position.id) === index).map(position => <option key={position.id} value={position.id}>{position.title} (saved attribution)</option>)}
           {!knownFilter && <option value={filter}>Position outside current window</option>}
         </select></label>
       </div>
-      {!validRange && <p className="journal-required" role="alert">Enter valid From and To dates, with From on or before To. Existing achievements are retained.</p>}
+      {!validRange && <p className="journal-required" role="alert">This summary has an invalid saved period. Reload a saved summary or start a new summary. Existing achievements are retained.</p>}
       <div className="journal-grid journal-grid-two journal-review-roles">
           <JournalField label="Current role" limit={200} value={input.currentRole} placeholder="Current role" onChange={currentRole => presenter.editReview({ ...input, currentRole })} />
           <JournalField label="Role I am asking for" limit={200} value={input.targetRole} placeholder="Role I am asking for" onChange={targetRole => presenter.editReview({ ...input, targetRole })} />
@@ -133,7 +131,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         {addError && <p role="alert" className="journal-required">{addError}</p>}<div className="journal-buttons"><button type="button" className="secondary" onClick={() => setAdding(false)}>Cancel adding</button>
           <button type="button" onClick={() => finishAdd()}>Add achievement</button></div>
       </div>}
-      {!visible.length && <p className="journal-empty">{!validRange ? 'Enter a valid review window to show achievements.' : input.achievements.length ? 'No achievements match this review period or position filter. Adjust From/To dates or switch "Show".' : 'No achievements added yet. Click "+ Add achievement manually".'}</p>}
+      {!visible.length && <p className="journal-empty">{!validRange ? 'Enter a valid review window to show achievements.' : input.achievements.length ? 'No achievements match this summary period or position filter. Switch "Show" to All positions.' : 'No achievements added yet. Click "+ Add achievement manually".'}</p>}
       {input.achievements.map((item, index) => <article hidden={!visible.includes(item)} className="journal-card" key={item.draftKey}>
         <div className="journal-row"><div className="journal-buttons"><h3 className="journal-accent">Achievement {index + 1}</h3><span className="journal-pill journal-mono">Manual entry · {item.date}</span>
           <span className="journal-pill journal-success">{item.position?.title ?? 'Unassigned'}</span></div>
