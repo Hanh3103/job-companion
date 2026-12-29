@@ -25,6 +25,7 @@ Writes use a private temporary file, file synchronization, and replacement, then
 - Authored strict IPC schemas and a narrow preload API, with trusted main-frame checks before privileged operations.
 - Authored main-only adapter selection and request policy, direct no-proxy transport, loopback DNS address pinning, redirect rejection, bounded responses, cancellation, and hard request deadlines.
 - Authored staged settings UI, explicit per-request consent, empty replacement inputs, constant saved-key placeholders, active/not-ready state, safe reconciliation, and existing navigation/window-close guards.
+- Stabilized the viewport with a reserved scrollbar gutter so switching between the taller AI Models & Keys tab and the shorter General tab cannot shift the page header's right-aligned Save settings button.
 - Authored `tests/aiSettings.test.ts` and connected it to the existing test entry. Coverage includes schema and endpoint rejection, no automatic calls, ciphertext-reference snapshots, failed replacement preservation, session-token restart behavior, active credential removal, draft-test isolation, stale results, cancellation, deadline settlement, Demo isolation, and corrupt-file refusal. Protection and provider implementations in those tests are fictional injected doubles, not live cryptography or network evidence.
 
 ## Automated checks performed
@@ -33,7 +34,7 @@ Writes use a private temporary file, file synchronization, and replacement, then
 - `npm ci --ignore-scripts` — installed 62 packages from the lockfile.
 - `npm run security:audit` — reported 0 vulnerabilities.
 - `npm run typecheck` — passed.
-- `npm test` — 172 passed, 1 skipped, 0 failed.
+- `npm test` — 173 passed, 1 skipped, 0 failed; includes a regression check for the stable scrollbar gutter.
 - `npm run build` — passed; Vite reported a bundle-size warning above 500 kB, and the main bundle is 3.1 MB.
 
 ## Not executed

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { promises as fs } from 'node:fs';
+import { promises as fs, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { settingsProbeRequest, settingsSaveRequest, type AiConfiguration, type LocalConfiguration } from '../src/shared/contracts/aiSettings';
@@ -204,4 +204,9 @@ test('file settings round-trip ciphertext references and refuse corrupt replacem
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
+});
+
+test('the viewport reserves a stable scrollbar gutter between settings tabs', () => {
+  const styles = readFileSync('src/renderer/styles.css', 'utf8');
+  assert.match(styles, /html\s*\{\s*scrollbar-gutter:\s*stable;\s*\}/);
 });

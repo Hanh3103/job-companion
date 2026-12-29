@@ -3,6 +3,8 @@
 * { box-sizing: border-box; }
 :root { font-family: var(--font-body); font-size: var(--body-md); line-height: 1.5; color: var(--on-surface); background: var(--surface); color-scheme: light; }
 body { margin: 0; min-width: 320px; }
+/* Reserve scrollbar width so switching tabs of different heights cannot shift right-aligned controls. */
+html { scrollbar-gutter: stable; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; border: 1px solid transparent; border-radius: var(--radius); padding: 6px 14px; background: var(--primary); color: var(--on-primary); font-size: var(--body-sm); font-weight: 600; line-height: 20px; min-height: 34px; }
 button:hover:not(:disabled) { background: var(--primary-container); color: var(--on-primary-container); }
