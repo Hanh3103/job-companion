@@ -1,3 +1,4 @@
+import { registerJournalWindowGuard } from './features/journal/journalWindowGuard';
 import { registerJournalHandlers } from './features/journal/journalHandlers';
 import { AiSettingsService } from './features/ai/aiSettingsService';
 import { FileAiSettingsRepository } from './features/ai/aiSettingsStorage';
@@ -49,6 +50,7 @@ if (demoOptions.enabled) {
 let applicationWindow: BrowserWindow | null = null;
 let database: DatabaseSync | undefined;
 let removeHandlers: (() => void) | undefined;
+let journalWindowGuard: ReturnType<typeof registerJournalWindowGuard> | undefined;
 const rendererPath = path.join(__dirname, '../renderer/index.html');
 const rendererUrl = pathToFileURL(rendererPath).href;
 const isDevReloadEnabled = !app.isPackaged && process.argv.includes('--dev-reload');
@@ -133,6 +135,7 @@ async function initializeApplication(): Promise<void> {
     const removeAiSettings = registerAiSettingsHandlers(aiSettings, isTrustedSender);
     const removeJournal = registerJournalHandlers(database, isTrustedSender);
     removeHandlers = () => {
+      journalWindowGuard?.dispose();
       removeJournal();
       removeAiSettings();
       removePdfFiles();
@@ -148,13 +151,14 @@ async function initializeApplication(): Promise<void> {
     };
 
     applicationWindow = createApplicationWindow({ demoMode: Boolean(demoProfile) });
+    journalWindowGuard = registerJournalWindowGuard(applicationWindow, isTrustedSender);
     applicationWindow.on('closed', () => { applicationWindow = null; });
     await applicationWindow.loadFile(rendererPath);
 
     if (isDevReloadEnabled) {
       process.on('message', (message) => {
         if (message === 'reload' && applicationWindow && !applicationWindow.isDestroyed()) {
-          applicationWindow.webContents.reloadIgnoringCache();
+          journalWindowGuard?.requestReload();
         }
       });
     }

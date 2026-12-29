@@ -4,15 +4,15 @@ import {
   type JournalDay, type JournalWeek, type JournalReview, type JournalReceipt,
   type JournalResult, type PositionTimeline, type JournalKind,
 } from '../../../../shared/contracts/journal';
-import { todayDate, isJournalDate, journalMonday } from '../../../../shared/contracts/journalCalendar';
+import { todayDate, isJournalDate, journalMonday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
 import {
   editor, initialWeek, isDirty, newDay, newWeek, newReview, savedDay, savedWeek, savedReview,
-  serializeWeek, serializeReview, type JournalTab, type DayDraft, type WeekDraft, type ReviewDraft,
+  serializeWeek, serializeReview, suggestedPosition, type JournalTab, type DayDraft, type WeekDraft, type ReviewDraft,
 } from '../models/journalDrafts';
 import { journalClient } from '../journalClient';
 
-type Guard = { title: string; save: () => Promise<boolean>; discard: () => void; next: () => void };
-type Conflict = { kind: JournalTab; saved: JournalDay | JournalWeek | JournalReview | null };
+type Guard = { title: string; save: () => Promise<boolean>; discard: () => void; next: (choice?: 'save' | 'discard') => void };
+type Conflict = { kind: JournalTab; key?: string; saved: JournalDay | JournalWeek | JournalReview | null };
 
 function requireData<T>(result: JournalResult<T>): T {
   if (!result.ok) throw new Error(result.message);
@@ -29,20 +29,26 @@ export function useJournalPresenter() {
   const [isLoading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [positionDirty, setPositionDirty] = useState(false);
+  const [deletionHold, setDeletionHold] = useState<typeof day | null>(null);
+  const [validationTab, setValidationTab] = useState<JournalTab>('week');
   const [externalBusy, setExternalBusy] = useState(false);
   const lastReceipt = useRef<JournalReceipt | null>(null);
   const [isBusy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [guard, setGuard] = useState<Guard | null>(null);
   const [continuation, setContinuation] = useState<{ run: () => void } | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
-  const [uncertain, setUncertain] = useState<{ retry: () => Promise<boolean> } | null>(null);
+  const [uncertain, setUncertain] = useState<{ retry: () => Promise<boolean>; label: string; canCancel: boolean } | null>(null);
   const [refresh, setRefresh] = useState(0);
   const lock = useRef(false);
   const allowClose = useRef(false);
   const mounted = useRef(true);
   const leaveRef = useRef<(action: () => void) => void>(() => undefined);
+  const pendingWindowToken = useRef<string | null>(null);
+  const pickedDayPosition = useRef(false);
+  const pickedWeekPosition = useRef(false);
 
   useEffect(() => {
     if (!continuation || isBusy || externalBusy || uncertain) return;
@@ -53,6 +59,18 @@ export function useJournalPresenter() {
   const reloadTimeline = useCallback(async (): Promise<PositionTimeline> => {
     const result = requireData(await journalClient.positions());
     setTimeline(result);
+    setDay(value => {
+      if (value.revision || pickedDayPosition.current) return value;
+      const input = { ...value.input, position: suggestedPosition(result.positions, value.input.date) };
+      const baseline = { ...JSON.parse(value.baseline), position: input.position };
+      return { ...value, input, baseline: JSON.stringify(baseline) };
+    });
+    setWeek(value => {
+      if (value.revision || pickedWeekPosition.current) return value;
+      const input = { ...value.input, position: suggestedPosition(result.positions, value.input.monday, addJournalDays(value.input.monday, 6)) };
+      const baseline = { ...JSON.parse(value.baseline), position: input.position };
+      return { ...value, input, baseline: JSON.stringify(baseline) };
+    });
     return result;
   }, []);
 
@@ -96,17 +114,38 @@ export function useJournalPresenter() {
   }, [initialize]);
 
   useEffect(() => {
+    void journalClient.setWindowState({ active: true, dirty: Boolean(deletionHold) || positionDirty || isDirty(day) || isDirty(week) || isDirty(review), busy: isLoading || isBusy || externalBusy || Boolean(uncertain) });
+  }, [day, week, review, positionDirty, isLoading, isBusy, externalBusy, uncertain, deletionHold]);
+  useEffect(() => {
+    const remove = journalClient.onWindowAction(action => {
+      if (pendingWindowToken.current === action.token) return;
+      pendingWindowToken.current = action.token;
+      leaveRef.current(() => {
+        void journalClient.resolveWindowAction({ token: action.token, allow: true }).then(result => {
+          if (result.accepted) { allowClose.current = true; pendingWindowToken.current = null; }
+          else { pendingWindowToken.current = null; setError('The window action was not accepted. Try again after pending writes finish.'); }
+        }).catch(() => { pendingWindowToken.current = null; setError('Could not confirm the window action. Your journal remains open.'); });
+      });
+    });
     function beforeUnload(event: BeforeUnloadEvent): void {
-      if (allowClose.current) return;
-      if (lock.current || externalBusy || positionDirty || uncertain || isDirty(day) || isDirty(week) || isDirty(review)) {
+      if (allowClose.current) { allowClose.current = false; return; }
+      if (lock.current || externalBusy || positionDirty || deletionHold || uncertain || isDirty(day) || isDirty(week) || isDirty(review)) {
         event.preventDefault();
         event.returnValue = '';
-        if (!lock.current && !uncertain) leaveRef.current(() => { allowClose.current = true; window.close(); });
+        // Main already intercepts Close. An otherwise prevented unload is a reload request.
+        void journalClient.requestReload();
       }
     }
     window.addEventListener('beforeunload', beforeUnload);
-    return () => window.removeEventListener('beforeunload', beforeUnload);
-  }, [day, week, review, uncertain, positionDirty, externalBusy]);
+    return () => { remove(); window.removeEventListener('beforeunload', beforeUnload); };
+  }, [day, week, review, uncertain, positionDirty, externalBusy, deletionHold]);
+  useEffect(() => () => { void journalClient.setWindowState({ active: false, dirty: false, busy: false }); }, []);
+
+  function cancelWindowAction(): void {
+    const token = pendingWindowToken.current;
+    pendingWindowToken.current = null;
+    if (token) void journalClient.resolveWindowAction({ token, allow: false });
+  }
 
   async function adopt(receipt: JournalReceipt): Promise<boolean> {
     if (receipt.kind === 'positions') {
@@ -114,9 +153,9 @@ export function useJournalPresenter() {
       setRefresh(value => value + 1);
       return true;
     }
-    const record = requireData(await journalClient.get({ kind: receipt.kind, key: receipt.key }));
+    const record = receipt.record === undefined ? requireData(await journalClient.get({ kind: receipt.kind, key: receipt.key })) : receipt.record;
     if (!record || record.revision !== receipt.revision) {
-      setConflict({ kind: receipt.kind, saved: record });
+      setConflict({ kind: receipt.kind, key: receipt.key, saved: record });
       setError('The operation committed, but the saved version changed afterwards. Compare it with your held draft.');
       return false;
     }
@@ -127,43 +166,63 @@ export function useJournalPresenter() {
     return true;
   }
 
-  async function mutate(action: () => Promise<JournalResult<JournalReceipt>>, kind?: JournalTab): Promise<boolean> {
+  async function mutate(action: () => Promise<JournalResult<JournalReceipt>>, kind?: JournalTab, operationId?: string, targetKey?: string | null, afterCommit?: () => void): Promise<boolean> {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
     setError('');
     setNotice('');
-    let completed = false;
+    let committed: JournalReceipt | null = null;
+    async function reconcileOnly(): Promise<boolean> {
+      if (!operationId) { setError('No operation identity is available. Keep the held draft and reload saved records.'); return false; }
+      const state = requireData(await journalClient.operation({ operationId }));
+      if (state.status === 'absent') {
+        setError('No commit was recorded. Your held input is unchanged. Retry the write explicitly or cancel the pending operation.');
+        setUncertain({ retry: () => mutate(action, kind, operationId, targetKey, afterCommit), label: 'Retry uncommitted write', canCancel: true });
+        return false;
+      }
+      lastReceipt.current = state.receipt;
+      const adopted = await adopt(state.receipt);
+      setUncertain(null);
+      return adopted;
+    }
     try {
       const result = await action();
       if (!result.ok) {
         setError(result.message);
-        if (result.code === 'CONFLICT' && kind) {
-          const key = kind === 'day' ? day.key : kind === 'week' ? week.key : review.key;
-          const saved = key ? requireData(await journalClient.get({ kind, key })) : null;
-          setConflict({ kind, saved });
+        if (result.code === 'CONFLICT' && kind && targetKey) {
+          const comparison = await journalClient.get({ kind, key: targetKey }).catch(() => ({ ok: false as const, code: 'READ_FAILED' as const, message: 'Comparison read failed.' }));
+          if (comparison.ok) setConflict({ kind, key: targetKey, saved: comparison.data });
+          else setError(result.message + ' Could not read the comparison. Retry Save to request the comparison again; no overwrite was attempted.');
         }
-        if (result.code !== 'STORAGE') {
-          setUncertain(null);
-          return false;
-        }
+        if (result.code !== 'UNKNOWN' && result.code !== 'STORAGE') { setUncertain(null); return false; }
         throw new Error(result.message);
       }
-      lastReceipt.current = result.data;
-      const adopted = await adopt(result.data);
+      committed = result.data;
+      lastReceipt.current = committed;
+      const adopted = await adopt(committed);
       setUncertain(null);
       if (!adopted) return false;
+      afterCommit?.();
       setNotice('Saved locally.');
-      completed = true;
+      return true;
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'The operation outcome is uncertain. Reconcile before continuing.');
-      // Reuse the immutable request and operation ID. A receipt replay does not repeat a write.
-      setUncertain({ retry: () => mutate(action, kind) });
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-    return completed;
+      setError(failure instanceof Error ? failure.message : 'The outcome could not be confirmed. Reconcile before continuing.');
+      // A known commit needs only canonical rereads; an unknown outcome first uses the read-only receipt lookup.
+      const receipt = committed;
+      setUncertain({ label: 'Reconcile operation', canCancel: false, retry: async () => {
+        if (lock.current) return false;
+        lock.current = true;
+        setBusy(true);
+        try {
+          const adopted = receipt ? await adopt(receipt) : await reconcileOnly();
+          if (adopted) { setUncertain(null); setError(''); setNotice('Saved operation reconciled.'); afterCommit?.(); }
+          return adopted;
+        } catch { setError('Could not reconcile saved storage. Your held input is retained. Retry reconciliation.'); return false; }
+        finally { lock.current = false; setBusy(false); }
+      } });
+      return false;
+    } finally { lock.current = false; setBusy(false); }
   }
 
   async function save(kind: JournalTab): Promise<boolean> {
@@ -173,20 +232,30 @@ export function useJournalPresenter() {
         : reviewInputSchema.safeParse(serializeReview(review.input));
     if (!validation.success) {
       setError(validation.error.issues.map(issue => issue.message).join(' '));
-      document.querySelector<HTMLElement>('[data-journal-error]')?.focus();
+      setTab(kind);
+      setValidationTab(kind);
+      const errors: Record<string, string> = {};
+      for (const issue of validation.error.issues) errors[issue.path.join('.')] = issue.message;
+      setFieldErrors(errors);
+      requestAnimationFrame(() => {
+        const path = validation.error.issues[0]?.path.join('.');
+        const controls = document.querySelectorAll<HTMLElement>('#journal-panel-' + kind + ' [data-journal-path]');
+        const control = Array.from(controls).find(element => element.dataset.journalPath === path);
+        (control ?? document.querySelector<HTMLElement>('[data-journal-error]'))?.focus();
+      });
       return false;
     }
     const operationId = crypto.randomUUID();
     if (kind === 'day') {
       const request = { operationId, expectedRevision: day.revision, input: dayInputSchema.parse(day.input) };
-      return mutate(() => journalClient.saveDay(request), kind);
+      return mutate(() => journalClient.saveDay(request), kind, operationId, day.key);
     }
     if (kind === 'week') {
       const request = { operationId, expectedRevision: week.revision, input: weekInputSchema.parse(serializeWeek(week.input)) };
-      return mutate(() => journalClient.saveWeek(request), kind);
+      return mutate(() => journalClient.saveWeek(request), kind, operationId, week.key);
     }
     const request = { operationId, expectedRevision: review.revision, key: review.key, input: reviewInputSchema.parse(serializeReview(review.input)) };
-    return mutate(() => journalClient.saveReview(request), kind);
+    return mutate(() => journalClient.saveReview(request), kind, operationId, review.key);
   }
 
   function discard(kind: JournalTab): void {
@@ -195,7 +264,7 @@ export function useJournalPresenter() {
     if (kind === 'review') setReview(value => ({ ...value, input: JSON.parse(value.baseline) as ReviewDraft }));
   }
 
-  function protect(kind: JournalTab, next: () => void): void {
+  function protect(kind: JournalTab, next: (choice?: 'save' | 'discard') => void): void {
     if (lock.current || externalBusy || uncertain || isLoading) return;
     if (kind === 'review' && positionDirty) { setError('Save or cancel the new position form before changing the summary.'); return; }
     const value = kind === 'day' ? day : kind === 'week' ? week : review;
@@ -212,8 +281,8 @@ export function useJournalPresenter() {
     setError('');
     try {
       const record = requireData(await journalClient.get({ kind, key }));
-      if (kind === 'day') setDay(savedDay(record as JournalDay | null, key, timeline.positions));
-      if (kind === 'week') setWeek(savedWeek(record as JournalWeek | null, key, timeline.positions));
+      if (kind === 'day') { pickedDayPosition.current = false; setDay(savedDay(record as JournalDay | null, key, timeline.positions)); }
+      if (kind === 'week') { pickedWeekPosition.current = false; setWeek(savedWeek(record as JournalWeek | null, key, timeline.positions)); }
       if (kind === 'review') {
         if (!record?.input) throw new Error('That saved summary is no longer available.');
         setReview(savedReview(record as JournalReview));
@@ -221,6 +290,8 @@ export function useJournalPresenter() {
       }
       setTab(kind);
       setNotice('');
+      setFieldErrors({});
+      requestAnimationFrame(() => { if (kind === 'day') document.querySelector<HTMLElement>('[data-journal-path="done"]')?.focus(); });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not load the selected record. Your editor was retained.');
     } finally {
@@ -236,7 +307,8 @@ export function useJournalPresenter() {
 
   function requestExit(next: () => void): void {
     if (lock.current || externalBusy || uncertain || isLoading) return;
-    if (positionDirty) { setTab('review'); setError('Save or cancel the new position form before leaving the journal.'); return; }
+    if (deletionHold) { cancelWindowAction(); setTab('day'); setError('Finish or cancel the daily deletion confirmation before leaving. Your held draft is retained.'); return; }
+    if (positionDirty) { cancelWindowAction(); setTab('review'); setError('Save or cancel the new position form before leaving the journal.'); return; }
     const dirty: JournalTab[] = [];
     if (isDirty(day)) dirty.push('day');
     if (isDirty(week)) dirty.push('week');
@@ -254,15 +326,16 @@ export function useJournalPresenter() {
   async function resolveGuard(choice: 'save' | 'discard' | 'cancel'): Promise<void> {
     const pending = guard;
     if (!pending || lock.current) return;
-    if (choice === 'cancel') { setGuard(null); return; }
+    if (choice === 'cancel') { cancelWindowAction(); setGuard(null); return; }
     if (choice === 'save' && !await pending.save()) return;
     if (choice === 'discard') pending.discard();
     setGuard(null);
-    setContinuation({ run: pending.next });
+    setContinuation({ run: () => pending.next(choice) });
   }
 
   function keepHeldConflict(): void {
     if (!conflict || lock.current || uncertain) return;
+    if (conflict.key && conflict.kind === 'day' && conflict.key !== day.key) { setConflict(null); setRefresh(value => value + 1); return; }
     const saved = conflict.saved;
     if (conflict.kind === 'day') {
       const canonical = savedDay(saved as JournalDay | null, day.input.date, timeline.positions);
@@ -285,7 +358,8 @@ export function useJournalPresenter() {
 
   function useSavedConflict(): void {
     if (!conflict || lock.current || uncertain) return;
-    if (conflict.kind === 'day') setDay(savedDay(conflict.saved as JournalDay | null, day.input.date, timeline.positions));
+    if (conflict.kind === 'day' && (!conflict.key || conflict.key === day.key)) setDay(savedDay(conflict.saved as JournalDay | null, day.input.date, timeline.positions));
+    setRefresh(value => value + 1);
     if (conflict.kind === 'week') setWeek(savedWeek(conflict.saved as JournalWeek | null, week.input.monday, timeline.positions));
     if (conflict.kind === 'review' && conflict.saved) setReview(savedReview(conflict.saved as JournalReview));
     setConflict(null);
@@ -296,7 +370,8 @@ export function useJournalPresenter() {
   return {
     tab, setTab, timeline, day, week, review, reviewEpoch, setDay, setWeek, setReview,
     isLoading, loadFailed, isBusy: isBusy || externalBusy, isBlocked: isLoading || loadFailed || isBusy || externalBusy || Boolean(uncertain), error, notice, setError, setNotice,
-    setPositionDirty, setExternalBusy, lastReceipt,
+    setPositionDirty, setExternalBusy, lastReceipt, fieldErrors, validationTab, deletionHold, setDeletionHold,
+    cancelUncommitted: () => { if (uncertain?.canCancel) { setUncertain(null); setError('Pending write canceled. Held edits are retained.'); } },
     guard, resolveGuard, conflict, setConflict, useSavedConflict, keepHeldConflict, uncertain, refresh, mutate, save, navigate,
     reconcile: async () => {
       if (await uncertain?.retry()) {
@@ -307,9 +382,11 @@ export function useJournalPresenter() {
     },
     requestExit, protect, reloadTimeline, initialize,
     startReview: () => protect('review', () => { setReview(newReview()); setReviewEpoch(value => value + 1); setTab('review'); }),
-    editDay: (input: DayDraft) => setDay(value => ({ ...value, input })),
-    editWeek: (input: WeekDraft) => setWeek(value => ({ ...value, input })),
-    editReview: (input: ReviewDraft) => setReview(value => ({ ...value, input })),
+    chooseDayPosition: (position: DayDraft['position']) => { pickedDayPosition.current = true; setFieldErrors({}); setDay(value => ({ ...value, input: { ...value.input, position } })); },
+    chooseWeekPosition: (position: WeekDraft['position']) => { pickedWeekPosition.current = true; setFieldErrors({}); setWeek(value => ({ ...value, input: { ...value.input, position } })); },
+    editDay: (input: DayDraft) => { setFieldErrors({}); setDay(value => ({ ...value, input })); },
+    editWeek: (input: WeekDraft) => { setFieldErrors({}); setWeek(value => ({ ...value, input })); },
+    editReview: (input: ReviewDraft) => { setFieldErrors({}); setReview(value => ({ ...value, input })); },
   };
 }
 

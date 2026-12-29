@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import type { JournalDay as SavedDay } from '../../../../shared/contracts/journal';
 import { addJournalDays, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
@@ -15,11 +15,13 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [deleting, setDeleting] = useState<SavedDay | null>(null);
+  const heldBeforeDelete = useRef<typeof day | null>(null);
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setRecords([]);
     setError('');
-    void journalClient.list({ kind: 'day', before: addJournalDays(monday, 7), offset: 0 }).then(result => {
+    void journalClient.list({ kind: 'day', before: '', from: monday, to: addJournalDays(monday, 6), purpose: 'window', offset: 0 }).then(result => {
       if (!active) return;
       if (!result.ok) { setError(result.message); return; }
       setRecords((result.data.records as SavedDay[]).filter(record => record.key >= monday));
@@ -30,29 +32,38 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
   const days = Array.from({ length: 7 }, (_, index) => addJournalDays(monday, index));
   const weekdayCount = records.filter(record => days.slice(0, 5).includes(record.key)).length;
   const weekendCount = records.filter(record => days.slice(5).includes(record.key)).length;
+  function restoreHeldDraft(): void {
+    if (heldBeforeDelete.current) presenter.setDay(heldBeforeDelete.current);
+    heldBeforeDelete.current = null;
+    presenter.setDeletionHold(null);
+  }
   async function loadDeleteTarget(date: string): Promise<void> {
     presenter.setExternalBusy(true);
     try {
       const result = await journalClient.get({ kind: 'day', key: date });
-      if (!result.ok) { presenter.setError(result.message); return; }
+      if (!result.ok) { restoreHeldDraft(); presenter.setError(result.message); return; }
       const canonical = result.data as SavedDay | null;
-      if (!canonical?.input) { presenter.setError('That entry is no longer saved. Refresh the journal before deleting.'); return; }
+      if (!canonical?.input) { restoreHeldDraft(); presenter.setError('That entry is no longer saved. Refresh the journal before deleting.'); return; }
       setDeleting(canonical);
-    } catch { presenter.setError('Could not read the entry to confirm deletion. No deletion was requested.'); }
+    } catch { restoreHeldDraft(); presenter.setError('Could not read the entry to confirm deletion. No deletion was requested.'); }
     finally { presenter.setExternalBusy(false); }
   }
   function requestDelete(record: SavedDay): void {
-    if (record.key === day.key) presenter.protect('day', () => { void loadDeleteTarget(record.key); });
+    if (record.key === day.key) presenter.protect('day', choice => {
+      if (choice === 'discard') { heldBeforeDelete.current = day; presenter.setDeletionHold(day); }
+      void loadDeleteTarget(record.key);
+    });
     else void loadDeleteTarget(record.key);
   }
   async function confirmDelete(): Promise<void> {
     if (!deleting) return;
     const request = { operationId: crypto.randomUUID(), date: deleting.key, expectedRevision: deleting.revision };
-    const saved = await presenter.mutate(() => journalClient.deleteDay(request));
-    setDeleting(null);
-    if (saved) {
-      document.getElementById('journal-write-' + request.date)?.focus();
-    }
+    await presenter.mutate(() => journalClient.deleteDay(request), undefined, request.operationId, request.date, () => {
+      heldBeforeDelete.current = null;
+      presenter.setDeletionHold(null);
+      setDeleting(null);
+      requestAnimationFrame(() => document.getElementById('journal-write-' + request.date)?.focus());
+    });
   }
   return <div className="journal-stack">
     <JournalCard title="Daily journal" hint="optional, about 1 minute" actions={<>
@@ -63,7 +74,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
     </>}>
       <div className="journal-grid journal-grid-two">
         <JournalField label="Choose date" type="date" value={input.date} onChange={value => { if (value) presenter.navigate('day', value); }} />
-        <PositionPicker label="Position for this day" positions={timeline.positions} from={input.date} value={input.position} onChange={position => presenter.editDay({ ...input, position })} />
+        <PositionPicker label="Position for this day" positions={timeline.positions} from={input.date} value={input.position} path="position" onChange={presenter.chooseDayPosition} />
       </div>
       <span className="journal-mono">{input.date}{input.date === todayDate() ? ' · Today' : ''}</span>
     </JournalCard>
@@ -104,7 +115,17 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
       })}
     </section>
     {deleting && <Confirmation title={'Delete entry for ' + deleting.key + '?'} confirmLabel="Delete entry" isBusy={presenter.isBusy}
-      onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }}>
+      onCancel={() => {
+        if (presenter.uncertain && !presenter.uncertain.canCancel) return;
+        if (presenter.uncertain?.canCancel) presenter.cancelUncommitted();
+        if (heldBeforeDelete.current) presenter.setDay(heldBeforeDelete.current);
+        heldBeforeDelete.current = null;
+        presenter.setDeletionHold(null);
+        setDeleting(null);
+      }} onConfirm={() => { if (!presenter.uncertain) void confirmDelete(); }}>
+      {presenter.error && <p role="alert">{presenter.error}</p>}
+      {presenter.uncertain ? <button type="button" disabled={presenter.isBusy} onClick={() => { void presenter.reconcile(); }}>{presenter.uncertain.label}</button>
+        : <button type="button" className="secondary" disabled={presenter.isBusy} onClick={() => { void loadDeleteTarget(deleting.key); }}>Refresh entry for confirmation</button>}
       <div className="journal-prose"><p>{deleting.input?.done}</p>
         <p>Position: {deleting.input?.position?.title ?? 'Unassigned'}</p>
         <p>{deleting.input?.promotionPoint ? '★ Promotion point' : '☆ Not starred'}</p>

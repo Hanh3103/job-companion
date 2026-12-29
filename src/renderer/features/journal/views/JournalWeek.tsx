@@ -2,9 +2,10 @@ import { useState, type JSX } from 'react';
 import { weekNoteFields } from '../../../../shared/contracts/journal';
 import { addJournalDays, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
-import type { ResultDraft } from '../models/journalDrafts';
+import { suggestedPosition, type ResultDraft } from '../models/journalDrafts';
 import { Confirmation, JournalCard, JournalField, JournalHistory, PositionPicker } from './JournalControls';
 import { Icon } from '../../../components/ui/Icon';
+import { JournalSourceSummary } from './JournalSourceSummary';
 
 export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const input = presenter.week.input;
@@ -28,12 +29,12 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
       <button type="button" onClick={() => { void presenter.save('week'); }}><Icon name="save" /> Save week</button>
     </>}>
       <div className="journal-grid journal-grid-two"><JournalField label="Choose week (normalized to Monday)" type="date" value={input.monday} onChange={value => { if (value) presenter.navigate('week', value); }} />
-        <PositionPicker label="Position for this week" positions={presenter.timeline.positions} from={input.monday} to={addJournalDays(input.monday, 6)} value={input.position} onChange={position => presenter.editWeek({ ...input, position })} /></div>
+        <PositionPicker label="Position for this week" positions={presenter.timeline.positions} from={input.monday} to={addJournalDays(input.monday, 6)} value={input.position} path="position" onChange={presenter.chooseWeekPosition} /></div>
       <span className="journal-mono">{input.monday} – {addJournalDays(input.monday, 6)}</span>
     </JournalCard>
     <JournalHistory kind="week" before={input.monday} immediate={addJournalDays(input.monday, -7)} refresh={presenter.refresh} onOpen={key => presenter.navigate('week', key)} />
     <JournalCard title="Draft week from daily entries" hint="Summarize your daily notes into top results and promotion-ready proof.">
-      <p className="journal-inset">AI journal drafting is not available. You can write and save your recap manually. No journal content is sent to a provider.</p>
+      <JournalSourceSummary kind="week" from={input.monday} to={addJournalDays(input.monday, 6)} refresh={presenter.refresh} />
       <div className="journal-buttons"><button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate() >= input.monday && todayDate() <= addJournalDays(input.monday, 6) ? todayDate() : input.monday)}>Open journal (optional)</button></div>
     </JournalCard>
     <section className="journal-stack" aria-label="Top results">
@@ -48,17 +49,17 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
             if (result.action || result.impact || result.proof) setRemoving(result.draftKey); else remove(result.draftKey);
           }}><Icon name="trash" size={16} /></button></div></div>
         <div className="journal-grid journal-grid-three">
-          <JournalField label="What I did" value={result.action} required placeholder="Action or project delivered..." autoFocus={result.id === null && index === input.results.length - 1} onChange={action => updateResult(result.draftKey, { action })} />
-          <JournalField label="What changed" value={result.impact} placeholder="Measurable outcome or impact..." onChange={impact => updateResult(result.draftKey, { impact })} />
-          <JournalField label="Proof" value={result.proof} placeholder="PR link, metric, or doc..." onChange={proof => updateResult(result.draftKey, { proof })} />
+          <JournalField path={'results.' + index + '.action'} label="What I did" value={result.action} required placeholder="Action or project delivered..." autoFocus={result.id === null && index === input.results.length - 1} onChange={action => updateResult(result.draftKey, { action })} />
+          <JournalField path={'results.' + index + '.impact'} label="What changed" value={result.impact} placeholder="Measurable outcome or impact..." onChange={impact => updateResult(result.draftKey, { impact })} />
+          <JournalField path={'results.' + index + '.proof'} label="Proof" value={result.proof} placeholder="PR link, metric, or doc..." onChange={proof => updateResult(result.draftKey, { proof })} />
         </div>
-        <div className="journal-grid journal-grid-two"><JournalField label="Evidence date" type="date" required value={result.date} onChange={date => updateResult(result.draftKey, { date, position: undefined })} />
-          <PositionPicker label="Position" positions={presenter.timeline.positions} from={result.date} value={result.position} onChange={position => updateResult(result.draftKey, { position })} /></div>
+        <div className="journal-grid journal-grid-two"><JournalField path={'results.' + index + '.date'} label="Evidence date" type="date" required value={result.date} onChange={date => updateResult(result.draftKey, { date, position: suggestedPosition(presenter.timeline.positions, date) })} />
+          <PositionPicker path={'results.' + index + '.position'} label="Position" positions={presenter.timeline.positions} from={result.date} value={result.position} onChange={position => updateResult(result.draftKey, { position })} /></div>
         <small className="journal-muted">Evidence must be dated {input.monday} – {addJournalDays(input.monday, 6)}. Manual entry.</small>
       </article>)}
     </section>
     <JournalCard title="Weekly notes & growth"><div className="journal-grid journal-grid-two">{weekNoteFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder}
-      rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.notes[key]} onChange={value => presenter.editWeek({ ...input, notes: { ...input.notes, [key]: value } })} />)}</div></JournalCard>
+      path={'notes.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.notes[key]} onChange={value => presenter.editWeek({ ...input, notes: { ...input.notes, [key]: value } })} />)}</div></JournalCard>
     {removing && <Confirmation title="Remove result?" confirmLabel="Remove result" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal from the recap. Save week to persist the change. Daily entries are not deleted.</p></Confirmation>}
   </div>;
 }

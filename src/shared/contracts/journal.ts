@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { addJournalDays, isJournalDate, journalMonday } from './journalCalendar';
+import { addJournalDays, isCivilDate, isJournalDate, journalMonday } from './journalCalendar';
 
 const boundedText = (limit: number) => z.string().refine(value => Array.from(value).length <= limit, 'Text exceeds the displayed character limit.');
 export const journalTitle = boundedText(200);
 export const journalEvidence = boundedText(1000);
 export const journalNote = boundedText(8000);
 export const journalDate = z.string().refine(isJournalDate, 'Enter a valid calendar date.');
+const civilDate = z.string().refine(isCivilDate, 'Enter a valid calendar bound.');
 const uuid = z.string().uuid();
 const revision = z.number().int().nonnegative();
 export const assignmentSchema = z.object({ id: uuid, title: journalTitle }).strict().nullable();
@@ -104,11 +105,17 @@ export type JournalRecord<T> = { key: string; revision: number; createdAt: strin
 export type JournalDay = JournalRecord<DayInput>;
 export type JournalWeek = JournalRecord<WeekInput>;
 export type JournalReview = JournalRecord<ReviewInput>;
-export type JournalPosition = PositionInput & { id: string; end: string | null };
+export type JournalPosition = PositionInput & { id: string; end: string | null; createdAt: string; updatedAt: string };
 export type PositionTimeline = { revision: number; positions: JournalPosition[] };
-export type JournalResult<T> = { ok: true; data: T } | { ok: false; code: 'VALIDATION' | 'STORAGE' | 'CONFLICT' | 'NOT_FOUND' | 'DENIED'; message: string };
+export type JournalResult<T> = { ok: true; data: T } | { ok: false; code: 'VALIDATION' | 'STORAGE' | 'READ_FAILED' | 'EXPORT_FAILED' | 'ROLLED_BACK' | 'UNKNOWN' | 'CONFLICT' | 'NOT_FOUND' | 'DENIED'; message: string };
 export const recordRequestSchema = z.object({ kind: z.enum(['day', 'week', 'review']), key: z.string().max(100) }).strict();
-export const listRequestSchema = z.object({ kind: z.enum(['day', 'week', 'review']), before: z.string().max(100), offset: z.number().int().min(0).max(1000000) }).strict();
+export const listRequestSchema = z.object({
+  kind: z.enum(['day', 'week', 'review']), before: z.union([z.literal(''), civilDate]),
+  offset: z.number().int().min(0).max(1000000),
+  purpose: z.enum(['saved', 'history', 'window']).optional(),
+  excludeKey: z.union([z.literal(''), uuid]).optional(),
+  from: civilDate.optional(), to: civilDate.optional(),
+}).strict().refine(value => value.purpose !== 'window' || Boolean(value.from && value.to && value.from <= value.to), 'Choose a valid window.');
 export type RecordRequest = z.infer<typeof recordRequestSchema>;
 export type ListRequest = z.infer<typeof listRequestSchema>;
 const mutation = { operationId: uuid, expectedRevision: revision };
@@ -118,12 +125,30 @@ export const saveReviewSchema = z.object({ ...mutation, key: uuid.nullable(), in
 export const deleteDaySchema = z.object({ ...mutation, date: journalDate }).strict();
 export const positionPreviewSchema = z.object({ input: positionInputSchema, closeId: uuid.nullable(), expectedRevision: revision }).strict();
 export const positionConfirmSchema = z.object({ token: uuid, operationId: uuid }).strict();
-export type PositionPlan = { token: string; revision: number; input: PositionInput; close: { id: string; title: string; end: string } | null; overlaps: JournalPosition[] };
-export type JournalReceipt = { kind: JournalKind | 'positions'; key: string; revision: number };
+export type PositionPlan = { token: string; revision: number; input: PositionInput; close: { id: string; title: string; start: string; end: string } | null; overlaps: JournalPosition[] };
+export type SavedJournalRecord = JournalDay | JournalWeek | JournalReview;
+export type JournalReceipt = { kind: JournalKind | 'positions'; key: string; revision: number; record?: SavedJournalRecord | null; timeline?: PositionTimeline };
+export const operationRequestSchema = z.object({ operationId: uuid }).strict();
+export type OperationState = { status: 'absent' } | { status: 'committed'; receipt: JournalReceipt };
+export const sourceRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('week'), monday: civilDate }).strict(),
+  z.object({ kind: z.literal('review'), from: journalDate, to: journalDate, filter: z.union([z.literal('all'), z.literal('unassigned'), uuid]) }).strict(),
+]);
+export type JournalSources = { records: number; items: number; weekdays: number; weekends: number; inventoryTruncated: boolean; revisions: { kind: JournalKind; key: string; revision: number; itemId: string | null; date: string; position: JournalAssignment }[] };
+export const journalWindowActionSchema = z.object({ token: uuid, kind: z.enum(['close', 'reload']) }).strict();
+export type JournalWindowAction = z.infer<typeof journalWindowActionSchema>;
+export const journalWindowStateSchema = z.object({ active: z.boolean(), dirty: z.boolean(), busy: z.boolean() }).strict();
+export const journalWindowResolutionSchema = z.object({ token: uuid, allow: z.boolean() }).strict();
 export const exportPreviewSchema = z.object({ key: uuid, expectedRevision: revision, filter: z.union([z.literal('all'), z.literal('unassigned'), uuid]) }).strict();
 export const exportConfirmSchema = z.object({ token: uuid }).strict();
 export type ExportPreview = { token: string; review: JournalReview; filter: string; filterLabel: string; included: ReviewInput['achievements']; excluded: number };
 export interface JournalApi {
+  operation(request: z.infer<typeof operationRequestSchema>): Promise<JournalResult<OperationState>>;
+  sources(request: z.infer<typeof sourceRequestSchema>): Promise<JournalResult<JournalSources>>;
+  setWindowState(request: z.infer<typeof journalWindowStateSchema>): Promise<void>;
+  resolveWindowAction(request: z.infer<typeof journalWindowResolutionSchema>): Promise<{ accepted: boolean }>;
+  requestReload(): Promise<void>;
+  onWindowAction(listener: (action: JournalWindowAction) => void): () => void;
   get(request: RecordRequest): Promise<JournalResult<JournalDay | JournalWeek | JournalReview | null>>;
   list(request: ListRequest): Promise<JournalResult<{ records: (JournalDay | JournalWeek | JournalReview)[]; hasMore: boolean }>>;
   saveDay(request: z.infer<typeof saveDaySchema>): Promise<JournalResult<JournalReceipt>>;
@@ -134,9 +159,10 @@ export interface JournalApi {
   previewPosition(request: z.infer<typeof positionPreviewSchema>): Promise<JournalResult<PositionPlan>>;
   confirmPosition(request: z.infer<typeof positionConfirmSchema>): Promise<JournalResult<JournalReceipt>>;
   previewPdf(request: z.infer<typeof exportPreviewSchema>): Promise<JournalResult<ExportPreview>>;
-  exportPdf(request: z.infer<typeof exportConfirmSchema>): Promise<JournalResult<{ canceled: boolean }>>;
+  exportPdf(request: z.infer<typeof exportConfirmSchema>): Promise<JournalResult<{ canceled: boolean; cleanupWarning?: string }>>;
 }
 export const journalChannels = {
+  operation: 'journal:operation', sources: 'journal:sources', windowState: 'journal:window-state', windowAction: 'journal:window-action', resolveWindow: 'journal:resolve-window', requestReload: 'journal:request-reload',
   get: 'journal:get', list: 'journal:list', saveDay: 'journal:save-day', saveWeek: 'journal:save-week',
   saveReview: 'journal:save-review', deleteDay: 'journal:delete-day', positions: 'journal:positions',
   previewPosition: 'journal:preview-position', confirmPosition: 'journal:confirm-position',

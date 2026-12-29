@@ -88,3 +88,4 @@ import './libraryPdfFiles.test';
 import './resumeDuplicates.test';
 
 import './aiSettings.test';
+import './journal.test';

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { emptyApplication, getApplicationInput } from '../src/shared/contracts/application';
-import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
 import { SqliteApplicationRepository } from '../src/main/features/applications/sqliteApplicationRepository';
 import { ApplicationService } from '../src/main/features/applications/applicationService';
 
@@ -41,7 +41,7 @@ test('existing version-one records remain readable and writable without changing
     const updated = service.update(id, { ...input, status: 'Resume' });
     assert.equal(updated.createdAt, createdAt);
     assert.deepEqual(repository.findById(id), updated);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 8);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
 
     const row = database.prepare('SELECT data FROM applications WHERE id=?').get(id);
     assert.equal(typeof row?.data, 'string');

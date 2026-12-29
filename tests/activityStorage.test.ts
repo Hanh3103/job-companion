@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { emptyApplication } from '../src/shared/contracts/application';
 import { getEntryInput, getInterviewInput, type InterviewInput } from '../src/shared/contracts/activity';
-import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
 import { SqliteApplicationRepository } from '../src/main/features/applications/sqliteApplicationRepository';
 import { ApplicationService } from '../src/main/features/applications/applicationService';
 import { SqliteActivityRepository } from '../src/main/features/activity/sqliteActivityRepository';
@@ -36,9 +36,9 @@ function rejectEvents(database: DatabaseSync): void {
   database.exec("CREATE TRIGGER reject_events BEFORE INSERT ON application_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
 }
 
-test('fresh databases have version four and enabled foreign keys', () => {
+test('fresh databases have the current version and enabled foreign keys', () => {
   withDatabase((database) => {
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 8);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
     assert.equal(database.prepare('PRAGMA foreign_keys').get()?.foreign_keys, 1);
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
   });
@@ -60,7 +60,7 @@ test('version-one upgrade preserves exact application data and creates no invent
       id, data: JSON.stringify(input), created_at: 'original-created', updated_at: 'original-updated',
     });
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM application_events').get()?.count, 0);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 8);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
     database.close();
     database = undefined;
     database = openDatabase(filename);

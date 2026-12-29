@@ -1,5 +1,5 @@
 import { demoRendererFlag } from '../shared/contracts/demoMode';
-import { BrowserWindow, dialog } from 'electron';
+import { BrowserWindow } from 'electron';
 import path from 'node:path';
 
 interface WindowOptions {
@@ -31,20 +31,7 @@ export function createApplicationWindow({ demoMode = false }: WindowOptions = {}
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
-  window.webContents.on('will-prevent-unload', (event) => {
-    const response = dialog.showMessageBoxSync(window, {
-      type: 'warning',
-      buttons: ['Keep editing', 'Discard and close'],
-      defaultId: 0,
-      cancelId: 0,
-      title: 'Unsaved changes',
-      message: 'Close this application?',
-      detail: 'Unsaved edits will be discarded. Avoid closing while a save is in progress.',
-    });
 
-    // Electron uses preventDefault here to allow a previously prevented unload.
-    if (response === 1) event.preventDefault();
-  });
 
   return window;
 }

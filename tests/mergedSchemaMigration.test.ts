@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
+import { openDatabase, currentDatabaseVersion } from '../src/main/infrastructure/database/openDatabase';
 
 const applicationId = '11111111-1111-4111-8111-111111111111';
 const masterId = '22222222-2222-4222-8222-222222222222';
@@ -13,6 +13,7 @@ const pdf = Buffer.from('%PDF-1.7\nFictional migration fixture');
 const libraryTables = ['master_resumes', 'master_resume_files', 'application_master_resumes'];
 const interviewTables = ['interview_progress', 'interview_prep_notes', 'personal_questions', 'practice_answers'];
 const dropLibrary = 'DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; ALTER TABLE resume_files DROP COLUMN version;';
+const dropJournal = 'DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records;';
 const dropInterview = 'DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions;';
 
 function fixture(run: (database: DatabaseSync, filename: string) => void): void {
@@ -60,9 +61,9 @@ function seed(database: DatabaseSync): void {
   );
 }
 
-test('new databases contain both feature schemas at version eight', () => {
+test('new databases contain both feature schemas at the current version', () => {
   fixture(database => {
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 8);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
     for (const table of [...libraryTables, ...interviewTables]) {
       assert.equal(database.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count, 0);
     }
@@ -75,7 +76,7 @@ for (const lineage of ['library', 'interview', 'both'] as const) {
       seed(database);
       if (lineage === 'library') database.exec(dropInterview);
       if (lineage === 'interview') database.exec(dropLibrary);
-      database.exec('PRAGMA user_version=7');
+      database.exec(dropJournal + 'PRAGMA user_version=7');
       const commonBefore = snapshot(database, ['applications', 'base_cv']);
       const filesBefore = database.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all();
       const libraryBefore = lineage === 'interview' ? undefined : snapshot(database, libraryTables);
@@ -83,7 +84,7 @@ for (const lineage of ['library', 'interview', 'both'] as const) {
       const versionsBefore = lineage === 'interview' ? undefined : database.prepare('SELECT id,version FROM resume_files ORDER BY id').all();
       const migrated = openDatabase(filename);
       try {
-        assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, 8);
+        assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
         assert.deepEqual(snapshot(migrated, ['applications', 'base_cv']), commonBefore);
         assert.deepEqual(migrated.prepare('SELECT id,application_id,name,size,content,updated_at FROM resume_files ORDER BY id').all(), filesBefore);
         if (libraryBefore) assert.deepEqual(snapshot(migrated, libraryTables), libraryBefore);
@@ -145,10 +146,10 @@ test('an incomplete library schema is rejected without advancing version seven',
 test('future schema versions remain rejected without changing saved data', () => {
   fixture((database, filename) => {
     seed(database);
-    database.exec('PRAGMA user_version=9');
+    database.exec('PRAGMA user_version=' + (currentDatabaseVersion + 1));
     const before = snapshot(database, ['applications', ...libraryTables, ...interviewTables]);
     assert.throws(() => openDatabase(filename), /Unsupported database version/);
-    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, 9);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion + 1);
     assert.deepEqual(snapshot(database, ['applications', ...libraryTables, ...interviewTables]), before);
   });
 });

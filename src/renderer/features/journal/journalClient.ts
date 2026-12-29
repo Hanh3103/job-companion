@@ -1,6 +1,12 @@
 import type { JournalApi } from '../../../shared/contracts/journal';
 
 export const journalClient: JournalApi = {
+  setWindowState: request => window.journal.setWindowState(request),
+  resolveWindowAction: request => window.journal.resolveWindowAction(request),
+  requestReload: () => window.journal.requestReload(),
+  onWindowAction: listener => window.journal.onWindowAction(listener),
+    operation: request => window.journal.operation(request),
+    sources: request => window.journal.sources(request),
   get: request => window.journal.get(request),
   list: request => window.journal.list(request),
   saveDay: request => window.journal.saveDay(request),

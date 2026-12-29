@@ -13,6 +13,10 @@ export class JournalService {
   private readonly plans = new Map<string, { plan: PositionPlan; expires: number }>();
   constructor(readonly repository: JournalRepository) {}
 
+  private assertRevision(actual: number, expected: number): void {
+    if (actual !== expected) throw new JournalError('CONFLICT', 'The saved record changed. Compare it with the held draft before continuing.');
+  }
+
   private validateAssignment(position: JournalAssignment, date: string, previous?: { position: JournalAssignment; date: string }): JournalAssignment {
     if (previous && date === previous.date && JSON.stringify(position) === JSON.stringify(previous.position)) return position;
     if (position === null) return null;
@@ -25,7 +29,9 @@ export class JournalService {
 
   saveDay(request: z.infer<typeof saveDaySchema>) {
     return this.repository.mutate(request.operationId, request, () => {
-      const previous = this.repository.get('day', request.input.date)?.input as DayInput | null | undefined;
+      const saved = this.repository.get('day', request.input.date);
+      this.assertRevision(saved?.revision ?? 0, request.expectedRevision);
+      const previous = saved?.input as DayInput | null | undefined;
       const input = { ...request.input, position: this.validateAssignment(request.input.position, request.input.date, previous ?? undefined) };
       return this.repository.write('day', input.date, input, request.expectedRevision);
     });
@@ -34,7 +40,9 @@ export class JournalService {
   saveWeek(request: z.infer<typeof saveWeekSchema>) {
     return this.repository.mutate(request.operationId, request, () => {
       const input = structuredClone(request.input);
-      const previous = this.repository.get('week', input.monday)?.input as WeekInput | null | undefined;
+      const saved = this.repository.get('week', input.monday);
+      this.assertRevision(saved?.revision ?? 0, request.expectedRevision);
+      const previous = saved?.input as WeekInput | null | undefined;
       const positions = this.repository.positions().positions;
       if (input.position && JSON.stringify(input.position) !== JSON.stringify(previous?.position)) {
         const active = positions.find(position => position.id === input.position?.id
@@ -58,6 +66,7 @@ export class JournalService {
     return this.repository.mutate(request.operationId, request, () => {
       const key = request.key ?? randomUUID();
       const saved = this.repository.get('review', key);
+      this.assertRevision(saved?.revision ?? 0, request.expectedRevision);
       if (request.key && !saved) throw new JournalError('NOT_FOUND', 'That summary is no longer available. Start a new summary explicitly.');
       const previous = saved?.input as ReviewInput | null | undefined;
       const input = structuredClone(request.input);
@@ -79,6 +88,7 @@ export class JournalService {
   deleteDay(request: z.infer<typeof deleteDaySchema>) {
     return this.repository.mutate(request.operationId, request, () => {
       const previous = this.repository.get('day', request.date);
+      this.assertRevision(previous?.revision ?? 0, request.expectedRevision);
       if (!previous?.input) throw new JournalError('NOT_FOUND', 'That daily entry is no longer saved. Refresh to compare.');
       return this.repository.write('day', request.date, null, request.expectedRevision);
     });
@@ -91,7 +101,7 @@ export class JournalService {
     if (request.closeId && (!predecessor || predecessor.end !== null || predecessor.start >= request.input.start)) {
       throw new JournalError('VALIDATION', 'Only an explicitly selected earlier open position can be closed.');
     }
-    const close = predecessor ? { id: predecessor.id, title: predecessor.title, end: addJournalDays(request.input.start, -1) } : null;
+    const close = predecessor ? { id: predecessor.id, title: predecessor.title, start: predecessor.start, end: addJournalDays(request.input.start, -1) } : null;
     const overlaps = timeline.positions.filter(position => position.id !== close?.id && (position.end === null || position.end >= request.input.start));
     const plan: PositionPlan = { token: randomUUID(), revision: timeline.revision, input: request.input, close, overlaps };
     const now = Date.now();
@@ -102,7 +112,7 @@ export class JournalService {
   }
 
   confirmPosition(request: z.infer<typeof positionConfirmSchema>) {
-    return this.repository.mutate(request.operationId, request, () => {
+    const receipt = this.repository.mutate(request.operationId, request, () => {
       const pending = this.plans.get(request.token);
       if (!pending || pending.expires < Date.now()) throw new JournalError('CONFLICT', 'The position preview expired. Preview the plan again.');
       const { plan } = pending;
@@ -111,14 +121,17 @@ export class JournalService {
       if (plan.close) {
         const previous = timeline.positions.find(item => item.id === plan.close?.id);
         if (!previous) throw new JournalError('CONFLICT', 'The selected predecessor changed. Preview again.');
-        this.repository.database.prepare('UPDATE journal_positions SET data=? WHERE id=?')
-          .run(JSON.stringify({ ...previous, end: plan.close.end }), previous.id);
+        this.repository.database.prepare('UPDATE journal_positions SET data=?,updated_at=? WHERE id=?')
+          .run(JSON.stringify({ title: previous.title, start: previous.start, targetRole: previous.targetRole, id: previous.id, end: plan.close.end }), this.repository.now(), previous.id);
       }
-      const position: JournalPosition = { ...plan.input, id: randomUUID(), end: null };
-      this.repository.database.prepare('INSERT INTO journal_positions(id,data) VALUES(?,?)').run(position.id, JSON.stringify(position));
+      const now = this.repository.now();
+      const position: JournalPosition = { ...plan.input, id: randomUUID(), end: null, createdAt: now, updatedAt: now };
+      this.repository.database.prepare('INSERT INTO journal_positions(id,data,created_at,updated_at) VALUES(?,?,?,?)').run(position.id, JSON.stringify({ ...plan.input, id: position.id, end: null }), now, now);
       this.repository.database.prepare('UPDATE journal_timeline SET revision=revision+1 WHERE id=1').run();
-      this.plans.delete(request.token);
+      // Receipt replay fences duplicate confirmation; consume only after a confirmed commit.
       return { kind: 'positions', key: position.id, revision: timeline.revision + 1 };
     });
+    this.plans.delete(request.token);
+    return receipt;
   }
 }

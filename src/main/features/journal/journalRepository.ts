@@ -4,13 +4,16 @@ import { z } from 'zod';
 import {
   dayInputSchema, weekInputSchema, reviewInputSchema, positionInputSchema,
   type JournalDay, type JournalWeek, type JournalReview, type JournalKind,
-  type JournalReceipt, type PositionTimeline,
+  type JournalReceipt, type PositionTimeline, type ListRequest, type OperationState,
 } from '../../../shared/contracts/journal';
 
 export class JournalError extends Error {
-  constructor(readonly code: 'VALIDATION' | 'CONFLICT' | 'NOT_FOUND', message: string) {
+  constructor(readonly code: 'VALIDATION' | 'CONFLICT' | 'NOT_FOUND' | 'EXPORT_FAILED', message: string) {
     super(message);
   }
+}
+export class JournalWriteError extends Error {
+  constructor(readonly code: 'UNKNOWN' | 'ROLLED_BACK', message: string) { super(message); }
 }
 const rowSchema = z.object({
   record_key: z.string(), data: z.string().nullable(), revision: z.number().int(),
@@ -21,7 +24,7 @@ export type SavedJournalRecord = JournalDay | JournalWeek | JournalReview;
 
 /** One database instance is one active profile; no cross-profile keys or file paths enter this repository. */
 export class JournalRepository {
-  constructor(readonly database: DatabaseSync) {}
+  constructor(readonly database: DatabaseSync, readonly now: () => string = () => new Date().toISOString()) {}
 
   get(kind: JournalKind, key: string): SavedJournalRecord | null {
     const raw = this.database.prepare('SELECT * FROM journal_records WHERE kind=? AND record_key=?').get(kind, key);
@@ -33,20 +36,36 @@ export class JournalRepository {
     return { ...metadata, input: row.data === null ? null : reviewInputSchema.parse(JSON.parse(row.data)) };
   }
 
-  list(kind: JournalKind, before: string, offset: number): { records: SavedJournalRecord[]; hasMore: boolean } {
-    const order = kind === 'review' && before ? "json_extract(data, '$.to') DESC, updated_at DESC, record_key ASC" : kind === 'review' ? 'updated_at DESC, record_key ASC' : 'record_key DESC';
+  list(request: ListRequest): { records: SavedJournalRecord[]; hasMore: boolean } {
+    const { kind, before, offset, purpose = 'saved', excludeKey = '', from = '', to = '' } = request;
     const boundary = kind === 'review' ? "json_extract(data, '$.to')" : 'record_key';
+    const order = kind === 'review' && before ? "json_extract(data, '$.to') DESC, updated_at DESC, record_key ASC" : kind === 'review' ? 'updated_at DESC, record_key ASC' : 'record_key DESC';
+    const weekdays = kind === 'day' && purpose === 'history' ? " AND strftime('%w',record_key) NOT IN ('0','6')" : '';
     const rows = this.database.prepare(
-      `SELECT record_key FROM journal_records WHERE kind=? AND data IS NOT NULL AND (?='' OR ${boundary}<?) ORDER BY ${order} LIMIT 21 OFFSET ?`,
-    ).all(kind, before, before, offset);
+      `SELECT record_key FROM journal_records WHERE kind=? AND data IS NOT NULL AND record_key<>?
+      AND (?='' OR ${boundary}<?) AND (?='' OR record_key>=?) AND (?='' OR record_key<=?)${weekdays}
+      ORDER BY ${order} LIMIT 21 OFFSET ?`,
+    ).all(kind, excludeKey, before, before, from, from, to, to, offset);
     const records = rows.slice(0, 20).map(row => this.get(kind, z.string().parse(row.record_key)));
     return { records: records.filter((record): record is SavedJournalRecord => record !== null), hasMore: rows.length > 20 };
   }
 
+  canonical(receipt: JournalReceipt): JournalReceipt {
+    if (receipt.kind === 'positions') return { ...receipt, timeline: this.positions() };
+    return { ...receipt, record: this.get(receipt.kind, receipt.key) };
+  }
+
+  operation(operationId: string): OperationState {
+    const row = this.database.prepare('SELECT receipt FROM journal_operations WHERE operation_id=?').get(operationId);
+    if (!row) return { status: 'absent' };
+    const receipt = z.object({ kind: z.enum(['day', 'week', 'review', 'positions']), key: z.string(), revision: z.number().int() }).parse(JSON.parse(z.string().parse(row.receipt)));
+    return { status: 'committed', receipt: this.canonical(receipt) };
+  }
+
   positions(): PositionTimeline {
     const revision = z.number().int().parse(this.database.prepare('SELECT revision FROM journal_timeline WHERE id=1').get()?.revision);
-    const positions = this.database.prepare('SELECT data FROM journal_positions').all()
-      .map(row => positionSchema.parse(JSON.parse(z.string().parse(row.data))))
+    const positions = this.database.prepare('SELECT data,created_at,updated_at FROM journal_positions').all()
+      .map(row => ({ ...positionSchema.parse(JSON.parse(z.string().parse(row.data))), createdAt: z.string().parse(row.created_at), updatedAt: z.string().parse(row.updated_at) }))
       .sort((first, second) => first.start.localeCompare(second.start) || first.id.localeCompare(second.id));
     return { revision, positions };
   }
@@ -56,7 +75,7 @@ export class JournalRepository {
     if ((previous?.revision ?? 0) !== expectedRevision) {
       throw new JournalError('CONFLICT', 'The saved record changed. Your draft is retained. Compare the saved version before choosing which to keep.');
     }
-    const now = new Date().toISOString();
+    const now = this.now();
     this.database.prepare(`
       INSERT INTO journal_records(kind, record_key, data, revision, created_at, updated_at) VALUES(?,?,?,?,?,?)
       ON CONFLICT(kind, record_key) DO UPDATE SET data=excluded.data, revision=excluded.revision, updated_at=excluded.updated_at
@@ -82,8 +101,11 @@ export class JournalRepository {
       this.database.exec('COMMIT');
       return receipt;
     } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
+      try { this.database.exec('ROLLBACK'); } catch {
+        throw new JournalWriteError('UNKNOWN', 'The write outcome could not be confirmed. Reconcile its operation ID before continuing.');
+      }
+      if (error instanceof JournalError) throw error;
+      throw new JournalWriteError('ROLLED_BACK', 'The write was rolled back. Saved data is unchanged and your edits are retained. Retry or cancel.');
     }
   }
 

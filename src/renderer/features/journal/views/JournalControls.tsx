@@ -1,36 +1,53 @@
-import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { createContext, useContext, useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { JournalAssignment, JournalKind, JournalPosition, JournalReview, JournalDay, JournalWeek } from '../../../../shared/contracts/journal';
-import { journalWeekday } from '../../../../shared/contracts/journalCalendar';
+import { journalWeekday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
 import { Modal } from '../../../components/ui/Modal';
 import { journalClient } from '../journalClient';
 
-export function JournalField({ label, value, onChange, placeholder = '', rows, limit = 1000, required = false, type = 'text', autoFocus = false, wide = false }: {
+export const JournalValidationContext = createContext<Record<string, string>>({});
+const fieldPaths: Record<string, string> = {
+  'What did I get done today?': 'done', 'Proof or feedback (optional)': 'proof', 'Blocker (optional)': 'blocker',
+  'Current role': 'currentRole', 'Role I am asking for': 'targetRole', From: 'from', To: 'to',
+};
+
+export function JournalField({ label, value, onChange, placeholder = '', rows, limit = 1000, required = false, type = 'text', autoFocus = false, wide = false, path }: {
   label: string; value: string; onChange: (value: string) => void; placeholder?: string; rows?: number;
-  limit?: number; required?: boolean; type?: 'text' | 'date'; autoFocus?: boolean; wide?: boolean;
+  limit?: number; required?: boolean; type?: 'text' | 'date'; autoFocus?: boolean; wide?: boolean; path?: string;
 }): JSX.Element {
   const id = useId();
   const count = Array.from(value).length;
+  const errors = useContext(JournalValidationContext);
+  const fieldPath = path ?? fieldPaths[label];
+  const error = fieldPath ? errors[fieldPath] : undefined;
+  const invalid = Boolean(error) || count > limit;
+  const describedBy = [type !== 'date' ? id + '-limit' : '', error ? id + '-error' : ''].filter(Boolean).join(' ') || undefined;
   return <label className={'journal-field' + (wide ? ' journal-span' : '')}>
     <span>{label}{required && <span aria-hidden="true" className="journal-required"> *</span>}</span>
     {rows ? <textarea id={id} rows={rows} value={value} required={required} placeholder={placeholder} autoFocus={autoFocus}
-      aria-invalid={count > limit || undefined} aria-describedby={id + '-limit'} onChange={event => onChange(event.target.value)} />
+      data-journal-path={fieldPath} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={event => onChange(event.target.value)} />
       : <input id={id} type={type} value={value} required={required} placeholder={placeholder} autoFocus={autoFocus}
         min={type === 'date' ? '0100-01-01' : undefined} max={type === 'date' ? '9998-12-31' : undefined}
-        aria-invalid={count > limit || undefined} aria-describedby={type === 'date' ? undefined : id + '-limit'} onChange={event => onChange(event.target.value)} />}
+        data-journal-path={fieldPath} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={event => onChange(event.target.value)} />}
+    {error && <small id={id + '-error'} className="journal-required">{error}</small>}
     {type !== 'date' && <small id={id + '-limit'} className={count > limit ? 'journal-required' : 'journal-muted'}>{count} / {limit} characters</small>}
   </label>;
 }
 
-export function PositionPicker({ label, positions, from, to = from, value, onChange }: {
+export function PositionPicker({ label, positions, from, to = from, value, onChange, path }: {
   label: string; positions: JournalPosition[]; from: string; to?: string;
-  value: JournalAssignment | undefined; onChange: (value: JournalAssignment | undefined) => void;
+  value: JournalAssignment | undefined; onChange: (value: JournalAssignment | undefined) => void; path?: string;
 }): JSX.Element {
+  const id = useId();
+  const errors = useContext(JournalValidationContext);
+  const error = path ? errors[path] : undefined;
   const active = positions.filter(position => position.start <= to && (position.end === null || position.end >= from));
   const missing = value && !active.some(position => position.id === value.id);
   const overlaps = active.some((first, index) => active.slice(index + 1).some(second =>
-    first.start <= (second.end ?? '9998-12-31') && second.start <= (first.end ?? '9998-12-31')));
+    Math.max(first.start.localeCompare(second.end ?? '9999-12-31'), second.start.localeCompare(first.end ?? '9999-12-31')) <= 0
+    && first.start <= to && second.start <= to && (first.end ?? to) >= from && (second.end ?? to) >= from));
   return <div className="journal-position-picker">
-    <label>{label}<select value={value === undefined ? '' : value === null ? 'unassigned' : value.id}
+    <label>{label}<select data-journal-path={path} aria-invalid={Boolean(error) || undefined} aria-describedby={error ? id : undefined} value={value === undefined ? '' : value === null ? 'unassigned' : value.id}
       onChange={event => {
         if (!event.target.value) onChange(undefined);
         else if (event.target.value === 'unassigned') onChange(null);
@@ -43,7 +60,7 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
       <option value="unassigned">Unassigned</option>
       {active.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
       {missing && <option value={value.id}>{value.title} (saved attribution)</option>}
-    </select></label>
+    </select>{error && <small id={id} className="journal-required">{error}</small>}</label>
     {overlaps && <span className="journal-pill journal-warning">Overlap — pick one</span>}
     {!overlaps && active.length > 1 && <small className="journal-muted">Several positions intersect this period. Choose one or Unassigned.</small>}
     {missing && <small className="journal-muted">Saved attribution is outside this date's current timeline. It will not change unless you explicitly choose another position.</small>}
@@ -57,15 +74,16 @@ export function JournalCard({ title, children, actions, hint }: { title: string;
 export function Confirmation({ title, children, onConfirm, onCancel, isBusy = false, confirmLabel = 'Confirm' }: {
   title: string; children: ReactNode; onConfirm: () => void; onCancel: () => void; isBusy?: boolean; confirmLabel?: string;
 }): JSX.Element {
-  return <Modal title={title} onCancel={() => { if (!isBusy) onCancel(); }}>
+  const content = <Modal title={title} onCancel={() => { if (!isBusy) onCancel(); }}>
     {children}<div className="actions"><button type="button" className="secondary" disabled={isBusy} onClick={onCancel}>Cancel</button>
       <button type="button" disabled={isBusy} onClick={onConfirm}>{confirmLabel}</button></div>
   </Modal>;
+  return typeof document === 'undefined' ? content : createPortal(content, document.body);
 }
 
 type HistoryRecord = JournalDay | JournalWeek | JournalReview;
-export function JournalHistory({ kind, before, immediate, refresh, onOpen }: {
-  kind: JournalKind; before: string; immediate?: string; refresh: number; onOpen: (key: string) => void;
+export function JournalHistory({ kind, before, immediate, refresh, onOpen, excludeKey = '' }: {
+  kind: JournalKind; before: string; immediate?: string; refresh: number; onOpen: (key: string) => void; excludeKey?: string;
 }): JSX.Element {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [primary, setPrimary] = useState<HistoryRecord | null>(null);
@@ -93,7 +111,7 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen }: {
         let gathered: HistoryRecord[] = [];
         let hasMore = false;
         do {
-          const result = await journalClient.list({ kind, before, offset });
+          const result = await journalClient.list({ kind, before: kind === 'week' && immediate ? immediate : before, offset, purpose: 'history', excludeKey });
           if (!result.ok) throw new Error(result.message);
           offset += result.data.records.length;
           hasMore = result.data.hasMore;
@@ -119,20 +137,20 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen }: {
     if (before) void load();
     else setLoading(false);
     return () => { generation.current += 1; };
-  }, [kind, before, immediate, refresh, retry]);
+  }, [kind, before, immediate, refresh, retry, excludeKey]);
 
   async function loadMore(): Promise<void> {
     if (isLoading) return;
     const current = generation.current;
     setLoading(true);
     try {
-      const result = await journalClient.list({ kind, before, offset });
+      const result = await journalClient.list({ kind, before: kind === 'week' && immediate ? immediate : before, offset, purpose: 'history', excludeKey });
       if (!result.ok) throw new Error(result.message);
       if (current !== generation.current) return;
       setRecords(previous => [...previous, ...result.data.records.filter(record => kind !== 'day' || ![0, 6].includes(journalWeekday(record.key)))]);
       setOffset(value => value + result.data.records.length);
       setMore(result.data.hasMore);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not load older history.'); }
+    } catch (failure) { if (current === generation.current) setError(failure instanceof Error ? failure.message : 'Could not load older history.'); }
     finally { if (current === generation.current) setLoading(false); }
   }
   return <section className="journal-card journal-history">
@@ -158,9 +176,9 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen }: {
 function historyLabel(kind: JournalKind, record: HistoryRecord): string {
   if (kind === 'review') {
     const input = (record as JournalReview).input;
-    return input ? input.from + ' – ' + input.to + (input.currentRole ? ' · ' + input.currentRole : '') : record.key;
+    return input ? input.from + ' – ' + input.to + ([input.currentRole, input.targetRole].filter(Boolean).length ? ' · ' + [input.currentRole, input.targetRole].filter(Boolean).join(' → ') : '') : record.key;
   }
-  return record.key;
+  return kind === 'week' ? record.key + ' – ' + addJournalDays(record.key, 6) : record.key;
 }
 
 export function HistoryContent({ kind, record, full = true }: { kind: JournalKind; record: HistoryRecord; full?: boolean }): JSX.Element {

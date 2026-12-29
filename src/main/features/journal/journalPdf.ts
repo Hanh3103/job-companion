@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { lstat, open, unlink, link } from 'node:fs/promises';
+import { lstat, open, unlink, link, rename } from 'node:fs/promises';
 import path from 'node:path';
 import type { z } from 'zod';
 import {
@@ -71,7 +71,7 @@ export class JournalPdf {
     }
   }
 
-  async export(token: string): Promise<{ canceled: boolean }> {
+  async export(token: string): Promise<{ canceled: boolean; cleanupWarning?: string }> {
     const pending = this.previews.get(token);
     this.previews.delete(token);
     if (!pending || pending.expires < Date.now()) throw new JournalError('CONFLICT', 'The export preview expired. Review a fresh preview.');
@@ -86,7 +86,15 @@ export class JournalPdf {
       if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
     }
     if (original && (!original.isFile() || original.isSymbolicLink())) throw new JournalError('VALIDATION', 'Select a regular PDF file or a new filename.');
-    if (original) throw new JournalError('VALIDATION', 'Choose a new filename for safe export. Existing PDFs are never replaced.');
+    if (original) {
+      const confirmation = await dialog.showMessageBox({
+        type: 'warning', title: 'Replace PDF?',
+        message: 'Replace ' + path.basename(filename) + '?',
+        detail: 'The selected existing PDF will be checked again immediately before replacement. Do not edit or replace the destination during export.',
+        buttons: ['Cancel', 'Replace PDF'], defaultId: 0, cancelId: 0,
+      });
+      if (confirmation.response !== 1) return { canceled: true };
+    }
     this.assertCurrent(preview);
     const surface = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, partition: 'journal-print-' + randomUUID() } });
     surface.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -94,6 +102,9 @@ export class JournalPdf {
     surface.webContents.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'file://*/*', 'ws://*/*', 'wss://*/*'] }, (_details, callback) => callback({ cancel: true }));
     const temporary = path.join(path.dirname(filename), '.journal-' + randomUUID() + '.tmp');
     let temporaryExists = false;
+    let installed = false;
+    let primaryFailure: unknown;
+    const outcome: { canceled: boolean; cleanupWarning?: string } = { canceled: false };
     try {
       await surface.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(printDocument(preview)));
       const bytes = await surface.webContents.printToPDF({ printBackground: false, pageSize: 'A4', preferCSSPageSize: true });
@@ -102,14 +113,34 @@ export class JournalPdf {
       const file = await open(temporary, 'wx', 0o600);
       temporaryExists = true;
       try { await file.writeFile(bytes); await file.sync(); } finally { await file.close(); }
-      // Install the complete file only when no destination exists, including concurrent creation.
-      await link(temporary, filename);
-      await unlink(temporary);
-      temporaryExists = false;
-      return { canceled: false };
+      this.assertCurrent(preview);
+      if (original) {
+        const current = await lstat(filename);
+        if (!current.isFile() || current.isSymbolicLink() || current.dev !== original.dev || current.ino !== original.ino
+          || current.size !== original.size || current.mtimeMs !== original.mtimeMs || current.ctimeMs !== original.ctimeMs) {
+          throw new JournalError('CONFLICT', 'The destination changed after confirmation. Review a fresh export and confirm the destination again.');
+        }
+        // Same-directory rename atomically replaces the confirmed regular file where supported.
+        // Failure leaves the existing destination intact; never unlink it as a fallback.
+        await rename(temporary, filename);
+        temporaryExists = false;
+      } else {
+        await link(temporary, filename);
+      }
+      installed = true;
+      return outcome;
+    } catch (failure) {
+      primaryFailure = failure;
+      throw failure;
     } finally {
       surface.destroy();
-      if (temporaryExists) await unlink(temporary);
+      if (temporaryExists) {
+        try { await unlink(temporary); } catch (failure) {
+          if (installed) outcome.cleanupWarning = 'PDF exported, but its temporary sibling file could not be removed from the destination folder.';
+          else if (primaryFailure instanceof JournalError) throw new JournalError(primaryFailure.code, primaryFailure.message + ' The temporary export file also could not be removed.');
+          else throw new JournalError('EXPORT_FAILED', 'PDF export failed, and its temporary sibling file could not be removed. Your journal records are unchanged.');
+        }
+      }
     }
   }
 }
