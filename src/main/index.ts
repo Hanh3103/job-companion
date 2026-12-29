@@ -1,3 +1,8 @@
+import { AiSettingsService } from './features/ai/aiSettingsService';
+import { FileAiSettingsRepository } from './features/ai/aiSettingsStorage';
+import { electronCloudProtection } from './features/ai/aiCloudProtection';
+import { aiConnectionClient } from './features/ai/aiProviderClient';
+import { registerAiSettingsHandlers } from './features/ai/aiSettingsHandlers';
 import { LibraryPdfStages } from './features/cv/libraryPdfStages';
 import { LibraryPdfViewer } from './features/cv/libraryPdfViewer';
 import { registerLibraryPdfFileHandlers } from './features/cv/libraryPdfFileHandlers';
@@ -48,11 +53,26 @@ const rendererUrl = pathToFileURL(rendererPath).href;
 const isDevReloadEnabled = !app.isPackaged && process.argv.includes('--dev-reload');
 
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
-  if (!applicationWindow || !event.senderFrame) return false;
+  try {
+    if (!applicationWindow || applicationWindow.isDestroyed() || !event.senderFrame) return false;
+    const contents = applicationWindow.webContents;
+    return !contents.isDestroyed()
+      && event.sender === contents
+      && event.senderFrame === contents.mainFrame
+      && event.senderFrame.url === rendererUrl;
+  } catch {
+    return false;
+  }
+}
 
-  return event.sender === applicationWindow.webContents
-    && event.senderFrame === applicationWindow.webContents.mainFrame
-    && event.senderFrame.url === rendererUrl;
+function handleStartupFailure(): void {
+  dialog.showErrorBox(
+    demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
+    demoProfile
+      ? 'The demo profile could not start. A confirmed demo reset may already have completed. Normal records are not part of demo resets. Check disk access and available space.'
+      : 'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
+  );
+  app.quit();
 }
 
 async function initializeApplication(): Promise<void> {
@@ -103,7 +123,15 @@ async function initializeApplication(): Promise<void> {
     const removeDuplicates = registerResumeDuplicatesHandlers(database, isTrustedSender);
     const removePdfImport = registerResumeImportHandlers(isTrustedSender);
     const removeInterviewPrep = registerInterviewPrepHandlers(database, isTrustedSender);
+    const aiSettings = new AiSettingsService(
+      new FileAiSettingsRepository(path.join(app.getPath('userData'), 'ai-settings')),
+      electronCloudProtection,
+      aiConnectionClient,
+      Boolean(demoProfile),
+    );
+    const removeAiSettings = registerAiSettingsHandlers(aiSettings, isTrustedSender);
     removeHandlers = () => {
+      removeAiSettings();
       removePdfFiles();
       removePdfImport();
       removeLibrary();
@@ -128,13 +156,7 @@ async function initializeApplication(): Promise<void> {
       });
     }
   } catch {
-    dialog.showErrorBox(
-      demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
-      demoProfile
-        ? 'The demo profile could not start. A confirmed demo reset may already have completed. Normal records are not part of demo resets. Check disk access and available space.'
-        : 'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
-    );
-    app.quit();
+    handleStartupFailure();
   }
 }
 
@@ -147,7 +169,11 @@ if (!app.requestSingleInstanceLock()) {
     applicationWindow.focus();
   });
 
-  void app.whenReady().then(initializeApplication);
+  // The main process is bundled as CommonJS, so startup cannot use top-level
+  // await. Register on the ready event and handle any unexpected rejection.
+  app.once('ready', () => {
+    initializeApplication().catch(handleStartupFailure);
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
     removeHandlers?.();

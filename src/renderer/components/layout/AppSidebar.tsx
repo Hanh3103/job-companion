@@ -3,6 +3,8 @@ import type { JSX } from 'react';
 import './sidebar.css';
 
 interface AppSidebarProps {
+  isSettingsCurrent?: boolean;
+  onSettings?: () => void;
   isDashboardCurrent: boolean;
   isPipelineCurrent: boolean;
   isBaseCvCurrent?: boolean;
@@ -13,7 +15,7 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({
-  isDashboardCurrent, isPipelineCurrent, isBaseCvCurrent = false, isDisabled, onDashboard, onPipeline, onBaseCv,
+  isSettingsCurrent = false, onSettings, isDashboardCurrent, isPipelineCurrent, isBaseCvCurrent = false, isDisabled, onDashboard, onPipeline, onBaseCv,
 }: AppSidebarProps): JSX.Element {
   return (
     <aside className="app-sidebar" aria-label="Application navigation">
@@ -48,8 +50,12 @@ export function AppSidebar({
             <Icon name="file" /> Resume
           </button>
         )}
+        {onSettings && <button type="button" className="sidebar-link"
+          aria-current={isSettingsCurrent ? 'page' : undefined} disabled={isDisabled} onClick={onSettings}>
+          <Icon name="shield" /> Settings
+        </button>}
       </nav>
-      <p className="sidebar-privacy">Local only · No account required</p>
+      <p className="sidebar-privacy">Tracking stays local · AI opt-in</p>
     </aside>
   );
 }
