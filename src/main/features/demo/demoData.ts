@@ -28,9 +28,25 @@ const definitions: readonly Definition[] = [
 ];
 
 function calendarDay(now: Date, offset: number): string {
-  const date = new Date(now.getTime());
+  const date = new Date(now);
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
+}
+
+function createDemoApplicationInput(definition: Definition, index: number, now: Date): ApplicationInput {
+  const [status, interviewStage, position, company, location, workMode, locationCategory, due] = definition;
+  return {
+    ...emptyApplication(), position, company: '[Demo] ' + company, status, interviewStage,
+    location, workMode, locationCategory,
+    submissionRoute: index % 2 ? 'Third-party recruitment site' : 'Company HR portal',
+    appliedDate: status === 'Backlog' || index === 2 ? '' : calendarDay(now, -7 - index),
+    deadline: due === null ? '' : calendarDay(now, due),
+    companyType: index % 2 ? 'Consulting' : 'In-house',
+    employmentType: index === 11 ? 'Part-time' : 'Full-time',
+    requiredLanguages: locationCategory === 'Domestic' ? ['Vietnamese', 'English'] : ['English'],
+    positionRequirement: 'Fictional sample role. JavaScript, TypeScript, communication, and problem solving.',
+    jobDescription: 'Fictional demo vacancy. Not a real company, application, assessment, or recruitment event.',
+  };
 }
 
 interface DemoDataOptions {
@@ -77,30 +93,22 @@ export function initializeDemoData(
         'DELETE FROM resume_files; DELETE FROM demo_metadata;',
       );
     }
-    definitions.forEach(([status, interviewStage, position, company, location, workMode, locationCategory, due], index) => {
-      const application = applications.create({
-        ...emptyApplication(), position, company: '[Demo] ' + company, status, interviewStage,
-        location, workMode, locationCategory,
-        submissionRoute: index % 2 ? 'Third-party recruitment site' : 'Company HR portal',
-        appliedDate: status === 'Backlog' || index === 2 ? '' : calendarDay(now, -7 - index),
-        deadline: due === null ? '' : calendarDay(now, due),
-        companyType: index % 2 ? 'Consulting' : 'In-house',
-        employmentType: index === 11 ? 'Part-time' : 'Full-time',
-        requiredLanguages: locationCategory === 'Domestic' ? ['Vietnamese', 'English'] : ['English'],
-        positionRequirement: 'Fictional sample role. JavaScript, TypeScript, communication, and problem solving.',
-        jobDescription: 'Fictional demo vacancy. Not a real company, application, assessment, or recruitment event.',
-      });
+    definitions.forEach((definition, index) => {
+      const [status, interviewStage] = definition;
+      const application = applications.create(createDemoApplicationInput(definition, index, now));
       activity.createEntry(application.id, {
         kind: 'note', title: '[Demo] Preparation notes',
         body: 'Fictional example. Prepare a short introduction and a STAR story. Edit or delete this note to practice.',
         dueDate: '', state: 'open',
       });
       if (status === 'Resume' || status === 'Interview') {
+        const dueOffset = index === 2 ? -2 : 2;
+        const dueDate = index === 3 ? '' : calendarDay(now, dueOffset);
         activity.createEntry(application.id, {
           kind: index % 2 ? 'followUp' : 'nextStep',
           title: status === 'Resume' ? '[Demo] Review tailored resume' : '[Demo] Prepare for the next round',
           body: 'Fictional follow-up for reviewing open, overdue, undated, and done entries.',
-          dueDate: index === 3 ? '' : calendarDay(now, index === 2 ? -2 : 2),
+          dueDate,
           state: index === 5 ? 'done' : 'open',
         });
       }
