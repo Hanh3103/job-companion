@@ -1,0 +1,116 @@
+import { useEffect, useState, type JSX } from 'react';
+import type { JournalDay as SavedDay } from '../../../../shared/contracts/journal';
+import { addJournalDays, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
+import type { JournalPresenter } from '../presenters/useJournalPresenter';
+import { journalClient } from '../journalClient';
+import { Confirmation, JournalCard, JournalField, JournalHistory, PositionPicker } from './JournalControls';
+import { Icon } from '../../../components/ui/Icon';
+
+export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.Element {
+  const { day, timeline } = presenter;
+  const input = day.input;
+  const monday = journalMonday(input.date);
+  const [records, setRecords] = useState<SavedDay[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [deleting, setDeleting] = useState<SavedDay | null>(null);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    void journalClient.list({ kind: 'day', before: addJournalDays(monday, 7), offset: 0 }).then(result => {
+      if (!active) return;
+      if (!result.ok) { setError(result.message); return; }
+      setRecords((result.data.records as SavedDay[]).filter(record => record.key >= monday));
+    }).catch(() => { if (active) setError('Could not load this week. Retry reading saved entries.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [monday, presenter.refresh, retry]);
+  const days = Array.from({ length: 7 }, (_, index) => addJournalDays(monday, index));
+  const weekdayCount = records.filter(record => days.slice(0, 5).includes(record.key)).length;
+  const weekendCount = records.filter(record => days.slice(5).includes(record.key)).length;
+  async function loadDeleteTarget(date: string): Promise<void> {
+    presenter.setExternalBusy(true);
+    try {
+      const result = await journalClient.get({ kind: 'day', key: date });
+      if (!result.ok) { presenter.setError(result.message); return; }
+      const canonical = result.data as SavedDay | null;
+      if (!canonical?.input) { presenter.setError('That entry is no longer saved. Refresh the journal before deleting.'); return; }
+      setDeleting(canonical);
+    } catch { presenter.setError('Could not read the entry to confirm deletion. No deletion was requested.'); }
+    finally { presenter.setExternalBusy(false); }
+  }
+  function requestDelete(record: SavedDay): void {
+    if (record.key === day.key) presenter.protect('day', () => { void loadDeleteTarget(record.key); });
+    else void loadDeleteTarget(record.key);
+  }
+  async function confirmDelete(): Promise<void> {
+    if (!deleting) return;
+    const request = { operationId: crypto.randomUUID(), date: deleting.key, expectedRevision: deleting.revision };
+    const saved = await presenter.mutate(() => journalClient.deleteDay(request));
+    setDeleting(null);
+    if (saved) {
+      document.getElementById('journal-write-' + request.date)?.focus();
+    }
+  }
+  return <div className="journal-stack">
+    <JournalCard title="Daily journal" hint="optional, about 1 minute" actions={<>
+      <button type="button" className="secondary" aria-pressed={input.promotionPoint} onClick={() => presenter.editDay({ ...input, promotionPoint: !input.promotionPoint })}>{input.promotionPoint ? '★' : '☆'} Promotion point</button>
+      <button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, -1))}>Previous day</button>
+      <button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, 1))}>Next day</button>
+      <button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate())}>Today</button>
+    </>}>
+      <div className="journal-grid journal-grid-two">
+        <JournalField label="Choose date" type="date" value={input.date} onChange={value => { if (value) presenter.navigate('day', value); }} />
+        <PositionPicker label="Position for this day" positions={timeline.positions} from={input.date} value={input.position} onChange={position => presenter.editDay({ ...input, position })} />
+      </div>
+      <span className="journal-mono">{input.date}{input.date === todayDate() ? ' · Today' : ''}</span>
+    </JournalCard>
+    <JournalHistory kind="day" before={input.date} refresh={presenter.refresh} onOpen={key => presenter.navigate('day', key)} />
+    <section className="journal-card" aria-label="Daily journal entry">
+      <JournalField label="What did I get done today?" value={input.done} required rows={3} limit={8000}
+        placeholder="Shipped a fix, unblocked a teammate, led a design review..." onChange={done => presenter.editDay({ ...input, done })} />
+      <div className="journal-grid journal-grid-two">
+        <JournalField label="Proof or feedback (optional)" value={input.proof} placeholder="PR link, metric, or shout-out..." onChange={proof => presenter.editDay({ ...input, proof })} />
+        <JournalField label="Blocker (optional)" value={input.blocker} placeholder="Waiting on review, unclear spec, environment issue..." onChange={blocker => presenter.editDay({ ...input, blocker })} />
+      </div>
+      <div className="journal-row"><small className="journal-muted">Editing {input.date}{input.date === todayDate() ? ' (Today)' : ''}</small>
+        <div className="journal-buttons">{day.revision > 0 && records.some(record => record.key === day.key) && <button type="button" className="danger secondary" onClick={() => {
+          const record = records.find(record => record.key === day.key);
+          if (record) requestDelete(record);
+        }}>Delete {input.date}</button>}
+          <button type="button" onClick={() => { void presenter.save('day'); }}><Icon name="save" /> {input.date === todayDate() ? 'Save today' : 'Save entry'}</button>
+        </div>
+      </div>
+    </section>
+    <section className="journal-stack" aria-label="This week entries">
+      <div className="journal-row"><div className="journal-buttons"><h2>This week</h2>
+        {!loading && !error && <><span className="journal-pill">{weekdayCount} / 5 days logged</span><span className="journal-pill">{weekendCount} / 2 weekend days logged</span></>}
+      </div><small className="journal-muted">Monday to Friday · Used to draft your weekly recap</small></div>
+      {loading && <p role="status">Loading saved entries…</p>}
+      {error && <p role="alert">{error} <button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
+      {!loading && !error && days.slice(0, 5).map((date, index) => {
+        const record = records.find(record => record.key === date);
+        const saved = record?.input;
+        return <article className={'journal-day-row' + (date === input.date ? ' journal-selected' : '')} key={date}>
+          <div className="journal-prose"><div className="journal-buttons"><strong>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][index]}</strong><span className="journal-mono">{date}</span>
+            {date === todayDate() && <span className="journal-pill journal-success">Today</span>}{date === input.date && <span className="journal-pill">Selected</span>}
+            {saved && <span className="journal-pill">{saved.position?.title ?? 'Unassigned'}</span>}{saved?.promotionPoint && <span className="journal-pill">★ Promotion point</span>}
+          </div>{saved ? <><p>{saved.done}</p>{saved.proof && <p className="journal-muted">Proof: {saved.proof}</p>}{saved.blocker && <p className="journal-required">Blocker: {saved.blocker}</p>}</> : <p><em>Not written yet</em></p>}</div>
+          <div className="journal-buttons"><button id={'journal-write-' + date} type="button" className="secondary" onClick={() => presenter.navigate('day', date)}><Icon name="edit" size={16} /> {saved ? 'Edit' : 'Write'}</button>
+            {record && <button type="button" className="danger secondary" onClick={() => requestDelete(record)} aria-label={'Delete entry for ' + date}><Icon name="trash" size={16} /> Delete</button>}</div>
+        </article>;
+      })}
+    </section>
+    {deleting && <Confirmation title={'Delete entry for ' + deleting.key + '?'} confirmLabel="Delete entry" isBusy={presenter.isBusy}
+      onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }}>
+      <div className="journal-prose"><p>{deleting.input?.done}</p>
+        <p>Position: {deleting.input?.position?.title ?? 'Unassigned'}</p>
+        <p>{deleting.input?.promotionPoint ? '★ Promotion point' : '☆ Not starred'}</p>
+        {deleting.input?.proof && <p>Proof: {deleting.input.proof}</p>}
+        {deleting.input?.blocker && <p>Blocker: {deleting.input.blocker}</p>}
+      </div><p>Only this saved entry for {deleting.key} at the confirmed revision will be deleted. Weekly recaps and reviews will not change.</p>
+    </Confirmation>}
+  </div>;
+}

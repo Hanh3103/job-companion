@@ -1,8 +1,9 @@
+import { migrateJournal } from './journalMigration';
 import { migratePipelineStatuses } from './pipelineMigration';
 import { migrateResumeLibrary } from './resumeLibraryMigration';
 import { DatabaseSync } from 'node:sqlite';
 
-export const currentDatabaseVersion = 8;
+export const currentDatabaseVersion = 9;
 
 const versionTwoSchema = [
   'CREATE TABLE application_events (id TEXT PRIMARY KEY NOT NULL, application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE, kind TEXT NOT NULL, summary TEXT NOT NULL, occurred_at TEXT NOT NULL)',
@@ -89,7 +90,7 @@ export function openDatabase(filename: string): DatabaseSync {
         database.exec('COMMIT');
       } catch (error) { database.exec('ROLLBACK'); throw error; }
     }
-    if (version < currentDatabaseVersion) {
+    if (version < 8) {
       database.exec('BEGIN IMMEDIATE');
       try {
         // Both pre-merge branches used version seven for different feature schemas.
@@ -105,7 +106,18 @@ export function openDatabase(filename: string): DatabaseSync {
         for (const statement of interviewSchema) {
           database.exec(statement);
         }
-        database.exec(`PRAGMA user_version=${currentDatabaseVersion}`);
+        database.exec('PRAGMA user_version=8');
+        database.exec('COMMIT');
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+    }
+    if (version < 9) {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        migrateJournal(database);
+        database.exec('PRAGMA user_version=9');
         database.exec('COMMIT');
       } catch (error) {
         database.exec('ROLLBACK');

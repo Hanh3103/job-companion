@@ -1,3 +1,4 @@
+import type { JournalApi } from '../shared/contracts/journal';
 import type { AiSettingsApi } from '../shared/contracts/aiSettings';
 import type { LibraryPdfFilesApi } from '../shared/contracts/libraryPdfFiles';
 import type { ResumeDuplicatesApi } from '../shared/contracts/resumeDuplicates';
@@ -13,6 +14,7 @@ import type { CvApi } from '../shared/contracts/cv';
 declare global {
   interface Window {
     readonly isDemoMode: boolean;
+    readonly journal: JournalApi;
     readonly aiSettings: AiSettingsApi;
     libraryPdfFiles: LibraryPdfFilesApi;
     resumeDuplicates: ResumeDuplicatesApi;

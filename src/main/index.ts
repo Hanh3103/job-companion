@@ -1,3 +1,4 @@
+import { registerJournalHandlers } from './features/journal/journalHandlers';
 import { AiSettingsService } from './features/ai/aiSettingsService';
 import { FileAiSettingsRepository } from './features/ai/aiSettingsStorage';
 import { electronCloudProtection } from './features/ai/aiCloudProtection';
@@ -130,7 +131,9 @@ async function initializeApplication(): Promise<void> {
       Boolean(demoProfile),
     );
     const removeAiSettings = registerAiSettingsHandlers(aiSettings, isTrustedSender);
+    const removeJournal = registerJournalHandlers(database, isTrustedSender);
     removeHandlers = () => {
+      removeJournal();
       removeAiSettings();
       removePdfFiles();
       removePdfImport();

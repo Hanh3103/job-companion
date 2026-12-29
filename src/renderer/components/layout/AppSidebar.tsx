@@ -3,6 +3,8 @@ import type { JSX } from 'react';
 import './sidebar.css';
 
 interface AppSidebarProps {
+  isJournalCurrent?: boolean;
+  onJournal?: () => void;
   isSettingsCurrent?: boolean;
   onSettings?: () => void;
   isDashboardCurrent: boolean;
@@ -15,7 +17,7 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({
-  isSettingsCurrent = false, onSettings, isDashboardCurrent, isPipelineCurrent, isBaseCvCurrent = false, isDisabled, onDashboard, onPipeline, onBaseCv,
+  isJournalCurrent = false, onJournal, isSettingsCurrent = false, onSettings, isDashboardCurrent, isPipelineCurrent, isBaseCvCurrent = false, isDisabled, onDashboard, onPipeline, onBaseCv,
 }: AppSidebarProps): JSX.Element {
   return (
     <aside className="app-sidebar" aria-label="Application navigation">
@@ -50,6 +52,10 @@ export function AppSidebar({
             <Icon name="file" /> Resume
           </button>
         )}
+        {onJournal && <button type="button" className="sidebar-link"
+          aria-current={isJournalCurrent ? 'page' : undefined} disabled={isDisabled} onClick={onJournal}>
+          <Icon name="file" /> Work Journal
+        </button>}
         {onSettings && <button type="button" className="sidebar-link"
           aria-current={isSettingsCurrent ? 'page' : undefined} disabled={isDisabled} onClick={onSettings}>
           <Icon name="shield" /> Settings

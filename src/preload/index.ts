@@ -1,3 +1,4 @@
+import { createJournalBridge } from './journalBridge';
 import { createAiSettingsBridge } from './aiSettingsBridge';
 import { createLibraryPdfFilesBridge } from './libraryPdfFilesBridge';
 import { createResumeDuplicatesBridge } from './resumeDuplicatesBridge';
@@ -30,3 +31,5 @@ contextBridge.exposeInMainWorld('resumeDuplicates', Object.freeze(createResumeDu
 contextBridge.exposeInMainWorld('interviewPrep', Object.freeze(createInterviewPrepBridge()));
 
 contextBridge.exposeInMainWorld('aiSettings', Object.freeze(createAiSettingsBridge()));
+
+contextBridge.exposeInMainWorld('journal', Object.freeze(createJournalBridge()));

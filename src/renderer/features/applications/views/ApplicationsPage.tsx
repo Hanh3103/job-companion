@@ -1,8 +1,9 @@
+import { WorkJournalPage } from '../../journal/views/WorkJournalPage';
 import { AiSettingsPage } from '../../settings/views/AiSettingsPage';
 import { Icon } from '../../../components/ui/Icon';
 import { ResumeStageDetails } from '../../cv/views/ResumeStageDetails';
 import { DemoBanner } from '../../../components/layout/DemoBanner';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { InterviewStageDetails } from '../../interview/views/InterviewStageDetails';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
@@ -32,6 +33,15 @@ export function ApplicationsPage(): JSX.Element {
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
   const isSettings = presenter.screen === 'settings';
+  const isJournal = presenter.screen === 'journal';
+  const journalNavigation = useRef<((action: () => void) => void) | null>(null);
+  const registerJournalNavigation = useCallback((guard: ((action: () => void) => void) | null): void => {
+    journalNavigation.current = guard;
+  }, []);
+  function navigate(action: () => void): void {
+    if (isJournal && journalNavigation.current) journalNavigation.current(action);
+    else action();
+  }
   const isResumeDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Resume';
   const isInterviewDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Interview';
   const isStageDetails = isResumeDetails || isInterviewDetails;
@@ -75,19 +85,21 @@ export function ApplicationsPage(): JSX.Element {
           : 'app-shell'
     }>
       <AppSidebar
+        isJournalCurrent={isJournal}
+        onJournal={() => navigate(presenter.openJournal)}
         isSettingsCurrent={isSettings}
-        onSettings={presenter.openSettings}
+        onSettings={() => navigate(presenter.openSettings)}
         isDashboardCurrent={isDashboard}
-        onDashboard={presenter.openDashboard}
+        onDashboard={() => navigate(presenter.openDashboard)}
         isPipelineCurrent={isPipeline}
         isBaseCvCurrent={isBaseCv}
         isDisabled={isBusy || presenter.isLoading}
-        onPipeline={presenter.returnToPipeline}
-        onBaseCv={isBaseCv ? () => undefined : presenter.openBaseCv}
+        onPipeline={() => navigate(presenter.returnToPipeline)}
+        onBaseCv={isBaseCv ? () => undefined : () => navigate(presenter.openBaseCv)}
       />
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
-        {!isSettings && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
+        {!isSettings && !isJournal && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
             {!isPipeline && !isDashboard && !isBaseCv && (
               <button
@@ -130,7 +142,8 @@ export function ApplicationsPage(): JSX.Element {
             </button>
           </div>
         )}
-        <main className={isSettings ? 'pipeline-main ai-settings-main' : 'pipeline-main'}>
+        <main className={isSettings ? 'pipeline-main ai-settings-main' : isJournal ? 'pipeline-main journal-main' : 'pipeline-main'}>
+          {isJournal && <WorkJournalPage onGuardChange={presenter.setCvGuard} onRegisterNavigation={registerJournalNavigation} />}
           {isSettings && <AiSettingsPage onGuardChange={presenter.setCvGuard} />}
           {isDashboard && (
             <DashboardPage
