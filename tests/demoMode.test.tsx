@@ -1,3 +1,4 @@
+import { describeStartupFailure } from '../src/main/infrastructure/startupFailure';
 import { randomUUID } from 'node:crypto';
 import { saveMaster, selectMaster } from '../src/main/features/cv/resumeLibraryRepository';
 import { saveResumeProgress } from '../src/main/features/cv/resumeProgressStorage';
@@ -253,4 +254,23 @@ test('unseeded Interview data requires explicit demo reset before fictional exam
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM applications').get()?.count, 13);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM personal_questions').get()?.count, 0);
   });
+});
+
+
+test('startup diagnostics identify the actual stage and preserve actionable error details', () => {
+  const error = Object.assign(new Error('database is locked'), { code: 'ERR_SQLITE_ERROR' });
+  const message = describeStartupFailure(error, 'database', true, 'not-requested');
+  assert.match(message, /opening or migrating the local database/);
+  assert.match(message, /database is locked/);
+  assert.match(message, /ERR_SQLITE_ERROR/);
+  assert.match(message, /No Demo reset was requested/);
+  assert.doesNotMatch(message, /reset completed/);
+});
+
+test('startup diagnostics distinguish unconfirmed and completed Demo resets', () => {
+  assert.match(describeStartupFailure(new Error('seed failed'), 'demo-seed', true, 'pending'), /outcome is not confirmed/);
+  assert.match(describeStartupFailure(new Error('window failed'), 'window', true, 'completed'), /reset completed/);
+  assert.match(describeStartupFailure(new Error('screen failed'), 'renderer', false, 'not-requested'), /No database reset was performed/);
+  assert.match(describeStartupFailure(null, 'services', true, 'not-requested'), /unexpected startup error/);
+  assert.ok(describeStartupFailure(new Error('x'.repeat(10000)), 'services', true, 'not-requested').length < 1600);
 });

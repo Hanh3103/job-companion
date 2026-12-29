@@ -1,3 +1,4 @@
+import { describeStartupFailure, type StartupStage, type DemoResetState } from './infrastructure/startupFailure';
 import { registerJournalWindowGuard } from './features/journal/journalWindowGuard';
 import { registerJournalHandlers } from './features/journal/journalHandlers';
 import { AiSettingsService } from './features/ai/aiSettingsService';
@@ -38,12 +39,15 @@ import { registerCvHandlers } from './features/cv/cvHandlers';
 
 const demoOptions = readDemoOptions(process.argv, app.isPackaged);
 let demoStartupError = demoOptions.error;
+let startupStage: StartupStage = 'options';
+let demoResetState: DemoResetState = 'not-requested';
 let demoProfile: DemoProfile | undefined;
 if (demoOptions.enabled) {
   try {
+    startupStage = 'profile';
     demoProfile = configureDemoProfile(app);
-  } catch {
-    demoStartupError = 'The isolated demo profile could not be prepared. No normal database was opened.';
+  } catch (error) {
+    demoStartupError = describeStartupFailure(error, 'profile', true, 'not-requested') + '\nNo normal database was opened.';
   }
 }
 
@@ -68,12 +72,10 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   }
 }
 
-function handleStartupFailure(): void {
+function handleStartupFailure(error: unknown): void {
   dialog.showErrorBox(
     demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
-    demoProfile
-      ? 'The demo profile could not start. A confirmed demo reset may already have completed. Normal records are not part of demo resets. Check disk access and available space.'
-      : 'The application could not open its local resources. No database reset was performed. Check disk access and available space.',
+    describeStartupFailure(error, startupStage, Boolean(demoProfile), demoResetState),
   );
   app.quit();
 }
@@ -97,11 +99,20 @@ async function initializeApplication(): Promise<void> {
         app.quit();
         return;
       }
+      demoResetState = 'pending';
     }
+    startupStage = 'session';
     configureSession(session.defaultSession);
+    startupStage = 'profile';
     if (demoProfile) assertDemoProfile(demoProfile);
+    startupStage = 'database';
     database = openDatabase(demoProfile?.databasePath ?? path.join(app.getPath('userData'), 'applications.sqlite'));
-    if (demoProfile) initializeDemoData(database, demoProfile, { reset: demoOptions.reset });
+    if (demoProfile) {
+      startupStage = 'demo-seed';
+      initializeDemoData(database, demoProfile, { reset: demoOptions.reset });
+      if (demoOptions.reset) demoResetState = 'completed';
+    }
+    startupStage = 'services';
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
     const cvRepository = new SqliteCvRepository(database);
@@ -150,9 +161,11 @@ async function initializeApplication(): Promise<void> {
       removeApplications();
     };
 
+    startupStage = 'window';
     applicationWindow = createApplicationWindow({ demoMode: Boolean(demoProfile) });
     journalWindowGuard = registerJournalWindowGuard(applicationWindow, isTrustedSender);
     applicationWindow.on('closed', () => { applicationWindow = null; });
+    startupStage = 'renderer';
     await applicationWindow.loadFile(rendererPath);
 
     if (isDevReloadEnabled) {
@@ -162,8 +175,8 @@ async function initializeApplication(): Promise<void> {
         }
       });
     }
-  } catch {
-    handleStartupFailure();
+  } catch (error) {
+    handleStartupFailure(error);
   }
 }
 
