@@ -3,7 +3,7 @@ import {
   reflectionFields, talkingFields,
   type JournalAssignment, type ReviewInput,
 } from '../../../../shared/contracts/journal';
-import { isJournalDate } from '../../../../shared/contracts/journalCalendar';
+import { addJournalDays, isJournalDate } from '../../../../shared/contracts/journalCalendar';
 import { Icon } from '../../../components/ui/Icon';
 import type { AchievementDraft } from '../models/journalDrafts';
 import { isDirty, suggestedPosition } from '../models/journalDrafts';
@@ -136,6 +136,13 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         </select></label>}
         {showPositions && <JournalPositions presenter={presenter} onClose={() => setShowPositions(false)} />}
         {editingPositionId && presenter.timeline.positions.find(position => position.id === editingPositionId) && <JournalPositionEdit key={editingPositionId} presenter={presenter} position={presenter.timeline.positions.find(position => position.id === editingPositionId)!} onClose={() => setEditingPositionId(null)} />}
+    </JournalCard>
+    <JournalCard title="Weekly recap position" hint="Week reads its position from here. Changes stay in the open weekly draft until you save the week; existing result attributions are not reassigned automatically.">
+      <p className="journal-mono">{presenter.week.input.monday} – {addJournalDays(presenter.week.input.monday, 6)}</p>
+      <PositionPicker label="Position for this week" positions={presenter.timeline.positions} from={presenter.week.input.monday} to={addJournalDays(presenter.week.input.monday, 6)} value={presenter.week.input.position} path="weekly.position" onChange={presenter.chooseWeekPosition} />
+      {!presenter.timeline.positions.some(position => position.start <= addJournalDays(presenter.week.input.monday, 6) && (position.end === null || position.end >= presenter.week.input.monday)) && <small className="journal-muted">No saved position overlaps this week. Add or adjust a position above, or explicitly choose Unassigned.</small>}
+      {presenter.week.input.results.length > 0 && <div className="journal-grid journal-grid-two">{presenter.week.input.results.map((result, index) => <PositionPicker key={result.draftKey} label={'Position for result ' + (index + 1)} positions={presenter.timeline.positions} from={result.date} value={result.position} path={'weekly.results.' + index + '.position'} onChange={position => presenter.editWeek({ ...presenter.week.input, results: presenter.week.input.results.map(item => item.draftKey === result.draftKey ? { ...item, position } : item) })} />)}</div>}
+      <button type="button" className="secondary" onClick={() => presenter.setTab('week')}>Return to Week</button>
     </JournalCard>
     <JournalCard title="Draft year from weekly recaps" hint="Synthesize your weekly recaps into top achievements, proof, and next-level skills.">
       <JournalSourceSummary kind="review" from={input.from} to={input.to} filter={filter} refresh={presenter.refresh} />

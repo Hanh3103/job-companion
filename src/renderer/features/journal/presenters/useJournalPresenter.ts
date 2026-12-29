@@ -225,6 +225,25 @@ export function useJournalPresenter() {
 
   async function save(kind: JournalTab): Promise<boolean> {
     if (uncertain || lock.current) return false;
+    if (kind === 'week') {
+      const missing: Record<string, string> = {};
+      if (week.input.position === undefined) missing['weekly.position'] = 'Choose the weekly recap position here, or explicitly choose Unassigned.';
+      week.input.results.forEach((result, index) => {
+        if (isJournalDate(result.date) && result.position === undefined) missing['weekly.results.' + index + '.position'] = 'Choose this result’s position here, or explicitly choose Unassigned.';
+      });
+      const path = Object.keys(missing)[0];
+      if (path) {
+        setError('Choose the missing weekly positions in Year, then return to Week to save. Your draft is retained.');
+        setValidationTab('review');
+        setFieldErrors(missing);
+        setTab('review');
+        requestAnimationFrame(() => {
+          const controls = document.querySelectorAll<HTMLElement>('#journal-panel-review [data-journal-path]');
+          Array.from(controls).find(control => control.dataset.journalPath === path)?.focus();
+        });
+        return false;
+      }
+    }
     const validation = kind === 'day' ? dayInputSchema.safeParse(day.input)
       : kind === 'week' ? weekInputSchema.safeParse(serializeWeek(week.input))
         : reviewInputSchema.safeParse(serializeReview(review.input));
