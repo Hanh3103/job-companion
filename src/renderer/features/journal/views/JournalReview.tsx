@@ -73,9 +73,9 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         </div>
       </div></div>
     </section>
-    <JournalCard title="Review period and position" hint="Custom review window (any start and end date). Each entry uses the position active on its date."
+    <JournalCard className="journal-review-position" title="Review period and position" hint="Custom review window (any start and end date). Each entry uses the position active on its date."
       actions={<button type="button" className="secondary journal-accent" disabled={showPositions || editingPositionId !== null} onClick={() => setShowPositions(true)}>+ New position</button>}>
-      <div className="journal-grid journal-grid-three">
+      <div className="journal-review-filter-row">
         <label className="journal-show-filter">Show<select value={filter} onChange={event => setFilter(event.target.value)}>
           <option value="all">All positions{validRange ? ' (' + input.from + ' – ' + input.to + ')' : ''}</option>
           {positions.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
@@ -85,7 +85,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
       {positions.length > 0 && <div className="journal-position-chips" aria-label="Position filters">
         {positions.map(position => <div className={'journal-position-chip' + (filter === position.id ? ' journal-active' : '')} key={position.id}>
           <button type="button" className="journal-chip-filter" aria-pressed={filter === position.id} onClick={() => setFilter(filter === position.id ? 'all' : position.id)}>{position.title} <span className="journal-mono">{position.start} – {position.end ?? 'Present'}</span></button>
-          <button type="button" className="journal-chip-edit" aria-label={'Adjust ' + position.title} title="Adjust position" disabled={showPositions || editingPositionId !== null} onClick={() => setEditingPositionId(position.id)}><Icon name="edit" size={16} /></button>
+          <button type="button" className="journal-chip-edit" aria-label={'Adjust ' + position.title} title="Adjust position" disabled={showPositions || editingPositionId !== null} onClick={() => setEditingPositionId(position.id)}><Icon name="edit" size={12} /></button>
         </div>)}
       </div>}
       {showPositions && <JournalPositions presenter={presenter} onClose={() => setShowPositions(false)} />}

@@ -98,12 +98,12 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
   </div>;
 }
 
-export function JournalCard({ title, children, actions, hint, metadata, leadingMetadata, secondaryMetadata }: {
-  title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode; leadingMetadata?: ReactNode; secondaryMetadata?: ReactNode;
+export function JournalCard({ title, children, actions, hint, metadata, leadingMetadata, secondaryMetadata, className }: {
+  title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode; leadingMetadata?: ReactNode; secondaryMetadata?: ReactNode; className?: string;
 }): JSX.Element {
   const titleCard = ['Daily journal', 'Weekly recap', 'Year-end summary'].includes(title);
   const assistant = title.startsWith('Draft ');
-  return <section aria-label={title} className={'journal-card' + (titleCard ? ' journal-title-card' : '') + (assistant ? ' journal-assistant' : '')}>
+  return <section aria-label={title} className={'journal-card' + (titleCard ? ' journal-title-card' : '') + (assistant ? ' journal-assistant' : '') + (className ? ' ' + className : '')}>
     <div className="journal-row"><div className="journal-assistant-heading">{assistant && <span className="journal-assistant-icon"><Icon name="sparkles" size={20} /></span>}<div className="journal-title-copy">
       <div className="journal-card-title"><h2>{title}</h2>{leadingMetadata}
         {titleCard && hint && <span className={(title === 'Daily journal' ? 'journal-muted' : 'journal-pill') + ' journal-time-hint'}>{title === 'Weekly recap' && <Icon name="clock" size={14} />}{hint}</span>}{metadata}

@@ -479,3 +479,27 @@ test('Day re-renders an existing unassigned editor against the latest Year timel
   assert.ok(markup.includes('Inherited from Year position timeline'));
   assert.equal(JSON.stringify(value.day), before);
 });
+
+test('review position controls use the compact layout while preserving timeline data', () => {
+  const value = presenter(assigned);
+  value.review.input.from = '2025-10-01';
+  value.review.input.to = '2026-12-31';
+  value.timeline.positions = [
+    { ...positions[0], id: '77777777-7777-4777-8777-777777777777', title: 'Software Engineer I', start: '2025-10-01', end: '2026-05-31' },
+    { ...positions[0], start: '2026-06-01' },
+  ];
+  const before = JSON.stringify({ review: value.review, timeline: value.timeline });
+  const markup = renderToStaticMarkup(<JournalReview presenter={value} />);
+  const start = markup.indexOf('aria-label="Review period and position"');
+  const section = markup.slice(start, markup.indexOf('</section>', start));
+  assert.ok(section.includes('journal-review-position'));
+  assert.ok(section.includes('journal-review-filter-row'));
+  assert.equal(section.includes('journal-grid-three'), false);
+  assert.ok(section.includes('All positions (2025-10-01 – 2026-12-31)'));
+  assert.ok(section.includes('Software Engineer I'));
+  assert.ok(section.includes('2025-10-01 – 2026-05-31'));
+  assert.ok(section.includes('Software Engineer II'));
+  assert.ok(section.includes('2026-06-01 – Present'));
+  assert.ok(section.includes('aria-label="Adjust Software Engineer II"'));
+  assert.equal(JSON.stringify({ review: value.review, timeline: value.timeline }), before);
+});

@@ -268,3 +268,22 @@
 @media (prefers-reduced-motion: reduce) { .journal-spinner { animation:none; border-top-color:var(--outline-variant); border-right-color:var(--primary); } }
 @media (forced-colors: active) { .journal-draft-error, .journal-draft-point { outline:1px solid Highlight; } }
 
+
+/* Compact Year review-position controls, without changing filters or the edit forms. */
+.journal-year .journal-review-position { gap:10px; }
+.journal-review-position > .journal-row:first-child .journal-title-copy { gap:4px; }
+.journal-review-position > .journal-row:first-child h2 { font-size:14px; line-height:20px; font-weight:500; letter-spacing:0; }
+.journal-review-position > .journal-row:first-child .journal-card-hint { font-size:12px; line-height:16px; }
+.journal-review-position > .journal-row:first-child .journal-header-actions { width:auto; margin-left:auto; flex-shrink:0; }
+.journal-review-position > .journal-row:first-child .journal-header-actions button.secondary { padding:4px 10px; font-size:12px; line-height:16px; }
+.journal-review-filter-row { width:100%; min-width:0; }
+.journal-year .journal-review-position .journal-show-filter { width:50%; max-width:none; gap:4px; font-size:12px; line-height:16px; font-weight:500; }
+.journal-review-position .journal-show-filter select { width:100%; padding:4px 8px; font-size:12px; line-height:18px; font-weight:400; }
+.journal-review-position > .journal-position-chips { padding-top:0; gap:4px; }
+.journal-review-position .journal-position-chip { gap:2px; padding:0 2px 0 8px; background:var(--surface-container-low); color:var(--on-surface); }
+.journal-review-position .journal-position-chip.journal-active { background:var(--surface-container-low); color:var(--on-surface); border-color:var(--outline); }
+.journal-card.journal-review-position .journal-position-chip button, .journal-card.journal-review-position .journal-position-chip button[aria-pressed='true'] { min-height:24px; font-size:12px; line-height:16px; font-weight:500; background:transparent; color:inherit; }
+.journal-review-position .journal-chip-filter .journal-mono { font-size:11px; line-height:16px; font-weight:400; color:var(--on-surface-variant); opacity:1; }
+.journal-card.journal-review-position .journal-position-chip .journal-chip-edit { min-width:24px; min-height:24px; padding:4px; }
+.journal-card.journal-review-position .journal-position-chip button:hover:not(:disabled) { background:var(--surface-container-high); color:var(--on-surface); }
+@media(max-width:640px) { .journal-year .journal-review-position .journal-show-filter { width:100%; } }
