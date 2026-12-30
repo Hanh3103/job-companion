@@ -1,13 +1,13 @@
 import { reconcileJournalItem } from '../models/journalDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  dayInputSchema, weekInputSchema, reviewInputSchema,
+  dayInputSchema, savedDayInputSchema, weekInputSchema, reviewInputSchema,
   type JournalDay, type JournalWeek, type JournalReview, type JournalReceipt,
   type JournalResult, type PositionTimeline, type JournalKind,
 } from '../../../../shared/contracts/journal';
 import { todayDate, isJournalDate, journalMonday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
 import {
-  editor, initialWeek, isDirty, newDay, newWeek, newReview, savedDay, savedWeek, savedReview,
+  editor, initialWeek, isDirty, newDay, newWeek, newReview, savedDay, savedWeek, savedReview, toggleDayPromotionInput,
   serializeWeek, serializeReview, suggestedPosition, type JournalTab, type DayDraft, type WeekDraft, type ReviewDraft,
 } from '../models/journalDrafts';
 import { journalClient } from '../journalClient';
@@ -146,7 +146,7 @@ export function useJournalPresenter() {
     if (token) void journalClient.resolveWindowAction({ token, allow: false });
   }
 
-  async function adopt(receipt: JournalReceipt): Promise<boolean> {
+  async function adopt(receipt: JournalReceipt, options?: { preserveDayDraft?: boolean }): Promise<boolean> {
     if (receipt.kind === 'positions') {
       await reloadTimeline();
       setRefresh(value => value + 1);
@@ -158,14 +158,19 @@ export function useJournalPresenter() {
       setError('The operation committed, but the saved version changed afterwards. Compare it with your held draft.');
       return false;
     }
-    if (receipt.kind === 'day' && receipt.key === day.key) setDay(savedDay(record as JournalDay, receipt.key, timeline.positions));
+    if (receipt.kind === 'day' && receipt.key === day.key) {
+      const next = savedDay(record as JournalDay, receipt.key, timeline.positions);
+      setDay(options?.preserveDayDraft && isDirty(day)
+        ? { ...next, input: { ...day.input, promotionPoint: next.input.promotionPoint } }
+        : next);
+    }
     if (receipt.kind === 'week') setWeek(savedWeek(record as JournalWeek, receipt.key, timeline.positions));
     if (receipt.kind === 'review') setReview(savedReview(record as JournalReview));
     setRefresh(value => value + 1);
     return true;
   }
 
-  async function mutate(action: () => Promise<JournalResult<JournalReceipt>>, kind?: JournalTab, operationId?: string, targetKey?: string | null, afterCommit?: () => void): Promise<boolean> {
+  async function mutate(action: () => Promise<JournalResult<JournalReceipt>>, kind?: JournalTab, operationId?: string, targetKey?: string | null, afterCommit?: () => void, options?: { preserveDayDraft?: boolean }): Promise<boolean> {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -177,10 +182,10 @@ export function useJournalPresenter() {
       const state = requireData(await journalClient.operation({ operationId }));
       if (state.status === 'absent') {
         setError('No commit was recorded. Your held input is unchanged. Retry the write explicitly or cancel the pending operation.');
-        setUncertain({ retry: () => mutate(action, kind, operationId, targetKey, afterCommit), label: 'Retry uncommitted write', canCancel: true });
+        setUncertain({ retry: () => mutate(action, kind, operationId, targetKey, afterCommit, options), label: 'Retry uncommitted write', canCancel: true });
         return false;
       }
-      const adopted = await adopt(state.receipt);
+      const adopted = await adopt(state.receipt, options);
       setUncertain(null);
       return adopted;
     }
@@ -197,7 +202,7 @@ export function useJournalPresenter() {
         throw new Error(result.message);
       }
       committed = result.data;
-      const adopted = await adopt(committed);
+      const adopted = await adopt(committed, options);
       setUncertain(null);
       if (!adopted) return false;
       afterCommit?.();
@@ -212,7 +217,7 @@ export function useJournalPresenter() {
         lock.current = true;
         setBusy(true);
         try {
-          const adopted = receipt ? await adopt(receipt) : await reconcileOnly();
+          const adopted = receipt ? await adopt(receipt, options) : await reconcileOnly();
           if (adopted) { setUncertain(null); setError(''); setNotice('Saved operation reconciled.'); afterCommit?.(); }
           return adopted;
         } catch { setError('Could not reconcile saved storage. Your held input is retained. Retry reconciliation.'); return false; }
@@ -276,6 +281,25 @@ export function useJournalPresenter() {
     }
     const request = { operationId, expectedRevision: review.revision, key: review.key, input: reviewInputSchema.parse(serializeReview(review.input)) };
     return mutate(() => journalClient.saveReview(request), kind, operationId, review.key);
+  }
+
+  async function toggleDayPromotion(date: string): Promise<boolean> {
+    if (uncertain || lock.current || externalBusy || isLoading) return false;
+    const operationId = crypto.randomUUID();
+    let nextPromotion = false;
+    const saved = await mutate(async () => {
+      const current = await journalClient.get({ kind: 'day', key: date });
+      if (!current.ok) return current;
+      const record = current.data as JournalDay | null;
+      const change = toggleDayPromotionInput(date, timeline.positions, record);
+      nextPromotion = change.input.promotionPoint;
+      // Keep the selected day's draft revision so a concurrent change conflicts instead of silently rebasing it.
+      const expectedRevision = date === day.key ? day.revision : record?.revision ?? 0;
+      if (change.action === 'delete') return journalClient.deleteDay({ operationId, expectedRevision, date });
+      return journalClient.saveDay({ operationId, expectedRevision, input: savedDayInputSchema.parse(change.input) });
+    }, 'day', operationId, date, undefined, { preserveDayDraft: true });
+    if (saved) setNotice(nextPromotion ? 'Promotion point added.' : 'Promotion point removed.');
+    return saved;
   }
 
   function discard(kind: JournalTab): void {
@@ -390,7 +414,7 @@ export function useJournalPresenter() {
     isLoading, loadFailed, isBusy: isBusy || externalBusy, isBlocked: isLoading || loadFailed || isBusy || externalBusy || Boolean(uncertain), error, notice, setError, setNotice,
     setPositionDirty, setExternalBusy, fieldErrors, validationTab, deletionHold, setDeletionHold,
     cancelUncommitted: () => { if (uncertain?.canCancel) { setUncertain(null); setError('Pending write canceled. Held edits are retained.'); } },
-    guard, resolveGuard, conflict, setConflict, useSavedConflict, keepHeldConflict, uncertain, refresh, mutate, save, navigate,
+    guard, resolveGuard, conflict, setConflict, useSavedConflict, keepHeldConflict, uncertain, refresh, mutate, save, toggleDayPromotion, navigate,
     reconcile: async () => {
       if (await uncertain?.retry()) {
         const pending = guard;

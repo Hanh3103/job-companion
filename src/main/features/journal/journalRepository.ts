@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
-  dayInputSchema, weekInputSchema, reviewInputSchema, positionInputSchema,
+  savedDayInputSchema, weekInputSchema, reviewInputSchema, positionInputSchema,
   type JournalDay, type JournalWeek, type JournalReview, type JournalKind,
   type JournalReceipt, type PositionTimeline, type ListRequest, type OperationState,
 } from '../../../shared/contracts/journal';
@@ -33,7 +33,7 @@ export class JournalRepository {
     const row = rowSchema.parse(raw);
     const metadata = { key: row.record_key, revision: row.revision, createdAt: row.created_at, updatedAt: row.updated_at };
     const input = row.data === null ? null : readJournalInput(this.database, kind, key);
-    if (kind === 'day') return { ...metadata, input: input === null ? null : dayInputSchema.parse(input) };
+    if (kind === 'day') return { ...metadata, input: input === null ? null : savedDayInputSchema.parse(input) };
     if (kind === 'week') return { ...metadata, input: input === null ? null : weekInputSchema.parse(input) };
     return { ...metadata, input: input === null ? null : reviewInputSchema.parse(input) };
   }
@@ -78,7 +78,7 @@ export class JournalRepository {
       throw new JournalError('CONFLICT', 'The saved record changed. Your draft is retained. Compare the saved version before choosing which to keep.');
     }
     const now = this.now();
-    const parsed = input === null ? null : kind === 'day' ? dayInputSchema.parse(input) : kind === 'week' ? weekInputSchema.parse(input) : reviewInputSchema.parse(input);
+    const parsed = input === null ? null : kind === 'day' ? savedDayInputSchema.parse(input) : kind === 'week' ? weekInputSchema.parse(input) : reviewInputSchema.parse(input);
     this.database.exec('SAVEPOINT journal_record_write');
     try {
     this.database.prepare(`

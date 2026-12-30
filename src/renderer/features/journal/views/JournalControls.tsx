@@ -6,9 +6,31 @@ import { Modal } from '../../../components/ui/Modal';
 import { Icon } from '../../../components/ui/Icon';
 import { journalClient } from '../journalClient';
 
-export function formatJournalDate(value: string): string {
+function formatCivilDate(value: string, options: Intl.DateTimeFormatOptions): string {
   if (!isCivilDate(value)) return value;
-  return new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z'));
+  return new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z'));
+}
+
+export function formatJournalDate(value: string): string {
+  return formatCivilDate(value, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function formatJournalShortDate(value: string): string {
+  return formatCivilDate(value, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function formatJournalWeekday(value: string): string {
+  return formatCivilDate(value, { weekday: 'short' });
+}
+
+export function formatJournalMonthDay(value: string): string {
+  return formatCivilDate(value, { month: 'short', day: 'numeric' });
+}
+
+export function formatJournalWeekRange(monday: string): string {
+  if (!isCivilDate(monday)) return monday;
+  const end = addJournalDays(monday, 4);
+  return formatJournalMonthDay(monday) + ', ' + monday.slice(0, 4) + ' – ' + formatJournalMonthDay(end) + ', ' + end.slice(0, 4);
 }
 
 export const JournalValidationContext = createContext<Record<string, string>>({});
@@ -76,14 +98,16 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
   </div>;
 }
 
-export function JournalCard({ title, children, actions, hint, metadata, leadingMetadata }: { title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode; leadingMetadata?: ReactNode }): JSX.Element {
+export function JournalCard({ title, children, actions, hint, metadata, leadingMetadata, secondaryMetadata }: {
+  title: string; children?: ReactNode; actions?: ReactNode; hint?: string; metadata?: ReactNode; leadingMetadata?: ReactNode; secondaryMetadata?: ReactNode;
+}): JSX.Element {
   const titleCard = ['Daily journal', 'Weekly recap', 'Year-end summary'].includes(title);
   const assistant = title.startsWith('Draft ');
   return <section aria-label={title} className={'journal-card' + (titleCard ? ' journal-title-card' : '') + (assistant ? ' journal-assistant' : '')}>
     <div className="journal-row"><div className="journal-assistant-heading">{assistant && <span className="journal-assistant-icon"><Icon name="sparkles" size={20} /></span>}<div className="journal-title-copy">
       <div className="journal-card-title"><h2>{title}</h2>{leadingMetadata}
         {titleCard && hint && <span className={(title === 'Daily journal' ? 'journal-muted' : 'journal-pill') + ' journal-time-hint'}>{title === 'Weekly recap' && <Icon name="clock" size={14} />}{hint}</span>}{metadata}
-      </div>{!titleCard && hint && <p className="journal-muted journal-card-hint">{hint}</p>}
+      </div>{secondaryMetadata}{!titleCard && hint && <p className="journal-muted journal-card-hint">{hint}</p>}
     </div></div>{actions && <div className="journal-buttons journal-header-actions">{actions}</div>}</div>{children}
   </section>;
 }
@@ -177,10 +201,10 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen, exclu
       <button type="button" className="journal-history-toggle" aria-expanded={expanded} aria-controls={historyBodyId} onClick={() => setExpanded(value => !value)}>
         <Icon name={expanded ? 'chevronDown' : 'chevronRight'} /><strong>{title}</strong>
         {primary?.input && <span className="journal-mono">{kind === 'review' ? (primary as JournalReview).input!.from + ' – ' + (primary as JournalReview).input!.to : historyLabel(kind, primary)}</span>}
-        {primary?.input && kind === 'review' && <span className="journal-pill journal-history-role">{[(primary as JournalReview).input!.currentRole, (primary as JournalReview).input!.targetRole].filter(Boolean).join(' → ')}</span>}
+        {primary?.input && kind === 'review' && reviewPositionLabel(primary as JournalReview) && <span className="journal-pill journal-success journal-history-role">{reviewPositionLabel(primary as JournalReview)}</span>}
       </button>
       {expanded && <div className="journal-buttons journal-compact-actions">
-        {primary?.input && kind !== 'review' && <button type="button" className="secondary" aria-label={'Edit ' + kind + ' ' + primary.key} onClick={() => onOpen(primary.key)}><Icon name="edit" size={15} />{kind === 'week' ? 'Edit' : 'Edit ' + primary.key}</button>}
+        {primary?.input && kind !== 'review' && <button type="button" className="secondary" aria-label={'Edit ' + kind + ' ' + primary.key} onClick={() => onOpen(primary.key)}><Icon name="edit" size={15} />Edit</button>}
         {primary?.input && kind === 'review' && <button type="button" className="secondary" onClick={() => { setFull(value => !value); setExpanded(true); }}>{full ? 'Hide full summary' : 'View full summary'}</button>}
         {(records.some(record => record.key !== primary?.key) || hasMore) && <button type="button" className="secondary" aria-expanded={showOlder} onClick={() => setShowOlder(value => !value)}>{showOlder ? 'Hide older ' : 'Older '}{older}</button>}
       </div>}
@@ -195,7 +219,7 @@ export function JournalHistory({ kind, before, immediate, refresh, onOpen, exclu
       </div>}
       {showOlder && <div className="journal-history-older">{records.filter(record => record.key !== primary?.key).map(record => <details className="journal-history-older-row" key={record.key}>
         <summary><span className="journal-mono">{historyLabel(kind, record)}</span>{kind !== 'review' && <span className="journal-history-excerpt">{kind === 'day' ? (record as JournalDay).input?.done : (record as JournalWeek).input?.results.filter(item => item.starred).map(item => item.action).join(' · ') || 'No starred results'}</span>}</summary><HistoryContent kind={kind} record={record} full={kind === 'review'} />
-        {kind !== 'review' && <button type="button" className="secondary" onClick={() => onOpen(record.key)}>Edit {record.key}</button>}
+        {kind !== 'review' && <button type="button" className="secondary" aria-label={'Edit ' + kind + ' ' + record.key} onClick={() => onOpen(record.key)}>Edit</button>}
       </details>)}{hasMore && <button type="button" className="secondary" disabled={isLoading} onClick={() => { void loadMore(); }}>Load more older {older}</button>}</div>}
     </div>
   </section>;
@@ -206,15 +230,25 @@ function historyLabel(kind: JournalKind, record: HistoryRecord): string {
     const input = (record as JournalReview).input;
     return input ? input.from + ' – ' + input.to + ([input.currentRole, input.targetRole].filter(Boolean).length ? ' · ' + [input.currentRole, input.targetRole].filter(Boolean).join(' → ') : '') : record.key;
   }
-  return kind === 'week' ? record.key + ' – ' + addJournalDays(record.key, 6) : record.key;
+  if (kind === 'week') return record.key + ' – ' + addJournalDays(record.key, 6);
+  return formatJournalShortDate(record.key);
+}
+
+function reviewPositionLabel(record: JournalReview): string {
+  const input = record.input;
+  if (!input) return '';
+  const role = input.currentRole.trim();
+  if (role) return role;
+  const position = input.achievements.find(item => item.position?.title.trim())?.position;
+  return position?.title.trim() ?? '';
 }
 
 export function HistoryContent({ kind, record, full = true }: { kind: JournalKind; record: HistoryRecord; full?: boolean }): JSX.Element {
   if (!record.input) return <p>Nothing saved yet</p>;
   if (kind === 'day') {
     const input = (record as JournalDay).input!;
-    return <div className="journal-prose journal-history-day"><div className="journal-row"><span className="journal-mono">{record.key}</span><span className={'journal-pill' + (input.promotionPoint ? ' journal-promotion-pill' : '')}><Icon name="star" size={14} className={input.promotionPoint ? 'journal-filled-star' : ''} />{input.promotionPoint ? 'Promotion point' : 'Not starred'}</span></div>
-      <span className="journal-pill">{input.position?.title ?? 'Unassigned'}</span><p>{input.done}</p>
+    return <div className="journal-prose journal-history-day"><div className="journal-row"><span className="journal-mono">{formatJournalShortDate(record.key)}</span><span className={'journal-pill' + (input.promotionPoint ? ' journal-promotion-pill' : '')}><Icon name="star" size={14} className={input.promotionPoint ? 'journal-filled-star' : ''} />{input.promotionPoint ? 'Promotion point' : 'Not starred'}</span></div>
+      <span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'Unassigned'}</span><p>{input.done}</p>
       <div className="journal-entry-meta">{input.proof && <span>Proof: {input.proof}</span>}{input.blocker && <span className="journal-blocker">Blocker: {input.blocker}</span>}</div></div>;
   }
   if (kind === 'week') {
@@ -224,17 +258,44 @@ export function HistoryContent({ kind, record, full = true }: { kind: JournalKin
       <p><strong>Planned focus: </strong>{input.notes.nextFocus || 'No focus recorded.'}</p></div>;
   }
   const input = (record as JournalReview).input!;
-  if (!full) return <div className="journal-grid journal-grid-two journal-history-year-preview"><div><h3>Highlights</h3>{input.achievements.filter(item => item.date >= input.from && item.date <= input.to).map((item, index) => <p key={item.storageKey ?? item.id ?? 'achievement-' + index}>{item.achievement}</p>)}{!input.achievements.some(item => item.date >= input.from && item.date <= input.to) && <p>No achievements recorded.</p>}</div><div><h3>Goals for the next period</h3><p>{input.reflections.nextGoals || 'No goals recorded.'}</p></div></div>;
+  const role = reviewPositionLabel(record as JournalReview);
+  const achievementsHeading = role ? 'Top achievements (' + role + ')' : 'Top achievements';
+  const windowAchievements = input.achievements.filter(item => item.date >= input.from && item.date <= input.to);
+  const calibrationNotes = [
+    ['Feedback from others', input.reflections.feedback],
+    ['Area I am improving', input.reflections.improving],
+    ['If not yet', input.talking.ifNotYet],
+  ].filter((entry): entry is [string, string] => Boolean(entry[1].trim()));
+  const calibration = <details className="journal-history-calibration">
+    <summary>Calibration notes</summary>
+    {calibrationNotes.length
+      ? calibrationNotes.map(([label, value]) => <p key={label}><strong>{label}: </strong>{value}</p>)
+      : <p>No calibration notes recorded for this year.</p>}
+  </details>;
+  if (!full) return <div className="journal-history-year">
+    <div className="journal-grid journal-grid-two journal-history-year-preview">
+      <div>
+        <h3>{achievementsHeading}</h3>
+        {windowAchievements.length ? <ul className="journal-history-bullets">{windowAchievements.map((item, index) => <li key={item.storageKey ?? item.id ?? 'achievement-' + index}><strong>{item.achievement}</strong>{item.impact && ' · ' + item.impact}</li>)}</ul> : <p>No achievements recorded.</p>}
+      </div>
+      <div>
+        <h3>Goals set for this year (compare with results)</h3>
+        <p>{input.reflections.nextGoals || 'No goals recorded.'}</p>
+      </div>
+    </div>
+    {calibration}
+  </div>;
   return <div className="journal-prose"><p>{[input.currentRole, input.targetRole].filter(Boolean).join(' → ')}</p>
-    <h3>Top achievements</h3>{input.achievements.filter(item => item.date >= input.from && item.date <= input.to).map((item, index) => <div key={item.storageKey ?? item.id ?? 'achievement-' + index}>
+    <h3>{achievementsHeading}</h3>{windowAchievements.length ? windowAchievements.map((item, index) => <div key={item.storageKey ?? item.id ?? 'achievement-' + index}>
       <p><strong>{item.achievement}</strong> · {item.date} · {item.position?.title ?? 'Unassigned'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
-    </div>)}<p><strong>Goals recorded for the next period: </strong>{input.reflections.nextGoals || 'No goals recorded.'}</p>
+    </div>) : <p>No achievements recorded.</p>}<p><strong>Goals recorded for the next period: </strong>{input.reflections.nextGoals || 'No goals recorded.'}</p>
     {full && <><h3>Promotion readiness &amp; reflections</h3>{Object.entries(input.reflections).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
       <h3>Meeting talking points</h3>{Object.entries(input.talking).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
       {input.positionSections?.map(section => <section key={section.position?.id ?? 'unassigned'}><h3>{section.position?.title ?? 'Unassigned'} notes</h3>
         {Object.entries(section.reflections).map(([key, value]) => value && <p key={'reflection-' + key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
         {Object.entries(section.talking).map(([key, value]) => value && <p key={'talking-' + key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
-      </section>)}</>}
+      </section>)}
+      {calibration}</>}
   </div>;
 }
 const reviewLabels: Record<string, string> = { previousGoals: 'Goals from last review', nextResponsibilities: 'Responsibilities at the next level', feedback: 'Feedback from others', improving: 'Area I am improving', nextGoals: 'Goals for next year', open: 'Open', evidence: 'Evidence', ask: 'Ask', ifNotYet: 'If not yet', close: 'Close' };

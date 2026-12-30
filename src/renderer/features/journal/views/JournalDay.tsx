@@ -3,13 +3,30 @@ import type { JournalDay as SavedDay } from '../../../../shared/contracts/journa
 import { addJournalDays, journalMonday, journalWeekday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { journalClient } from '../journalClient';
-import { Confirmation, JournalCard, JournalField, JournalHistory, formatJournalDate } from './JournalControls';
+import { Confirmation, JournalCard, JournalField, formatJournalDate, formatJournalMonthDay, formatJournalWeekday } from './JournalControls';
 import { Icon } from '../../../components/ui/Icon';
+
+function weekRangeLabel(monday: string): string {
+  const end = addJournalDays(monday, 6);
+  if (monday.slice(0, 4) === end.slice(0, 4)) {
+    return formatJournalMonthDay(monday) + ' – ' + formatJournalMonthDay(end) + ', ' + monday.slice(0, 4);
+  }
+  return formatJournalMonthDay(monday) + ', ' + monday.slice(0, 4) + ' – ' + formatJournalMonthDay(end) + ', ' + end.slice(0, 4);
+}
 
 export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const { day } = presenter;
   const input = day.input;
+  const today = todayDate();
   const monday = journalMonday(input.date);
+  const currentMonday = journalMonday(today);
+  const previousMonday = addJournalDays(currentMonday, -7);
+  const nextWeekDisabled = monday >= currentMonday;
+  const weekHeading = monday === currentMonday
+    ? 'This week'
+    : monday === previousMonday
+      ? 'Last week (' + weekRangeLabel(monday) + ')'
+      : 'Week of ' + formatJournalMonthDay(monday) + ', ' + monday.slice(0, 4);
   const isWeekend = [0, 6].includes(journalWeekday(input.date));
   const [records, setRecords] = useState<SavedDay[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,8 +52,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
     return () => { active = false; };
   }, [monday, presenter.refresh, retry]);
   const days = Array.from({ length: 7 }, (_, index) => addJournalDays(monday, index));
-  const weekdayCount = records.filter(record => days.slice(0, 5).includes(record.key)).length;
-  const weekendCount = records.filter(record => days.slice(5).includes(record.key)).length;
+  const weekdayCount = records.filter(record => days.slice(0, 5).includes(record.key) && Boolean(record.input?.done.trim())).length;
   function restoreHeldDraft(): void {
     if (heldBeforeDelete.current) presenter.setDay(heldBeforeDelete.current);
     heldBeforeDelete.current = null;
@@ -71,16 +87,20 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
     });
   }
   return <div className="journal-stack journal-day">
-    <JournalCard title="Daily journal" hint="optional, about 1 minute" leadingMetadata={<span className="journal-date-badge journal-mono">{formatJournalDate(input.date)}{input.date === todayDate() ? ' · Today' : ''}</span>} metadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'Unassigned'}</span>} actions={<>
-      <button type="button" className="secondary journal-promotion-toggle" aria-pressed={input.promotionPoint} onClick={() => presenter.editDay({ ...input, promotionPoint: !input.promotionPoint })}><Icon name="star" className={input.promotionPoint ? 'journal-filled-star' : ''} /> Promotion point</button>
-    </>}>
-      <details className="journal-context-controls"><summary>Change date</summary>
-        <JournalField label="Choose date" type="date" value={input.date} onChange={value => { if (value) presenter.navigate('day', value); }} />
-        <div className="journal-buttons journal-date-navigation"><button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, -1))}>Previous day</button>
-<button type="button" className="secondary" onClick={() => presenter.navigate('day', addJournalDays(input.date, 1))}>Next day</button>
-<button type="button" className="secondary" onClick={() => presenter.navigate('day', todayDate())}>Today</button></div></details>
+    <JournalCard title="Daily journal" hint="optional, about 1 minute"
+      leadingMetadata={<>
+        <span className="journal-date-badge journal-mono">{formatJournalDate(input.date)}</span>
+        <span className="journal-week-switcher" role="group" aria-label="Switch week">
+          <button type="button" className="secondary" aria-label="Previous week" onClick={() => presenter.navigate('day', addJournalDays(input.date, -7))}>
+            <Icon name="chevronRight" size={14} className="journal-flip-icon" /> Prev week
+          </button>
+          <button type="button" className="secondary" aria-label="Next week" disabled={nextWeekDisabled} onClick={() => presenter.navigate('day', addJournalDays(input.date, 7))}>
+            Next week <Icon name="chevronRight" size={14} />
+          </button>
+        </span>
+      </>}
+      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'Unassigned'}</span>}>
     </JournalCard>
-    <JournalHistory kind="day" before={input.date} refresh={presenter.refresh} onOpen={openEntry} />
     <form noValidate className="journal-card journal-day-form" aria-label="Daily journal entry" onSubmit={event => { event.preventDefault(); void presenter.save('day'); }}>
       <JournalField label="What did I get done today?" value={input.done} required rows={3} limit={8000}
         placeholder="Shipped a fix, unblocked a teammate, led a design review..." onChange={done => presenter.editDay({ ...input, done })} />
@@ -88,31 +108,34 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
         <JournalField label="Proof or feedback (optional)" value={input.proof} placeholder="PR link, metric, or shout-out..." onChange={proof => presenter.editDay({ ...input, proof })} />
         <JournalField label="Blocker (optional)" value={input.blocker} placeholder="Waiting on review, unclear spec, environment issue..." onChange={blocker => presenter.editDay({ ...input, blocker })} />
       </div>
-      <div className="journal-row"><small className="journal-muted">Editing {formatJournalDate(input.date)}{input.date === todayDate() ? ' (Today)' : ''}</small>
-        <div className="journal-buttons">{isWeekend && day.revision > 0 && records.some(record => record.key === day.key) && <button type="button" className="danger secondary" onClick={() => {
-          const record = records.find(record => record.key === day.key);
+      <div className="journal-row"><small className="journal-muted">Editing {formatJournalDate(input.date)}{input.date === today ? ' (Today)' : ''}</small>
+        <div className="journal-buttons">{isWeekend && day.revision > 0 && records.some(record => record.key === day.key && Boolean(record.input?.done.trim())) && <button type="button" className="danger secondary" onClick={() => {
+          const record = records.find(record => record.key === day.key && Boolean(record.input?.done.trim()));
           if (record) requestDelete(record);
         }}>Delete {input.date}</button>}
-          <button type="submit"><Icon name="save" /> {input.date === todayDate() ? 'Save today' : 'Save entry'}</button>
+          <button type="submit"><Icon name="save" /> {input.date === today ? 'Save today' : 'Save entry'}</button>
         </div>
       </div>
     </form>
-    <section className="journal-stack journal-section" aria-label="This week entries">
-      <div className="journal-row"><div className="journal-buttons"><h2>This week</h2>
-        {!loading && !error && <><span className="journal-pill">{weekdayCount} / 5 days logged</span><span className="journal-pill">{weekendCount} / 2 weekend days logged</span></>}
+    <section className="journal-stack journal-section" aria-label={weekHeading + ' entries'}>
+      <div className="journal-row"><div className="journal-buttons"><h2>{weekHeading}</h2>
+        {!loading && !error && <span className="journal-pill">{weekdayCount} / 5 days logged</span>}
       </div><small className="journal-muted">Monday to Friday · Used to draft your weekly recap</small></div>
       {loading && <p role="status">Loading saved entries…</p>}
       {error && <p role="alert">{error} <button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-      <div className="journal-day-list">{!loading && !error && days.slice(0, 5).map((date, index) => {
+      <div className="journal-day-list">{!loading && !error && days.slice(0, 5).map(date => {
         const record = records.find(record => record.key === date);
         const saved = record?.input;
+        const hasEntry = Boolean(saved?.done.trim());
+        const promotionPoint = Boolean(saved?.promotionPoint);
         return <article className={'journal-day-row' + (date === input.date ? ' journal-selected' : '')} aria-current={date === input.date ? 'true' : undefined} key={date}>
-          <div className="journal-prose"><div className="journal-buttons"><strong>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][index]}</strong><span className="journal-mono">{date}</span>
-            {date === todayDate() && <span className="journal-pill journal-success">Today</span>}
-            {saved && <span className="journal-pill">{saved.position?.title ?? 'Unassigned'}</span>}{saved?.promotionPoint && <span className="journal-pill journal-promotion-pill"><Icon name="star" size={14} className="journal-filled-star" />Promotion point</span>}
-          </div>{saved ? <><p>{saved.done}</p><div className="journal-entry-meta">{saved.proof && <span>Proof: {saved.proof}</span>}{saved.blocker && <span className="journal-blocker">Blocker: {saved.blocker}</span>}</div></> : <p><em>Not written yet</em></p>}</div>
-          <div className="journal-buttons journal-compact-actions"><button id={'journal-write-' + date} type="button" className="secondary" aria-label={(saved ? 'Edit' : 'Write') + ' entry for ' + date} onClick={() => openEntry(date)}><Icon name="edit" size={15} /> {saved ? 'Edit' : 'Write'}</button>
-            {record && <button type="button" className="danger secondary" onClick={() => requestDelete(record)} aria-label={'Delete entry for ' + date}><Icon name="trash" size={15} /> Delete</button>}</div>
+          <div className="journal-prose"><div className="journal-buttons"><strong>{formatJournalWeekday(date)}</strong><span className="journal-mono">{formatJournalMonthDay(date)}</span>
+            {date === today && <span className="journal-pill journal-success">Today</span>}
+            {hasEntry && <span className="journal-position-badge"><Icon name="badge" size={14} />{saved?.position?.title ?? 'Unassigned'}</span>}
+          </div>{hasEntry ? <><p>{saved?.done}</p><div className="journal-entry-meta">{saved?.proof && <span>Proof: {saved.proof}</span>}{saved?.blocker && <span className="journal-blocker">Blocker: {saved.blocker}</span>}</div></> : <p><em>Not written yet</em></p>}</div>
+          <div className="journal-buttons journal-compact-actions"><button id={'journal-write-' + date} type="button" className="secondary" aria-label={(hasEntry ? 'Edit' : 'Write') + ' entry for ' + date} onClick={() => openEntry(date)}><Icon name="edit" size={15} /> {hasEntry ? 'Edit' : 'Write'}</button>
+            <button type="button" className="secondary journal-promotion-toggle" aria-pressed={promotionPoint} aria-label={'Promotion point for ' + date} onClick={() => { void presenter.toggleDayPromotion(date); }}><Icon name="star" size={15} className={promotionPoint ? 'journal-filled-star' : ''} /> Promotion point</button>
+            {record && hasEntry && <button type="button" className="danger secondary" onClick={() => requestDelete(record)} aria-label={'Delete entry for ' + date}><Icon name="trash" size={15} /> Delete</button>}</div>
         </article>;
       })}</div>
     </section>

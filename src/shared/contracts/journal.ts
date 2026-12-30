@@ -36,14 +36,24 @@ export const talkingFields = [
 export const weekNotesSchema = z.object({ beyondRole: journalNote, feedback: journalNote, problemSolved: journalNote, learned: journalNote, nextFocus: journalNote }).strict();
 export const reflectionsSchema = z.object({ previousGoals: journalNote, nextResponsibilities: journalNote, feedback: journalNote, improving: journalNote, nextGoals: journalNote }).strict();
 export const talkingSchema = z.object({ open: journalNote, evidence: journalNote, ask: journalNote, ifNotYet: journalNote, close: journalNote }).strict();
-export const dayInputSchema = z.object({
+const dayInputFields = {
   date: journalDate,
   position: assignmentSchema,
   promotionPoint: z.boolean(),
-  done: journalNote.refine(value => Boolean(value.trim()), 'Please enter what you got done before saving.'),
+  done: journalNote,
   proof: journalEvidence,
   blocker: journalEvidence,
-}).strict();
+};
+const dayInputBaseSchema = z.object(dayInputFields).strict();
+function requireDone(value: z.infer<typeof dayInputBaseSchema>, context: z.RefinementCtx): void {
+  if (!value.done.trim()) context.addIssue({ code: 'custom', message: 'Please enter what you got done before saving.', path: ['done'] });
+}
+/** A written daily entry always needs accomplishment text. */
+export const dayInputSchema = dayInputBaseSchema.superRefine(requireDone);
+/** Storage also holds a promotion-only marker for a starred day not written yet. */
+export const savedDayInputSchema = dayInputBaseSchema.superRefine((value, context) => {
+  if (!value.done.trim() && !value.promotionPoint) requireDone(value, context);
+});
 export const resultSchema = z.object({
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
@@ -57,7 +67,7 @@ export const resultSchema = z.object({
 export const weekInputSchema = z.object({
   monday: journalDate.refine(value => isJournalDate(value) && journalMonday(value) === value, 'Choose a Monday.'),
   position: assignmentSchema,
-  results: z.array(resultSchema).max(3),
+  results: z.array(resultSchema),
   notes: weekNotesSchema,
 }).strict().superRefine((value, context) => {
   if (!value.results.length && !Object.values(value.notes).some(note => note.trim())) {
@@ -77,6 +87,8 @@ export const achievementSchema = z.object({
   achievement: journalEvidence.refine(value => Boolean(value.trim()), 'Achievement is required.'),
   impact: journalEvidence,
   skill: journalEvidence,
+  /** Saved provenance label, for example the starred recap a draft came from. */
+  source: journalTitle.optional(),
 }).strict();
 export const reviewPositionSectionSchema = z.object({ position: assignmentSchema, reflections: reflectionsSchema, talking: talkingSchema }).strict();
 export const reviewInputSchema = z.object({
@@ -130,7 +142,7 @@ export const listRequestSchema = z.object({
 export type RecordRequest = z.infer<typeof recordRequestSchema>;
 export type ListRequest = z.infer<typeof listRequestSchema>;
 const mutation = { operationId: uuid, expectedRevision: revision };
-export const saveDaySchema = z.object({ ...mutation, input: dayInputSchema }).strict();
+export const saveDaySchema = z.object({ ...mutation, input: savedDayInputSchema }).strict();
 export const saveWeekSchema = z.object({ ...mutation, input: weekInputSchema }).strict();
 export const saveReviewSchema = z.object({ ...mutation, key: uuid.nullable(), input: reviewInputSchema }).strict();
 export const deleteDaySchema = z.object({ ...mutation, date: journalDate }).strict();

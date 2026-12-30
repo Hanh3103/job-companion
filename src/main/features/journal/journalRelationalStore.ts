@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
-  dayInputSchema, weekInputSchema, reviewInputSchema,
+  savedDayInputSchema, weekInputSchema, reviewInputSchema,
   type DayInput, type WeekInput, type ReviewInput, type JournalKind, type JournalAssignment,
 } from '../../../shared/contracts/journal';
 
@@ -56,7 +56,7 @@ export function syncJournalRecord(database: DatabaseSync, kind: JournalKind, key
     return id;
   }
   if (kind === 'day') {
-    const day = dayInputSchema.parse(input);
+    const day = savedDayInputSchema.parse(input);
     note('day', null, 0, day.date, day.position, { done: day.done, proof: day.proof, blocker: day.blocker, promotionPoint: day.promotionPoint });
     return;
   }
@@ -86,7 +86,8 @@ export function syncJournalRecord(database: DatabaseSync, kind: JournalKind, key
   review.positionSections?.forEach((entry, index) => section(entry.position, index, entry));
   review.achievements.forEach((achievement, index) => {
     const id = note('achievement', achievement.id, index, achievement.date, achievement.position,
-      { achievement: achievement.achievement, impact: achievement.impact, skill: achievement.skill }, achievement.storageKey, review.achievements.filter(item => item.id === achievement.id).length > 1);
+      { achievement: achievement.achievement, impact: achievement.impact, skill: achievement.skill,
+        ...(achievement.source ? { source: achievement.source } : {}) }, achievement.storageKey, review.achievements.filter(item => item.id === achievement.id).length > 1);
     const reviewPositionId = section(achievement.position, index);
     database.prepare('INSERT INTO journal_review_evidence(review_position_id,note_id) VALUES(?,?)').run(reviewPositionId, id);
   });
@@ -103,7 +104,7 @@ export function readJournalInput(database: DatabaseSync, kind: JournalKind, key:
   if (kind === 'day') {
     const row = notes.find(note => note.kind === 'day');
     if (!row) throw new Error('Incomplete relational daily journal record. No data was reset.');
-    return dayInputSchema.parse({ ...JSON.parse(row.content), date: row.note_date, position: assignment(row) });
+    return savedDayInputSchema.parse({ ...JSON.parse(row.content), date: row.note_date, position: assignment(row) });
   }
   if (kind === 'week') {
     const row = notes.find(note => note.kind === 'week');

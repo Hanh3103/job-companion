@@ -18,7 +18,7 @@ export function journalSources(repository: JournalRepository, request: z.infer<t
     if (!record?.input) continue;
     if (request.kind === 'week') {
       const input = record.input as DayInput;
-      if (input.date < from) continue;
+      if (input.date < from || !input.done.trim()) continue;
       result.records += 1;
       if ([0, 6].includes(journalWeekday(input.date))) result.weekends += 1;
       else result.weekdays += 1;

@@ -12,7 +12,7 @@ import { JournalRepository, JournalError, JournalWriteError } from '../src/main/
 import { JournalService } from '../src/main/features/journal/journalService';
 import { journalSources } from '../src/main/features/journal/journalSources';
 import { addJournalDays, journalMonday } from '../src/shared/contracts/journalCalendar';
-import { dayInputSchema, reviewInputSchema, weekInputSchema, type DayInput, type ReviewInput } from '../src/shared/contracts/journal';
+import { dayInputSchema, savedDayInputSchema, reviewInputSchema, weekInputSchema, type DayInput, type ReviewInput } from '../src/shared/contracts/journal';
 import { createLegacyBaseCvTable } from './helpers/legacyBaseCv';
 
 const notes = { beyondRole: '', feedback: '', problemSolved: '', learned: '', nextFocus: '' };
@@ -36,7 +36,27 @@ test('journal calendar preserves civil dates across DST, weekends, leap days, an
   assert.equal(addJournalDays('2024-02-28', 1), '2024-02-29');
   assert.equal(addJournalDays('9998-12-31', 3), '9999-01-03');
   assert.equal(dayInputSchema.safeParse(day('2026-02-30')).success, false);
+  assert.equal(dayInputSchema.safeParse({ ...day('2026-12-28'), done: '   ' }).success, false);
+  assert.equal(savedDayInputSchema.safeParse({ ...day('2026-12-28'), done: '', promotionPoint: true }).success, true);
+  assert.equal(savedDayInputSchema.safeParse({ ...day('2026-12-28'), done: '', promotionPoint: false }).success, false);
 });
+
+test('weekly source counts ignore promotion-only markers for unwritten days', () => fixture((repository, service) => {
+  service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: { ...day('2026-12-22'), done: '', promotionPoint: true } });
+  assert.equal(journalSources(repository, { kind: 'week', monday: '2026-12-21' }).records, 0);
+  service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-23') });
+  assert.equal(journalSources(repository, { kind: 'week', monday: '2026-12-21' }).records, 1);
+}));
+
+test('weekly snapshots have no row cap', () => fixture((repository, service) => {
+  const snapshots = Array.from({ length: 6 }, (_, index) => ({
+    id: null, date: '2026-12-23', position: null, action: 'Fictional snapshot ' + (index + 1), impact: '', proof: '', starred: index === 0,
+  }));
+  const input = weekInputSchema.parse({ monday: '2026-12-21', position: null, notes, results: snapshots });
+  const saved = service.saveWeek({ operationId: randomUUID(), expectedRevision: 0, input });
+  assert.equal(saved.revision, 1);
+  assert.equal((repository.get('week', '2026-12-21')?.input as typeof input).results.length, 6);
+}));
 
 test('daily receipts replay without rewriting; tombstones fence stale saves and retain no text', () => fixture((repository, service) => {
   const request = { operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-28') };
@@ -96,6 +116,19 @@ test('caps include hidden achievements; source counts use saved item attribution
   assert.equal(counts.revisions[0].date, '2026-12-27');
   const achievement = { id: null, date: '2026-12-27', position: null, achievement: 'Fictional result', impact: '', skill: '' };
   assert.equal(reviewInputSchema.safeParse({ ...review(), achievements: Array.from({ length: 6 }, () => achievement) }).success, false);
+}));
+
+test('saved achievement provenance survives persistence and stays bounded', () => fixture((repository, service) => {
+  const achievement = {
+    id: null, date: '2026-12-27', position: null, achievement: 'Fictional result',
+    impact: 'Fictional impact', skill: '', source: 'Starred week 2026-12-21',
+  };
+  assert.equal(reviewInputSchema.safeParse({ ...review(), achievements: [achievement] }).success, true);
+  assert.equal(reviewInputSchema.safeParse({ ...review(), achievements: [{ ...achievement, source: 'x'.repeat(201) }] }).success, false);
+  const saved = service.saveReview({ operationId: randomUUID(), expectedRevision: 0, key: null, input: { ...review(), achievements: [achievement] } });
+  const stored = repository.get('review', saved.key)?.input as ReviewInput;
+  assert.equal(stored.achievements[0].source, achievement.source);
+  assert.equal(stored.achievements[0].achievement, achievement.achievement);
 }));
 
 test('journal survives restart and stays isolated between profile databases', () => {

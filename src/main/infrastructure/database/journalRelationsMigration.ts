@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { dayInputSchema, weekInputSchema, reviewInputSchema } from '../../../shared/contracts/journal';
+import { savedDayInputSchema, weekInputSchema, reviewInputSchema } from '../../../shared/contracts/journal';
 import { syncJournalRecord } from '../../features/journal/journalRelationalStore';
 
 /** The caller owns BEGIN IMMEDIATE and advances user_version only after a complete backfill. */
@@ -97,7 +97,7 @@ export function migrateJournalRelations(database: DatabaseSync): void {
   for (const raw of database.prepare('SELECT * FROM journal_records ORDER BY kind,record_key').all()) {
     const row = rowSchema.parse(raw);
     const data: unknown = row.data === null ? null : JSON.parse(row.data);
-    const input = data === null ? null : row.kind === 'day' ? dayInputSchema.parse(data)
+    const input = data === null ? null : row.kind === 'day' ? savedDayInputSchema.parse(data)
       : row.kind === 'week' ? weekInputSchema.parse(data) : reviewInputSchema.parse(data);
     syncJournalRecord(database, row.kind, row.record_key, input,
       { revision: row.revision, createdAt: row.created_at, updatedAt: row.updated_at });
