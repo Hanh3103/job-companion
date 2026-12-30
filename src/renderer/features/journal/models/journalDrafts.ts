@@ -2,7 +2,7 @@ import {
   type DayInput, type WeekInput, type ReviewInput, type JournalAssignment,
   type JournalDay, type JournalWeek, type JournalReview, type JournalPosition,
 } from '../../../../shared/contracts/journal';
-import { todayDate, journalMonday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
+import { todayDate, journalMonday, addJournalDays, isJournalDate } from '../../../../shared/contracts/journalCalendar';
 
 export type DayDraft = Omit<DayInput, 'position'> & { position: JournalAssignment | undefined };
 export type ResultDraft = Omit<WeekInput['results'][number], 'position'> & { position: JournalAssignment | undefined; draftKey: string };
@@ -67,4 +67,21 @@ export function reconcileJournalItem<T extends { id: string | null; storageKey?:
   const existing = held.storageKey ? saved.find(item => item.storageKey === held.storageKey)
     : held.id ? saved.find(item => item.id === held.id && !item.storageKey) : undefined;
   return { ...held, id: existing?.id ?? null, storageKey: existing?.storageKey };
+}
+
+/** Manual cards open immediately; only new evidence receives these context defaults. */
+export function newReviewAchievement(input: ReviewDraft, positions: JournalPosition[], filter: string, draftKey: string): AchievementDraft | null {
+  if (!isJournalDate(input.from) || !isJournalDate(input.to) || input.from > input.to || input.achievements.length >= 5) return null;
+  let date = input.to;
+  let position: JournalAssignment | undefined;
+  if (filter === 'unassigned') position = null;
+  else if (filter === 'all') position = suggestedPosition(positions, date);
+  else {
+    const selected = positions.find(item => item.id === filter && item.start <= input.to && (item.end === null || item.end >= input.from));
+    if (selected) {
+      date = selected.end !== null && selected.end < input.to ? selected.end : input.to;
+      position = { id: selected.id, title: selected.title };
+    }
+  }
+  return { id: null, draftKey, date, position, achievement: '', impact: '', skill: '' };
 }
