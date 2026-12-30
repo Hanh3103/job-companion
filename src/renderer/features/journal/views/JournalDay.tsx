@@ -3,6 +3,7 @@ import type { JournalDay as SavedDay } from '../../../../shared/contracts/journa
 import { addJournalDays, journalMonday, journalWeekday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { journalClient } from '../journalClient';
+import { resolveDayPosition } from '../models/journalDrafts';
 import { Confirmation, JournalCard, JournalField, formatJournalDate, formatJournalMonthDay, formatJournalWeekday } from './JournalControls';
 import { Icon } from '../../../components/ui/Icon';
 
@@ -17,6 +18,7 @@ function weekRangeLabel(monday: string): string {
 export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const { day } = presenter;
   const input = day.input;
+  const position = resolveDayPosition(input.position, input.date, presenter.timeline.positions);
   const today = todayDate();
   const monday = journalMonday(input.date);
   const currentMonday = journalMonday(today);
@@ -99,7 +101,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
           </button>
         </span>
       </>}
-      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'Unassigned'}</span>}>
+      secondaryMetadata={<span className="journal-position-badge" title={!input.position && position ? 'Inherited from Year position timeline' : undefined}><Icon name="badge" size={14} />{position?.title ?? 'Unassigned'}</span>}>
     </JournalCard>
     <form noValidate className="journal-card journal-day-form" aria-label="Daily journal entry" onSubmit={event => { event.preventDefault(); void presenter.save('day'); }}>
       <JournalField label="What did I get done today?" value={input.done} required rows={3} limit={8000}
@@ -126,12 +128,13 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
       <div className="journal-day-list">{!loading && !error && days.slice(0, 5).map(date => {
         const record = records.find(record => record.key === date);
         const saved = record?.input;
+        const savedPosition = resolveDayPosition(saved?.position, date, presenter.timeline.positions);
         const hasEntry = Boolean(saved?.done.trim());
         const promotionPoint = Boolean(saved?.promotionPoint);
         return <article className={'journal-day-row' + (date === input.date ? ' journal-selected' : '')} aria-current={date === input.date ? 'true' : undefined} key={date}>
           <div className="journal-prose"><div className="journal-buttons"><strong>{formatJournalWeekday(date)}</strong><span className="journal-mono">{formatJournalMonthDay(date)}</span>
             {date === today && <span className="journal-pill journal-success">Today</span>}
-            {hasEntry && <span className="journal-position-badge"><Icon name="badge" size={14} />{saved?.position?.title ?? 'Unassigned'}</span>}
+            {hasEntry && <span className="journal-position-badge" title={!saved?.position && savedPosition ? 'Inherited from Year position timeline' : undefined}><Icon name="badge" size={14} />{savedPosition?.title ?? 'Unassigned'}</span>}
           </div>{hasEntry ? <><p>{saved?.done}</p><div className="journal-entry-meta">{saved?.proof && <span>Proof: {saved.proof}</span>}{saved?.blocker && <span className="journal-blocker">Blocker: {saved.blocker}</span>}</div></> : <p><em>Not written yet</em></p>}</div>
           <div className="journal-buttons journal-compact-actions"><button id={'journal-write-' + date} type="button" className="secondary" aria-label={(hasEntry ? 'Edit' : 'Write') + ' entry for ' + date} onClick={() => openEntry(date)}><Icon name="edit" size={15} /> {hasEntry ? 'Edit' : 'Write'}</button>
             <button type="button" className="secondary journal-promotion-toggle" aria-pressed={promotionPoint} aria-label={'Promotion point for ' + date} onClick={() => { void presenter.toggleDayPromotion(date); }}><Icon name="star" size={15} className={promotionPoint ? 'journal-filled-star' : ''} /> Promotion point</button>
@@ -152,7 +155,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
       {presenter.uncertain ? <button type="button" disabled={presenter.isBusy} onClick={() => { void presenter.reconcile(); }}>{presenter.uncertain.label}</button>
         : <button type="button" className="secondary" disabled={presenter.isBusy} onClick={() => { void loadDeleteTarget(deleting.key); }}>Refresh entry for confirmation</button>}
       <div className="journal-prose"><p>{deleting.input?.done}</p>
-        <p>Position: {deleting.input?.position?.title ?? 'Unassigned'}</p>
+        <p>Position: {resolveDayPosition(deleting.input?.position, deleting.key, presenter.timeline.positions)?.title ?? 'Unassigned'}</p>
         <p>{deleting.input?.promotionPoint ? '★ Promotion point' : '☆ Not starred'}</p>
         {deleting.input?.proof && <p>Proof: {deleting.input.proof}</p>}
         {deleting.input?.blocker && <p>Blocker: {deleting.input.blocker}</p>}

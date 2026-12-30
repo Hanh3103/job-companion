@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { weekInputSchema, type JournalAssignment, type JournalDay, type JournalPosition, type JournalReview, type JournalWeek } from '../src/shared/contracts/journal';
-import { appendDraftAchievements, appendDraftPoints, draftWeekPoints, draftYearAchievements, initialWeek, newDay, newWeek, newReview, newReviewAchievement, serializeWeek, toggleDayPromotionInput } from '../src/renderer/features/journal/models/journalDrafts';
+import { appendDraftAchievements, appendDraftPoints, draftWeekPoints, draftYearAchievements, initialWeek, newDay, newWeek, newReview, newReviewAchievement, resolveDayPosition, savedDay, serializeWeek, toggleDayPromotionInput } from '../src/renderer/features/journal/models/journalDrafts';
 import { addJournalDays, journalMonday, todayDate } from '../src/shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../src/renderer/features/journal/presenters/useJournalPresenter';
 import { JournalDay } from '../src/renderer/features/journal/views/JournalDay';
@@ -439,4 +439,43 @@ test('direct add preserves the five-slot cap and rejects an invalid window', () 
   assert.equal(newReviewAchievement(input, positions, 'all', 'sixth'), null);
   input.achievements = []; input.from = '2027-01-01';
   assert.equal(newReviewAchievement(input, positions, 'all', 'invalid'), null);
+});
+
+test('Day position inheritance follows timeline date edits without rewriting saved entries', () => {
+  const date = '2026-12-28';
+  const startsLater = [{ ...positions[0], start: '2026-12-29' }];
+  const movedStart = [{ ...positions[0], start: date }];
+  const record: JournalDay = { key: date, revision: 3, createdAt: date + 'T00:00:00.000Z', updatedAt: date + 'T00:00:00.000Z', input: { ...newDay(date, []).input, position: null, done: 'Saved daily work', proof: 'Saved proof', promotionPoint: true } };
+  const before = JSON.stringify(record);
+  assert.equal(resolveDayPosition(record.input!.position, date, startsLater), null);
+  assert.deepEqual(resolveDayPosition(record.input!.position, date, movedStart), assigned);
+  assert.equal(resolveDayPosition(record.input!.position, date, startsLater), null);
+  const draft = savedDay(record, date, movedStart);
+  assert.equal(draft.input.position, null);
+  assert.equal(draft.baseline, JSON.stringify(draft.input));
+  assert.equal(({ ...draft.input, done: 'Edited text' }).position, null);
+  assert.equal(JSON.stringify(record), before);
+});
+
+test('Day inheritance is inclusive, leaves gaps and overlaps unassigned, and preserves saved assignments', () => {
+  const date = '2026-12-28';
+  const endingToday = { ...positions[0], end: date };
+  const other = { ...positions[0], id: '55555555-5555-4555-8555-555555555555', title: 'Other role' };
+  assert.deepEqual(resolveDayPosition(null, date, [endingToday]), assigned);
+  assert.equal(resolveDayPosition(null, '2026-12-29', [endingToday]), null);
+  assert.equal(resolveDayPosition(null, date, [endingToday, other]), null);
+  assert.equal(resolveDayPosition(null, date, []), null);
+  assert.deepEqual(resolveDayPosition(assigned, date, [other]), assigned);
+});
+
+test('Day re-renders an existing unassigned editor against the latest Year timeline', () => {
+  const value = dayPresenter(null, '2026-12-28');
+  const before = JSON.stringify(value.day);
+  value.timeline = { revision: 1, positions: [{ ...positions[0], start: '2026-12-29' }] };
+  assert.equal(renderToStaticMarkup(<JournalDay presenter={value} />).includes('Software Engineer II'), false);
+  value.timeline = { revision: 2, positions: [{ ...positions[0], start: '2026-12-28' }] };
+  const markup = renderToStaticMarkup(<JournalDay presenter={value} />);
+  assert.ok(markup.includes('Software Engineer II'));
+  assert.ok(markup.includes('Inherited from Year position timeline'));
+  assert.equal(JSON.stringify(value.day), before);
 });

@@ -24,6 +24,10 @@ export function suggestedPosition(positions: JournalPosition[], from: string, to
   const matches = positions.filter(position => position.start <= to && (position.end === null || position.end >= from));
   return matches.length === 1 ? { id: matches[0].id, title: matches[0].title } : undefined;
 }
+/** Resolve an unassigned Day against the current timeline without rewriting its saved input. */
+export function resolveDayPosition(assignment: JournalAssignment | undefined, date: string, positions: JournalPosition[]): JournalAssignment {
+  return assignment ?? suggestedPosition(positions, date) ?? null;
+}
 export function newDay(date: string, positions: JournalPosition[]): Editor<DayDraft> {
   // Day has no position picker: use the sole active timeline period or explicit Unassigned.
   return editor(date, 0, { date, done: '', proof: '', blocker: '', promotionPoint: false, position: suggestedPosition(positions, date) ?? null });
