@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import type { Interview } from '../../../../shared/contracts/activity';
 import { Icon } from '../../../components/ui/Icon';
 import type { AutoInterviewStatus, InterviewRound, ManualInterviewStatus } from '../../../../shared/contracts/interviewPrep';
 import { interviewRoundNumbers } from '../models/interviewWorkspace';
@@ -7,6 +8,8 @@ import type { InterviewWorkspaceTab, RoundStatusSummary } from '../presenters/us
 
 interface InterviewRoundProgressProps {
   statuses: RoundStatusSummary[];
+  interviews: Interview[];
+  onAppointment: (round: InterviewRound) => void;
   activeRound: InterviewRound;
   progressLoading: boolean;
   progressLoadError: string;
@@ -30,6 +33,8 @@ function needsAutoRefresh(status: RoundStatusSummary): boolean {
 
 export function InterviewRoundProgress({
   statuses,
+  interviews,
+  onAppointment,
   activeRound,
   progressLoading,
   progressLoadError,
@@ -53,14 +58,9 @@ export function InterviewRoundProgress({
       <header className="interview-section-heading">
         <div>
           <h2 id="interview-progress-heading"><Icon name="pipeline" size={20} />Application progress</h2>
-          <p>Track each interview round and open a preparation workspace. Stage values stay editable through Edit application.</p>
+          <p>Track per-round interview status, mock prep, and notes.</p>
         </div>
       </header>
-
-      <p className="interview-help">
-        Round statuses are your tracking labels. Auto derives a status from saved interviews linked to the round;
-        changing a status or preparing here does not move the pipeline stage, schedule an interview, or create history.
-      </p>
 
       {progressLoading && <p role="status">Loading interview progress…</p>}
       {interviewsLoading && !progressLoading && <p role="status">Refreshing saved interviews…</p>}
@@ -107,6 +107,7 @@ export function InterviewRoundProgress({
         {statuses.map((status, index) => {
           const round = status.round;
           const isActive = round === activeRound;
+          const appointment = roundAppointment(interviews, round);
           const statusDisabled = disabled
             || (pendingProgressRound !== null && pendingProgressRound !== round);
           return (
@@ -123,12 +124,13 @@ export function InterviewRoundProgress({
                   disabled={disabled}
                   onClick={() => onSelectRound(round)}
                 >
-                  <span className="interview-round-number">Round {interviewRoundNumbers[round] ?? index + 1}</span>
+                  <span className="interview-round-number">{interviewRoundNumbers[round] ?? index + 1}</span>
                   <strong>{round}</strong>
                 </button>
-                {isActive && <span className="interview-active-badge">Active round</span>}
+                {isActive && <span className="interview-active-badge">Active</span>}
               </div>
 
+              <p className="interview-appointment-summary"><Icon name="calendar" size={16} />{interviewsLoading ? 'Loading appointment…' : interviewsError ? 'Appointment unavailable' : appointment ? appointment.localDate + ' · ' + appointment.localTime + ' ' + appointment.timeZone + (appointment.location ? ' · ' + appointment.location : '') : 'No appointment scheduled'}</p>
               <div className="interview-round-status">
                 <InterviewStatusControl
                   round={round}
@@ -150,6 +152,7 @@ export function InterviewRoundProgress({
               </div>
 
               <div className="interview-round-actions">
+                <button type="button" className="secondary" disabled={disabled || interviewsLoading || Boolean(interviewsError)} onClick={() => onAppointment(round)}>{appointment ? 'Edit appointment' : 'Add appointment'}</button>
                 <button
                   type="button"
                   className="secondary"
@@ -173,4 +176,9 @@ export function InterviewRoundProgress({
       </div>
     </section>
   );
+}
+
+export function roundAppointment(interviews: Interview[], round: InterviewRound, now = new Date().toISOString()): Interview | null {
+  const scheduled = interviews.filter(item => item.round === round && item.status === 'scheduled').slice().sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  return scheduled.find(item => item.startsAt >= now) ?? scheduled[scheduled.length - 1] ?? null;
 }

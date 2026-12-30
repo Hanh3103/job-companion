@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aiConfiguration } from './aiSettings';
 import { applicationId, type Application } from './application';
 import {
   builtinInterviewQuestions,
@@ -224,6 +225,14 @@ export const tailorAnswerRequest = z.object({
   includeRequirements: z.boolean(),
   includeJobDescription: z.boolean(),
   consentConfirmed: z.literal(true),
+  previewContext: z.object({
+    configuration: aiConfiguration,
+    settingsRevision: z.uuid(),
+    questionPrompt: z.string().max(500),
+    position: z.string().max(200),
+    positionRequirement: z.string().max(30000),
+    jobDescription: z.string().max(30000),
+  }).strict(),
 }).strict().refine(validateQuestionRef, {
   message: invalidQuestionRefMessage,
   path: ['questionId'],

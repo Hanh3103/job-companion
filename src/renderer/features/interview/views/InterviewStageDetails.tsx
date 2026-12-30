@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react';
+import { ApplicationJobReference } from '../../applications/views/ApplicationJobReference';
 import type { Application } from '../../../../shared/contracts/application';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { UnsavedChangesDialog } from '../../applications/views/UnsavedChangesDialog';
@@ -6,7 +7,10 @@ import { CvDraftContent } from '../../cv/views/CvDraftPanel';
 import { useCvDraftPresenter } from '../../cv/presenters/useCvDraftPresenter';
 import { Icon } from '../../../components/ui/Icon';
 import { useInterviewWorkspacePresenter, type InterviewWorkspaceTab } from '../presenters/useInterviewWorkspacePresenter';
-import { InterviewRoundProgress } from './InterviewRoundProgress';
+import { InterviewRoundProgress, roundAppointment } from './InterviewRoundProgress';
+import { ScheduleInterviewDialog } from './ScheduleInterviewDialog';
+import { useMockPrepPresenter } from '../presenters/useMockPrepPresenter';
+import type { InterviewRound } from '../../../../shared/contracts/interviewPrep';
 import { MockInterviewPanel } from './MockInterviewPanel';
 import { PrepareNotesPanel } from './PrepareNotesPanel';
 import './interviewStage.css';
@@ -19,6 +23,8 @@ interface InterviewStageDetailsProps {
   onOpenBaseCv: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onAppointmentsChanged: () => void;
+  onFeedback: (message: string) => void;
 }
 
 export function InterviewStageDetails({
@@ -29,11 +35,23 @@ export function InterviewStageDetails({
   onOpenBaseCv,
   onEdit,
   onDelete,
+  onAppointmentsChanged,
+  onFeedback,
 }: InterviewStageDetailsProps): JSX.Element {
   const [workspaceGuard, setWorkspaceGuard] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
   const [draftGuard, setDraftGuard] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
   const workspace = useInterviewWorkspacePresenter(application, setWorkspaceGuard, refreshToken);
   const draft = useCvDraftPresenter(application, setDraftGuard);
+  const [mockGuard, setMockGuard] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
+  const [appointmentGuard, setAppointmentGuard] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
+  const [appointmentRound, setAppointmentRound] = useState<InterviewRound | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ run: () => void; discard: boolean } | null>(null);
+  const mock = useMockPrepPresenter(application, workspace.activeRound, workspace.selectedQuestion, setMockGuard);
+  useEffect(() => { if (mock.notice) onFeedback(mock.notice); }, [mock.notice, onFeedback]);
+  function protectMock(run: () => void, discard = true): void {
+    if (mock.busy || mock.loading || appointmentGuard.isBusy) return;
+    if (mock.dirty) setPendingAction({ run, discard }); else run();
+  }
 
   const mockTabRef = useRef<HTMLButtonElement>(null);
   const notesTabRef = useRef<HTMLButtonElement>(null);
@@ -44,10 +62,10 @@ export function InterviewStageDetails({
 
   useLayoutEffect(() => {
     onGuardChange({
-      isBusy: workspaceGuard.isBusy || draftGuard.isBusy,
-      isDirty: workspaceGuard.isDirty || draftGuard.isDirty,
+      isBusy: workspaceGuard.isBusy || draftGuard.isBusy || mockGuard.isBusy || appointmentGuard.isBusy,
+      isDirty: workspaceGuard.isDirty || draftGuard.isDirty || mockGuard.isDirty || appointmentGuard.isDirty,
     });
-  }, [workspaceGuard, draftGuard, onGuardChange]);
+  }, [workspaceGuard, draftGuard, mockGuard, appointmentGuard, onGuardChange]);
 
   useEffect(() => () => {
     onGuardChange({ isBusy: false, isDirty: false });
@@ -91,19 +109,8 @@ export function InterviewStageDetails({
     workspace.changeProgress(round, value);
   }
 
-  const busy = isDisabled || workspace.isBusy;
-  const metadata: [string, string][] = [
-    ['Employment type', application.employmentType],
-    ['Company type', application.companyType],
-    ['Source', application.submissionRoute],
-    ['Saved date', application.createdAt.slice(0, 10)],
-    ['Application link', application.applicationLink],
-    ['Location category', application.locationCategory],
-    ['Location', application.location],
-    ['Work mode', application.workMode],
-    ['Required languages', application.requiredLanguages.join(', ')],
-    ['Applied date', application.appliedDate],
-  ];
+  const busy = isDisabled || workspace.isBusy || mock.busy || Boolean(appointmentRound);
+
 
   return (
     <div className="interview-stage">
@@ -118,8 +125,10 @@ export function InterviewStageDetails({
         interviewsLoading={workspace.interviewsLoading}
         interviewsError={workspace.interviewsError}
         disabled={busy}
-        onSelectRound={workspace.selectRound}
-        onOpenWorkspace={workspace.openWorkspace}
+        interviews={workspace.interviews}
+        onAppointment={round => setAppointmentRound(round)}
+        onSelectRound={round => protectMock(() => workspace.selectRound(round))}
+        onOpenWorkspace={(round, tab) => round === workspace.activeRound ? workspace.setActiveTab(tab) : protectMock(() => workspace.openWorkspace(round, tab))}
         onStatusChange={handleStatusChange}
         onRetryProgress={() => { void workspace.loadProgress(); }}
         onReloadProgress={workspace.reloadSavedProgress}
@@ -167,6 +176,12 @@ export function InterviewStageDetails({
         >
           <MockInterviewPanel
             workspace={workspace}
+            application={application}
+            mock={mock}
+            onSelectQuestion={key => protectMock(() => workspace.selectQuestion(key))}
+            onNextQuestion={() => protectMock(workspace.nextQuestion)}
+            onUseMaster={() => protectMock(mock.useMaster, false)}
+              onLoadVariant={() => protectMock(mock.loadVariant, false)}
             isDisabled={isDisabled}
             selectorRef={selectorRef}
             addQuestionRef={addQuestionRef}
@@ -197,50 +212,10 @@ export function InterviewStageDetails({
         </details>
       </section>
 
-      <section className="interview-surface" aria-labelledby="interview-job-heading">
-        <header className="interview-section-heading">
-          <div>
-            <h2 id="interview-job-heading"><Icon name="briefcase" size={20} />Job details</h2>
-            <p>Reference the saved posting and requirements while preparing for interviews.</p>
-          </div>
-          <div className="interview-actions">
-            {application.location && (
-              <span className="badge status-interviewing">
-                <Icon name="pin" size={16} />
-                {application.location}{application.workMode ? ' · ' + application.workMode : ''}
-              </span>
-            )}
-            <button type="button" className="secondary" disabled={busy} onClick={onEdit}>
-              <Icon name="edit" size={16} />Edit application
-            </button>
-            <button type="button" className="secondary danger" disabled={busy} onClick={onDelete}>
-              <Icon name="trash" size={16} />Delete
-            </button>
-          </div>
-        </header>
+      <ApplicationJobReference application={application} disabled={busy} onEdit={onEdit} onDelete={onDelete} />
 
-        <div className="interview-job-grid">
-          <div>
-            <h3><Icon name="file" size={18} />Role summary</h3>
-            <p className="interview-job-text">
-              {application.jobDescription || 'No job description saved.'}
-            </p>
-            <h3><Icon name="checklist" size={18} />Key requirements</h3>
-            <p className="interview-job-text">
-              {application.positionRequirement || 'No position requirements saved.'}
-            </p>
-          </div>
-          <dl className="interview-posting-metadata">
-            {metadata.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value || 'Not specified'}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
+      {appointmentRound && <ScheduleInterviewDialog key={appointmentRound} applicationId={application.id} round={appointmentRound} existing={roundAppointment(workspace.interviews, appointmentRound)} onClose={() => setAppointmentRound(null)} onSaved={message => { void workspace.loadInterviews(); onAppointmentsChanged(); if (message) onFeedback(message); setAppointmentRound(null); }} onGuardChange={setAppointmentGuard} />}
+      {pendingAction && <UnsavedChangesDialog onKeepEditing={() => setPendingAction(null)} onDiscard={() => { const action = pendingAction; setPendingAction(null); if (action.discard) mock.discardChanges(); action.run(); }} />}
       {workspace.isRoundDiscardOpen && (
         <UnsavedChangesDialog
           onKeepEditing={workspace.keepEditingRound}

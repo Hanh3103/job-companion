@@ -11,6 +11,7 @@ import {
   type QuestionDeleteImpact,
   type QuestionSummary,
   type TailorAnswerResponse,
+  type TailorAnswerRequest,
   type TailoringFramework,
 } from '../../../../shared/contracts/questionBank';
 import type { QuestionBankApi } from '../../../../preload/questionBankBridge';
@@ -93,6 +94,7 @@ export function useQuestionBankPresenter(
   // AI settings & consent preview
   const [aiSnapshot, setAiSnapshot] = useState<AiSnapshot | null>(null);
   const [isConsentOpen, setIsConsentOpen] = useState(false);
+  const [consentRequest, setConsentRequest] = useState<Omit<TailorAnswerRequest, 'includePosition' | 'includeRequirements' | 'includeJobDescription' | 'consentConfirmed'> | null>(null);
   const [consentOptions, setConsentOptions] = useState<ConsentOptions>({
     includePosition: true,
     includeRequirements: true,
@@ -393,7 +395,7 @@ export function useQuestionBankPresenter(
     setIsConsentOpen(false);
   }
 
-  function openTailorConsent(): void {
+  async function openTailorConsent(): Promise<void> {
     setTailorError('');
     if (!selectedQuestion || !selectedQuestion.masterAnswer?.content.trim()) {
       setTailorError('Save a non-empty master answer before tailoring with AI.');
@@ -407,23 +409,32 @@ export function useQuestionBankPresenter(
       setTailorError('Select a target application first.');
       return;
     }
-    setIsConsentOpen(true);
+    const target = applications.find(app => app.id === targetApplicationId);
+    if (!target) { setTailorError('The target application is no longer available.'); return; }
+    const token = ++tailorContextToken.current;
+    try {
+      const settings = await aiSettingsClient.read();
+      if (!isMounted.current || token !== tailorContextToken.current) return;
+      if (!settings.ok) { setTailorError(settings.message); return; }
+      const configuration = settings.data.configurations.find(item => item.id === settings.data.activeId);
+      if (!configuration?.model) { setTailorError('Choose an active AI provider and model in Settings.'); return; }
+      setAiSnapshot(settings.data);
+      setConsentRequest({ applicationId: target.id, round: targetRound, source: selectedQuestion.source, questionId: selectedQuestion.id, answerText: selectedQuestion.masterAnswer.content, framework, previewContext: { configuration, settingsRevision: settings.data.revision, questionPrompt: selectedQuestion.prompt, position: target.position, positionRequirement: target.positionRequirement, jobDescription: target.jobDescription } });
+      setIsConsentOpen(true);
+    } catch { if (isMounted.current && token === tailorContextToken.current) setTailorError('Could not read the active AI configuration. Nothing was sent.'); }
   }
 
   async function executeTailor(): Promise<void> {
-    if (!selectedQuestion?.masterAnswer?.content.trim() || !targetApplicationId || isTailoring) return;
+    if (!selectedQuestion?.masterAnswer?.content.trim() || !targetApplicationId || isTailoring || !consentRequest) return;
+    const target = applications.find(app => app.id === targetApplicationId);
+    if (consentRequest.applicationId !== targetApplicationId || consentRequest.round !== targetRound || consentRequest.source !== selectedQuestion.source || consentRequest.questionId !== selectedQuestion.id || consentRequest.answerText !== selectedQuestion.masterAnswer.content || consentRequest.framework !== framework || consentRequest.previewContext.position !== target?.position || consentRequest.previewContext.positionRequirement !== target?.positionRequirement || consentRequest.previewContext.jobDescription !== target?.jobDescription) { setIsConsentOpen(false); setTailorError('The request changed. Open a new AI preview.'); return; }
     const token = ++tailorContextToken.current;
     setIsConsentOpen(false);
     setIsTailoring(true);
     setTailorError('');
     try {
       const result = await client.tailorAnswer({
-        applicationId: targetApplicationId,
-        round: targetRound,
-        source: selectedQuestion.source,
-        questionId: selectedQuestion.id,
-        answerText: selectedQuestion.masterAnswer.content,
-        framework,
+        ...consentRequest,
         includePosition: consentOptions.includePosition,
         includeRequirements: consentOptions.includeRequirements,
         includeJobDescription: consentOptions.includeJobDescription,

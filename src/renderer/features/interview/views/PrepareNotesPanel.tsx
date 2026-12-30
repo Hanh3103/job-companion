@@ -102,7 +102,7 @@ export function PrepareNotesPanel({ workspace, isDisabled }: PrepareNotesPanelPr
           Questions to ask the interviewer
           <textarea
             id="interview-notes-questions"
-            rows={6}
+            rows={8}
             maxLength={10000}
             value={workspace.notesDraft.questionsToAsk}
             disabled={fieldsDisabled}

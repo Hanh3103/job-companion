@@ -19,6 +19,7 @@ export const interviewFields = z.object({
   status: z.enum(interviewStatuses),
   round: z.union([z.literal(''), z.enum(interviewStages)]).default(''),
   notes: z.string().max(10000),
+  location: z.string().max(2048).optional(),
 }).strict();
 
 export const interviewInput = interviewFields.superRefine((input, context) => {

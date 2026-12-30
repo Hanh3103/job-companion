@@ -60,6 +60,7 @@ export interface InterviewWorkspacePresenter {
   pendingProgressRound: InterviewRoundValue | null;
   progressSaveError: string;
 
+  interviews: Interview[];
   interviewsLoading: boolean;
   interviewsError: string;
   personalQuestions: PersonalQuestion[];
@@ -878,6 +879,7 @@ export function useInterviewWorkspacePresenter(
     savingRound,
     pendingProgressRound,
     progressSaveError,
+    interviews,
     interviewsLoading,
     interviewsError,
     personalQuestions,

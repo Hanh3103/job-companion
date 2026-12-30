@@ -24,6 +24,7 @@ import './applications.css';
 export function ApplicationsPage(): JSX.Element {
   const presenter = useApplicationsPresenter();
   const [interviewRefreshToken, setInterviewRefreshToken] = useState(0);
+  const [detailNotice, setDetailNotice] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousScreen = useRef('pipeline');
   const pendingStatusFocus = useRef<string | null>(null);
@@ -48,7 +49,7 @@ export function ApplicationsPage(): JSX.Element {
   }
 
   useEffect(() => {
-    if (previousScreen.current !== routeKey) headingRef.current?.focus();
+    if (previousScreen.current !== routeKey) { headingRef.current?.focus(); setDetailNotice(''); }
     previousScreen.current = routeKey;
   }, [routeKey]);
 
@@ -76,7 +77,7 @@ export function ApplicationsPage(): JSX.Element {
           ? 'app-shell is-resume-details'
           : 'app-shell'
     }>
-      <AppSidebar
+      {!isStageDetails && <AppSidebar
         isSettingsCurrent={isSettings}
         onSettings={presenter.openSettings}
         isDashboardCurrent={isDashboard}
@@ -88,7 +89,7 @@ export function ApplicationsPage(): JSX.Element {
         onPipeline={presenter.returnToPipeline}
         onBaseCv={isBaseCv ? () => undefined : presenter.openBaseCv}
         onQuestions={isQuestions ? () => undefined : presenter.openQuestions}
-      />
+      />}
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
         {!isSettings && !isQuestions && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
@@ -126,10 +127,10 @@ export function ApplicationsPage(): JSX.Element {
             </button>
           )}
         </header>}
-        {presenter.notice && (
+        {(detailNotice || presenter.notice) && (
           <div className="notice" role="status">
-            <span>{presenter.notice}</span>
-            <button type="button" className="secondary" onClick={presenter.dismissNotice}>
+            <span>{detailNotice || presenter.notice}</span>
+            <button type="button" className="secondary" onClick={() => { setDetailNotice(''); presenter.dismissNotice(); }}>
               Dismiss
             </button>
           </div>
@@ -249,6 +250,8 @@ export function ApplicationsPage(): JSX.Element {
                   application={presenter.selectedApplication}
                   isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy}
                   refreshToken={interviewRefreshToken}
+                    onAppointmentsChanged={() => setInterviewRefreshToken(value => value + 1)}
+                    onFeedback={setDetailNotice}
                   onGuardChange={presenter.setCvGuard}
                   onOpenBaseCv={presenter.openBaseCv}
                   onEdit={presenter.editApplication}
@@ -268,14 +271,14 @@ export function ApplicationsPage(): JSX.Element {
                 onOpenBaseCv={presenter.openBaseCv}
               />
                 </>}
-              <ActivityPanel
+              <details className="application-activity-reference" open={isStageDetails ? undefined : true}><summary>Activity &amp; history</summary><ActivityPanel
                 key={presenter.selectedApplication.id}
                 applicationId={presenter.selectedApplication.id}
-                  refreshToken={presenter.selectedApplication.updatedAt}
+                  refreshToken={presenter.selectedApplication.updatedAt + ':' + interviewRefreshToken}
                 isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
                 onGuardChange={presenter.setActivityGuard}
                 onInterviewChange={() => setInterviewRefreshToken((value) => value + 1)}
-              />
+              /></details>
             </>
           )}
           {presenter.screen === 'form' && (

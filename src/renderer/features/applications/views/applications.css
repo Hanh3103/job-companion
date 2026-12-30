@@ -727,3 +727,34 @@
   grid-template-columns: minmax(0, 1fr);
   max-width: 24rem;
 }
+
+/* Application Progress & Prep: full-width contextual shell. */
+.app-shell:is(.is-interview-details,.is-resume-details) { grid-template-columns:minmax(0,1fr); }
+.app-shell:is(.is-interview-details,.is-resume-details) > .app-sidebar { display:none; }
+:is(.is-interview-details,.is-resume-details) .app-main { background:var(--surface); }
+:is(.is-interview-details,.is-resume-details) .pipeline-main { width:100%; max-width:1440px; margin:0 auto; padding:20px; }
+:is(.is-interview-details,.is-resume-details) .resume-context-header { padding:16px 20px; gap:16px; }
+:is(.is-interview-details,.is-resume-details) .resume-context-header > div:first-child { display:flex; flex-wrap:wrap; align-items:center; gap:16px; flex:1 1 480px; }
+:is(.is-interview-details,.is-resume-details) .resume-context-header h1 { margin:0; font-size:20px; line-height:28px; }
+:is(.is-interview-details,.is-resume-details) .resume-context-subtitle { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:13px; }
+:is(.is-interview-details,.is-resume-details) .resume-context-subtitle strong { font-variant-numeric:tabular-nums; }
+.is-interview-details .resume-stage-pill { background:var(--warning-container); color:var(--on-warning-container); }
+.is-resume-details .resume-stage-pill { background:#dceaf5; color:#24475e; }
+.application-job-reference { display:grid; gap:16px; padding:20px; background:var(--surface-container-lowest); border:1px solid var(--outline-variant); border-radius:12px; min-width:0; }
+.application-job-reference header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.application-job-reference h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:16px; }
+.application-job-reference h3 { margin:0 0 8px; font-size:14px; }
+.application-job-reference p, .application-job-reference li, .application-job-reference dd { font-size:13px; line-height:1.6; }
+.application-job-reference header p { color:var(--on-surface-variant); margin:4px 0 0; }
+.job-reference-pills { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.job-reference-grid { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:24px; }
+.job-reference-text { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 16px; }
+.job-reference-grid ul { padding-left:20px; margin:0; }
+.job-reference-grid dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:20px; padding:16px; margin:0; background:var(--surface-container-low); border:1px solid var(--outline-variant); border-radius:8px; }
+.job-reference-grid dt { color:var(--on-surface-variant); font-size:12px; }
+.job-reference-grid dd { margin:4px 0 0; font-variant-numeric:tabular-nums; }
+.application-job-reference details, .application-activity-reference { font-size:12px; }
+.application-job-reference summary, .application-activity-reference > summary { cursor:pointer; color:var(--on-surface-variant); }
+.application-activity-reference { margin-top:16px; }
+@media(max-width:800px) { .job-reference-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:480px) { :is(.is-interview-details,.is-resume-details) .pipeline-main { padding:12px; } .application-job-reference { padding:14px; } }

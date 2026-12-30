@@ -84,7 +84,6 @@ export class QuestionTailorService {
     const request = tailorAnswerRequest.parse(rawRequest);
     const questionPrompt = getQuestionPromptForTailor(this.db, request.source, request.questionId);
     const jobContext = getApplicationContextForTailor(this.db, request.applicationId);
-    const { configuration, credential } = await this.aiSettings.activeModel();
 
     const controller = new AbortController();
     this.currentController = controller;
@@ -95,6 +94,16 @@ export class QuestionTailorService {
     }, 45000);
 
     try {
+      const { configuration, credential, revision } = await this.aiSettings.activeModel();
+      if (controller.signal.aborted) throw new AiSettingsError('CANCELED', 'Tailoring was canceled before sending.');
+      const preview = request.previewContext;
+      if (preview && (preview.settingsRevision !== revision || JSON.stringify(preview.configuration) !== JSON.stringify(configuration)
+        || preview.questionPrompt !== questionPrompt
+        || preview.position !== jobContext.position
+        || preview.positionRequirement !== jobContext.positionRequirement
+        || preview.jobDescription !== jobContext.jobDescription)) {
+        throw new AiSettingsError('CONFLICT', 'The provider, question, or saved job context changed. Review a new preview. Nothing was sent.');
+      }
       const result = await generateText({
         model: languageModel(configuration, credential),
         prompt: buildTailorPrompt(request, questionPrompt, jobContext),
