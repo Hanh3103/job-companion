@@ -1,12 +1,12 @@
 import { useEffect, useState, type JSX } from 'react';
 import {
   reflectionFields, talkingFields,
-  type JournalAssignment, type ReviewInput,
+  type ReviewInput,
 } from '../../../../shared/contracts/journal';
 import { addJournalDays, isJournalDate, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import { Icon } from '../../../components/ui/Icon';
 import type { AchievementDraft } from '../models/journalDrafts';
-import { isDirty, suggestedPosition } from '../models/journalDrafts';
+import { isDirty, suggestedPosition, newReviewAchievement } from '../models/journalDrafts';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { Confirmation, JournalCard, JournalField, JournalHistory, PositionPicker, ReviewPicker } from './JournalControls';
 import { JournalPositions } from './JournalPositions';
@@ -20,21 +20,12 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   const [showPositions, setShowPositions] = useState(false);
   const [editingPositionId, setEditingPositionId] = useState<string | null>(null);
   const [showLoad, setShowLoad] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [date, setDate] = useState('');
-  const [position, setPosition] = useState<JournalAssignment | undefined>(undefined);
-  const [addError, setAddError] = useState('');
-  const [reveal, setReveal] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => {
     setFilter('all');
     setNotesScope('review-wide');
-    setAdding(false);
-    setDate('');
-    setPosition(undefined);
     setShowPositions(false);
     setEditingPositionId(null);
-    setAddError('');
   }, [presenter.reviewEpoch]);
   const validRange = isJournalDate(input.from) && isJournalDate(input.to) && input.from <= input.to;
   const positions = presenter.timeline.positions.filter(position => validRange && position.start <= input.to && (position.end === null || position.end >= input.from));
@@ -69,24 +60,8 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     presenter.editReview({ ...input, achievements: input.achievements.map(item => item.draftKey === draftKey ? { ...item, ...change } : item) });
   }
   function beginAdd(): void {
-    setDate('');
-    setPosition(undefined);
-    setAddError('');
-    setAdding(true);
-  }
-  function finishAdd(revealFilter = false): void {
-    if (!validRange || !isJournalDate(date) || date < input.from || date > input.to || position === undefined) {
-      setAddError('Choose an evidence date within the review window and confirm a position or Unassigned.');
-      return;
-    }
-    if (input.achievements.length >= 5) { setAddError('All five review slots are occupied, including hidden achievements.'); return; }
-    const hidden = filter !== 'all' && (filter === 'unassigned' ? position !== null : position?.id !== filter);
-    if (hidden && !revealFilter) { setReveal(true); return; }
-    if (revealFilter) setFilter('all');
-    const achievement: AchievementDraft = { id: null, draftKey: crypto.randomUUID(), date, position, achievement: '', impact: '', skill: '' };
-    presenter.editReview({ ...input, achievements: [...input.achievements, achievement] });
-    setAdding(false);
-    setReveal(false);
+    const achievement = newReviewAchievement(input, presenter.timeline.positions, filter, crypto.randomUUID());
+    if (achievement) presenter.editReview({ ...input, achievements: [...input.achievements, achievement] });
   }
   function remove(draftKey: string): void {
     presenter.editReview({ ...input, achievements: input.achievements.filter(item => item.draftKey !== draftKey) });
@@ -169,16 +144,10 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
       <span className="journal-pill" aria-live="polite">{input.achievements.length} / 5 slots</span>{input.achievements.length !== visible.length && <small>{input.achievements.length - visible.length} hidden by filters</small>}</div>
       <button type="button" className="secondary" aria-describedby="journal-achievement-cap" disabled={!validRange || input.achievements.length >= 5} onClick={beginAdd}>+ Add achievement manually</button></div>
       <small className="journal-visually-hidden" id="journal-achievement-cap">Five slots per review, including hidden and out-of-range items. Filters never remove saved or staged achievements. Invalid items stay visible until corrected.</small>
-      {adding && <div className="journal-inset journal-stack"><div className="journal-grid journal-grid-two">
-        <JournalField label="Evidence date" type="date" required autoFocus value={date} onChange={value => { setDate(value); setPosition(suggestedPosition(presenter.timeline.positions, value)); }} />
-        <PositionPicker label="Position" from={date} positions={presenter.timeline.positions} value={position} onChange={setPosition} /></div>
-        {addError && <p role="alert" className="journal-required">{addError}</p>}<div className="journal-buttons"><button type="button" className="secondary" onClick={() => setAdding(false)}>Cancel adding</button>
-          <button type="button" onClick={() => finishAdd()}>Add achievement</button></div>
-      </div>}
       {!visible.length && <p className="journal-empty">{!validRange ? 'Enter a valid review window to show achievements.' : input.achievements.length ? 'No achievements match this summary period or position filter. Switch "Show" to All positions.' : 'No achievements added yet. Click "+ Add achievement manually".'}</p>}
       {input.achievements.map((item, index) => <article hidden={!visible.includes(item)} className="journal-card journal-achievement-card" key={item.draftKey}>
         <div className="journal-row"><div className="journal-buttons"><h3 className="journal-accent">Achievement {index + 1}</h3><span className="journal-pill journal-mono">Manual entry · {item.date}</span>
-          <span className="journal-pill journal-success">{item.position?.title ?? 'Unassigned'}</span></div>
+          <span className="journal-pill journal-success">{item.position === undefined ? 'Choose position' : item.position?.title ?? 'Unassigned'}</span></div>
           <button type="button" className="danger secondary journal-icon-button" aria-label={'Remove achievement ' + (index + 1)} onClick={() => {
             if (item.achievement || item.impact || item.skill) setRemoving(item.draftKey); else remove(item.draftKey);
           }}><Icon name="trash" size={16} /></button></div>
@@ -200,7 +169,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     <JournalHistory kind="review" excludeKey={presenter.review.key ?? ''} before={validRange ? input.from : ''} refresh={presenter.refresh} onOpen={() => undefined} />
       {showLoad && <ReviewPicker onCancel={() => setShowLoad(false)} onSelect={key => { setShowLoad(false); presenter.navigate('review', key); }} />}
     {removing && <Confirmation title="Remove achievement?" confirmLabel="Remove achievement" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal. Save summary to persist the change. Source records are not deleted.</p></Confirmation>}
-    {reveal && <Confirmation title="Reveal new achievement?" confirmLabel="Show all positions and add" onCancel={() => setReveal(false)} onConfirm={() => finishAdd(true)}><p>{date} · {position?.title ?? 'Unassigned'} is hidden by the current Show filter. Switch Show to All positions and add it?</p></Confirmation>}
+    
     
   </div>;
 }

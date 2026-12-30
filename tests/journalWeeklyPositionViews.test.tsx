@@ -155,3 +155,47 @@ test('unchanged legacy evidence outside the window is retained without a false d
   assert.ok(markup.includes('1 hidden by filters'));
   assert.equal(JSON.stringify(value.review.input), before);
 });
+
+test('manual achievement creation immediately returns the three-field draft', () => {
+  const input = newReview().input;
+  input.from = '2026-01-01'; input.to = '2026-12-31';
+  const before = JSON.stringify(input);
+  const item = newReviewAchievement(input, positions, 'all', 'direct-card');
+  assert.ok(item);
+  assert.equal(item.date, input.to);
+  assert.deepEqual(item.position, assigned);
+  assert.equal(item.achievement, '');
+  assert.equal(item.impact, '');
+  assert.equal(item.skill, '');
+  assert.equal(item.id, null);
+  assert.equal(JSON.stringify(input), before);
+});
+
+test('selected earlier position uses its last day inside the review window', () => {
+  const input = newReview().input;
+  input.from = '2026-01-01'; input.to = '2026-12-31';
+  const earlier = { ...positions[0], end: '2026-05-31' };
+  const item = newReviewAchievement(input, [earlier], earlier.id, 'earlier-role');
+  assert.ok(item);
+  assert.equal(item.date, '2026-05-31');
+  assert.deepEqual(item.position, assigned);
+});
+
+test('ambiguous or missing positions remain unresolved instead of being guessed', () => {
+  const input = newReview().input;
+  input.from = '2026-01-01'; input.to = '2026-12-31';
+  const overlapping = { ...positions[0], id: '55555555-5555-4555-8555-555555555555', title: 'Other role' };
+  assert.equal(newReviewAchievement(input, [...positions, overlapping], 'all', 'overlap')?.position, undefined);
+  assert.equal(newReviewAchievement(input, [], 'all', 'missing')?.position, undefined);
+  assert.equal(newReviewAchievement(input, positions, 'unassigned', 'explicit')?.position, null);
+});
+
+test('direct add preserves the five-slot cap and rejects an invalid window', () => {
+  const input = newReview().input;
+  input.from = '2026-01-01'; input.to = '2026-12-31';
+  const item = newReviewAchievement(input, positions, 'all', 'first')!;
+  input.achievements = Array.from({ length: 5 }, (_, index) => ({ ...item, draftKey: String(index) }));
+  assert.equal(newReviewAchievement(input, positions, 'all', 'sixth'), null);
+  input.achievements = []; input.from = '2027-01-01';
+  assert.equal(newReviewAchievement(input, positions, 'all', 'invalid'), null);
+});
