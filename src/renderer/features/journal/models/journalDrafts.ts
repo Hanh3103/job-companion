@@ -53,7 +53,7 @@ export function savedReview(record: JournalReview): Editor<ReviewDraft> {
   return editor(record.key, record.revision, { ...record.input, achievements: record.input.achievements.map(item => ({ ...item, draftKey: item.storageKey ?? item.id ?? crypto.randomUUID() })) });
 }
 export function initialWeek(): string {
-  return addJournalDays(journalMonday(todayDate()), -7);
+  return journalMonday(todayDate());
 }
 export function serializeWeek(input: WeekDraft): unknown {
   return { ...input, results: input.results.map(({ draftKey: _draftKey, ...result }) => result) };

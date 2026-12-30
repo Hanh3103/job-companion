@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { JournalAssignment, JournalPosition } from '../src/shared/contracts/journal';
-import { newDay, newWeek, newReview, serializeWeek } from '../src/renderer/features/journal/models/journalDrafts';
+import { initialWeek, newDay, newWeek, newReview, serializeWeek } from '../src/renderer/features/journal/models/journalDrafts';
+import { journalMonday, todayDate } from '../src/shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../src/renderer/features/journal/presenters/useJournalPresenter';
 import { JournalDay } from '../src/renderer/features/journal/views/JournalDay';
 import { JournalWeek } from '../src/renderer/features/journal/views/JournalWeek';
@@ -48,6 +49,10 @@ test('Day displays its timeline position read-only and leaves position changes t
 test('new Day entries use the sole active position or explicit Unassigned', () => {
   assert.equal(newDay('2026-12-22', positions).input.position?.id, assigned.id);
   assert.equal(newDay('2025-12-22', positions).input.position, null);
+});
+
+test('Week initially targets the current Monday to Sunday week', () => {
+  assert.equal(initialWeek(), journalMonday(todayDate()));
 });
 
 test('Week matches the reference controls without date or position editors', () => {
