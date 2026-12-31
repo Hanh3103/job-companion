@@ -333,3 +333,15 @@
 /* Position actions stay outlined and use the requested crimson foreground. */
 .journal-review-position > .journal-row:first-child .journal-header-actions button.secondary.journal-accent { color:var(--primary); border-color:var(--outline-variant); background:var(--surface-container-lowest); }
 .journal-review-position > .journal-row:first-child .journal-header-actions button.secondary.journal-accent:hover:not(:disabled) { color:var(--primary); background:var(--surface-container-low); }
+
+/* Dense Week snapshots and Year achievements; preserve wrapping and interaction targets. */
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) { padding:12px; gap:8px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-card-header { padding-bottom:8px; margin-bottom:0; gap:8px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-card-header .journal-buttons { gap:4px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-card-header .journal-pill { padding:2px 8px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-card-header button { padding:2px 8px; min-height:26px; gap:4px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-card-header button.journal-icon-button { min-width:30px; min-height:30px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-callout { margin:0; padding:6px 10px; gap:6px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-callout-head,
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-footer { gap:6px; }
+:is(.journal-week .journal-result-card.journal-rich-card, .journal-year .journal-achievement-card.journal-rich-card) .journal-rich-label { margin:0; }
