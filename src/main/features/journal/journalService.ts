@@ -17,12 +17,12 @@ export class JournalService {
     if (actual !== expected) throw new JournalError('CONFLICT', 'The saved record changed. Compare it with the held draft before continuing.');
   }
 
-  private validateAssignment(position: JournalAssignment, date: string, previous?: { position: JournalAssignment; date: string }): JournalAssignment {
-    if (previous && date === previous.date && JSON.stringify(position) === JSON.stringify(previous.position)) return position;
-    if (position === null) return null;
+  private validateAssignment(position: JournalAssignment | undefined, date: string, previous?: { position: JournalAssignment; date: string }): NonNullable<JournalAssignment> {
+    if (previous && date === previous.date && JSON.stringify(position) === JSON.stringify(previous.position) && position) return position;
+    if (position === null || position === undefined) throw new JournalError('VALIDATION', 'Choose a position for this entry.');
     const actual = this.repository.positions().positions.find(item => item.id === position.id);
     if (!actual || !inJournalRange(date, actual.start, actual.end ?? '9998-12-31')) {
-      throw new JournalError('VALIDATION', 'Choose a position active on the evidence date, or explicitly choose Unassigned.');
+      throw new JournalError('VALIDATION', 'Choose a position active on the evidence date.');
     }
     return { id: actual.id, title: actual.title };
   }
@@ -47,9 +47,10 @@ export class JournalService {
       if (input.position && JSON.stringify(input.position) !== JSON.stringify(previous?.position)) {
         const active = positions.find(position => position.id === input.position?.id
           && position.start <= addJournalDays(input.monday, 6) && (position.end === null || position.end >= input.monday));
-        if (!active) throw new JournalError('VALIDATION', 'Choose a position intersecting this week, or Unassigned.');
+        if (!active) throw new JournalError('VALIDATION', 'Choose a position intersecting this week.');
         input.position = { id: active.id, title: active.title };
       }
+      if (!input.position) throw new JournalError('VALIDATION', 'Choose a position for this weekly recap.');
       const ids = new Set<string>();
       input.results = input.results.map(result => {
         const old = result.storageKey ? previous?.results.find(item => item.storageKey === result.storageKey)
@@ -59,7 +60,8 @@ export class JournalService {
         const identity = result.storageKey ?? id!;
         if (ids.has(identity)) throw new JournalError('VALIDATION', 'Duplicate result identity.');
         ids.add(identity);
-        return { ...result, id, position: this.validateAssignment(result.position, result.date, old) };
+        const position = this.validateAssignment(result.position, result.date, old);
+        return { ...result, id, position };
       });
       return this.repository.write('week', input.monday, input, request.expectedRevision);
     });
@@ -94,7 +96,8 @@ export class JournalService {
         const identity = achievement.storageKey ?? id!;
         if (ids.has(identity)) throw new JournalError('VALIDATION', 'Duplicate achievement identity.');
         ids.add(identity);
-        return { ...achievement, id, position: this.validateAssignment(achievement.position, achievement.date, old) };
+        const position = this.validateAssignment(achievement.position, achievement.date, old);
+        return { ...achievement, id, position };
       });
       return this.repository.write('review', key, input, request.expectedRevision);
     });

@@ -11,6 +11,8 @@ const uuid = z.string().uuid();
 const revision = z.number().int().nonnegative();
 export const assignmentSchema = z.object({ id: uuid, title: journalTitle }).strict().nullable();
 export type JournalAssignment = z.infer<typeof assignmentSchema>;
+/** Positions are mandatory for journal content: null (no position) is not allowed for day/week/result/achievement entries. */
+export const requiredAssignmentSchema = assignmentSchema.refine(value => value !== null, 'Choose a position.');
 
 export const weekNoteFields = [
   ['beyondRole', 'Beyond my role', 'Mentoring, cross-team initiatives, or ownership outside your core scope...'],
@@ -38,7 +40,7 @@ export const reflectionsSchema = z.object({ previousGoals: journalNote, nextResp
 export const talkingSchema = z.object({ open: journalNote, evidence: journalNote, ask: journalNote, ifNotYet: journalNote, close: journalNote }).strict();
 const dayInputFields = {
   date: journalDate,
-  position: assignmentSchema,
+  position: requiredAssignmentSchema,
   promotionPoint: z.boolean(),
   done: journalNote,
   proof: journalEvidence,
@@ -58,7 +60,7 @@ export const resultSchema = z.object({
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
-  position: assignmentSchema,
+  position: requiredAssignmentSchema,
   action: journalEvidence.refine(value => Boolean(value.trim()), 'What I did is required.'),
   impact: journalEvidence,
   proof: journalEvidence,
@@ -66,7 +68,7 @@ export const resultSchema = z.object({
 }).strict();
 export const weekInputSchema = z.object({
   monday: journalDate.refine(value => isJournalDate(value) && journalMonday(value) === value, 'Choose a Monday.'),
-  position: assignmentSchema,
+  position: requiredAssignmentSchema,
   results: z.array(resultSchema),
   notes: weekNotesSchema,
 }).strict().superRefine((value, context) => {
@@ -83,7 +85,7 @@ export const achievementSchema = z.object({
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
-  position: assignmentSchema,
+  position: requiredAssignmentSchema,
   achievement: journalEvidence.refine(value => Boolean(value.trim()), 'Achievement is required.'),
   impact: journalEvidence,
   skill: journalEvidence,
@@ -96,7 +98,7 @@ export const reviewInputSchema = z.object({
   to: journalDate,
   currentRole: journalTitle,
   targetRole: journalTitle,
-  achievements: z.array(achievementSchema).max(5),
+  achievements: z.array(achievementSchema).max(100),
   reflections: reflectionsSchema,
   talking: talkingSchema,
   positionSections: z.array(reviewPositionSectionSchema).max(100).optional(),

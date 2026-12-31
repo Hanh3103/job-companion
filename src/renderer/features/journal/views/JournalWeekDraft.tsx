@@ -10,12 +10,13 @@ type DraftState = 'has-data' | 'no-data' | 'loading' | 'ready' | 'error';
 
 function sourceLabel(point: DraftSnapshotPoint): string {
   const day = formatJournalWeekday(point.date) + ', ' + formatJournalMonthDay(point.date);
-  return day + ' · ' + (point.position?.title ?? 'Unassigned');
+  return day + ' · ' + (point.position?.title ?? 'No position');
 }
 
-export function JournalWeekDraft({ monday, refresh, onOpenJournal, onUseDraft }: {
+export function JournalWeekDraft({ monday, refresh, positions, onOpenJournal, onUseDraft }: {
   monday: string;
   refresh: number;
+  positions: import('../../../../shared/contracts/journal').JournalPosition[];
   onOpenJournal: () => void;
   onUseDraft: (points: DraftSnapshotPoint[]) => void;
 }): JSX.Element {
@@ -83,7 +84,7 @@ export function JournalWeekDraft({ monday, refresh, onOpenJournal, onUseDraft }:
       if (!result.ok) throw new Error(result.message);
       const end = addJournalDays(monday, 6);
       const records = (result.data.records as JournalDay[]).filter(record => record.key >= monday && record.key <= end);
-      setDraft(draftWeekPoints(records));
+      setDraft(draftWeekPoints(records, positions));
       setEditing(false);
     } catch (failure) {
       if (generation.current !== current) return;

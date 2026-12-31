@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+﻿import { useEffect, useRef, useState, type JSX } from 'react';
 import type { JournalDay as SavedDay } from '../../../../shared/contracts/journal';
 import { addJournalDays, journalMonday, journalWeekday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
@@ -10,9 +10,9 @@ import { Icon } from '../../../components/ui/Icon';
 function weekRangeLabel(monday: string): string {
   const end = addJournalDays(monday, 6);
   if (monday.slice(0, 4) === end.slice(0, 4)) {
-    return formatJournalMonthDay(monday) + ' – ' + formatJournalMonthDay(end) + ', ' + monday.slice(0, 4);
+    return formatJournalMonthDay(monday) + ' â€“ ' + formatJournalMonthDay(end) + ', ' + monday.slice(0, 4);
   }
-  return formatJournalMonthDay(monday) + ', ' + monday.slice(0, 4) + ' – ' + formatJournalMonthDay(end) + ', ' + end.slice(0, 4);
+  return formatJournalMonthDay(monday) + ', ' + monday.slice(0, 4) + ' â€“ ' + formatJournalMonthDay(end) + ', ' + end.slice(0, 4);
 }
 
 export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.Element {
@@ -101,7 +101,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
           </button>
         </span>
       </>}
-      secondaryMetadata={<span className="journal-position-badge" title={!input.position && position ? 'Inherited from Year position timeline' : undefined}><Icon name="badge" size={14} />{position?.title ?? 'Unassigned'}</span>}>
+      secondaryMetadata={<span className="journal-position-badge" title={!input.position && position ? 'Inherited from Year position timeline' : undefined}><Icon name="badge" size={14} />{position?.title ?? 'No position'}</span>}>
     </JournalCard>
     <form noValidate className="journal-card journal-day-form" aria-label="Daily journal entry" onSubmit={event => { event.preventDefault(); void presenter.save('day'); }}>
       <JournalField label="What did I get done today?" value={input.done} required rows={3} limit={8000}
@@ -122,8 +122,8 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
     <section className="journal-stack journal-section" aria-label={weekHeading + ' entries'}>
       <div className="journal-row"><div className="journal-buttons"><h2>{weekHeading}</h2>
         {!loading && !error && <span className="journal-pill">{weekdayCount} / 5 days logged</span>}
-      </div><small className="journal-muted">Monday to Friday · Used to draft your weekly recap</small></div>
-      {loading && <p role="status">Loading saved entries…</p>}
+      </div><small className="journal-muted">Monday to Friday Â· Used to draft your weekly recap</small></div>
+      {loading && <p role="status">Loading saved entriesâ€¦</p>}
       {error && <p role="alert">{error} <button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
       <div className="journal-day-list">{!loading && !error && days.slice(0, 5).map(date => {
         const record = records.find(record => record.key === date);
@@ -134,7 +134,7 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
         return <article className={'journal-day-row' + (date === input.date ? ' journal-selected' : '')} aria-current={date === input.date ? 'true' : undefined} key={date}>
           <div className="journal-prose"><div className="journal-buttons"><strong>{formatJournalWeekday(date)}</strong><span className="journal-mono">{formatJournalMonthDay(date)}</span>
             {date === today && <span className="journal-pill journal-success">Today</span>}
-            {hasEntry && <span className="journal-position-badge" title={!saved?.position && savedPosition ? 'Inherited from Year position timeline' : undefined}><Icon name="badge" size={14} />{savedPosition?.title ?? 'Unassigned'}</span>}
+            {hasEntry && <span className="journal-position-badge" title={!saved?.position && savedPosition ? 'Inherited from Year position timeline' : undefined}><Icon name="badge" size={14} />{savedPosition?.title ?? 'No position'}</span>}
           </div>{hasEntry ? <><p>{saved?.done}</p><div className="journal-entry-meta">{saved?.proof && <span>Proof: {saved.proof}</span>}{saved?.blocker && <span className="journal-blocker">Blocker: {saved.blocker}</span>}</div></> : <p><em>Not written yet</em></p>}</div>
           <div className="journal-buttons journal-compact-actions"><button id={'journal-write-' + date} type="button" className="secondary" aria-label={(hasEntry ? 'Edit' : 'Write') + ' entry for ' + date} onClick={() => openEntry(date)}><Icon name="edit" size={15} /> {hasEntry ? 'Edit' : 'Write'}</button>
             <button type="button" className="secondary journal-promotion-toggle" aria-pressed={promotionPoint} aria-label={'Promotion point for ' + date} onClick={() => { void presenter.toggleDayPromotion(date); }}><Icon name="star" size={15} className={promotionPoint ? 'journal-filled-star' : ''} /> Promotion point</button>
@@ -155,11 +155,12 @@ export function JournalDay({ presenter }: { presenter: JournalPresenter }): JSX.
       {presenter.uncertain ? <button type="button" disabled={presenter.isBusy} onClick={() => { void presenter.reconcile(); }}>{presenter.uncertain.label}</button>
         : <button type="button" className="secondary" disabled={presenter.isBusy} onClick={() => { void loadDeleteTarget(deleting.key); }}>Refresh entry for confirmation</button>}
       <div className="journal-prose"><p>{deleting.input?.done}</p>
-        <p>Position: {resolveDayPosition(deleting.input?.position, deleting.key, presenter.timeline.positions)?.title ?? 'Unassigned'}</p>
-        <p>{deleting.input?.promotionPoint ? '★ Promotion point' : '☆ Not starred'}</p>
+        <p>Position: {resolveDayPosition(deleting.input?.position, deleting.key, presenter.timeline.positions)?.title ?? 'No position'}</p>
+        <p>{deleting.input?.promotionPoint ? 'â˜… Promotion point' : 'â˜† Not starred'}</p>
         {deleting.input?.proof && <p>Proof: {deleting.input.proof}</p>}
         {deleting.input?.blocker && <p>Blocker: {deleting.input.blocker}</p>}
       </div><p>Only this saved entry for {deleting.key} at the confirmed revision will be deleted. Weekly recaps and reviews will not change.</p>
     </Confirmation>}
   </div>;
 }
+

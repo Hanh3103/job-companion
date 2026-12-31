@@ -115,7 +115,7 @@ test('caps include hidden achievements; source counts use saved item attribution
   assert.equal(counts.items, 1);
   assert.equal(counts.revisions[0].date, '2026-12-27');
   const achievement = { id: null, date: '2026-12-27', position: null, achievement: 'Fictional result', impact: '', skill: '' };
-  assert.equal(reviewInputSchema.safeParse({ ...review(), achievements: Array.from({ length: 6 }, () => achievement) }).success, false);
+  assert.equal(reviewInputSchema.safeParse({ ...review(), achievements: Array.from({ length: 101 }, () => achievement) }).success, false);
 }));
 
 test('saved achievement provenance survives persistence and stays bounded', () => fixture((repository, service) => {

@@ -31,8 +31,20 @@ export function Modal({ title, children, onCancel }: ModalProps): JSX.Element {
         onCancel();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
-      {children}
+      <div className="modal-header">
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          className="secondary modal-close"
+          aria-label="Close"
+          onClick={onCancel}
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <div className="modal-body">
+        {children}
+      </div>
     </dialog>
   );
 }

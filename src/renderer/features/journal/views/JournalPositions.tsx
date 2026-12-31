@@ -1,11 +1,11 @@
-﻿import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { positionInputSchema, type PositionInput } from '../../../../shared/contracts/journal';
 import { addJournalDays, isJournalDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { journalClient } from '../journalClient';
 import { JournalField } from './JournalControls';
 
-export function JournalPositions({ presenter, onClose }: { presenter: JournalPresenter; onClose: () => void }): JSX.Element {
+export function JournalPositions({ presenter, onClose, onCreated }: { presenter: JournalPresenter; onClose: () => void; onCreated?: () => void }): JSX.Element {
   const [input, setInput] = useState<PositionInput>({ title: '', start: '', targetRole: '' });
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -44,6 +44,7 @@ export function JournalPositions({ presenter, onClose }: { presenter: JournalPre
         () => {
           setInput({ title: '', start: '', targetRole: '' });
           onClose();
+          onCreated?.();
         },
       );
       if (!result) return;

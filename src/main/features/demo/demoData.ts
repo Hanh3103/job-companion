@@ -86,6 +86,9 @@ export function initializeDemoData(
       // This connection was verified against the marked demo profile, never a renderer-supplied path.
       // Foreign keys remove demo events, entries, interviews, and resume drafts together.
       database.exec(
+        'DELETE FROM journal_review_evidence; DELETE FROM journal_review_positions; DELETE FROM journal_reviews; ' +
+        'DELETE FROM journal_notes; DELETE FROM journal_records; DELETE FROM journal_operations; DELETE FROM journal_positions; ' +
+        'UPDATE journal_timeline SET revision = 0 WHERE id = 1; ' +
         'DELETE FROM practice_answers; DELETE FROM interview_prep_notes; DELETE FROM interview_progress; ' +
         'DELETE FROM personal_questions; DELETE FROM applications; DELETE FROM master_resumes; ' +
         'DELETE FROM resume_files; DELETE FROM demo_metadata;',

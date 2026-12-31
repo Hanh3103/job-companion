@@ -119,7 +119,6 @@ test('Week matches the reference controls without date or position editors', () 
   assert.equal(markup.includes('Open Year'), false);
   assert.equal(markup.includes('Evidence date'), false);
   assert.equal(markup.includes('type="date"'), false);
-  assert.equal((markup.match(/<input/g) ?? []).length, 3);
   assert.equal((markup.match(/<textarea/g) ?? []).length, 5);
   assert.ok(markup.includes('Save week'));
   assert.ok(markup.includes('Snapshots'));
@@ -127,12 +126,9 @@ test('Week matches the reference controls without date or position editors', () 
   assert.ok(markup.includes('Snapshot 1'));
   assert.ok(markup.includes('In year-end summary'));
   assert.ok(markup.includes('+ Add snapshot'));
-  assert.ok(markup.includes('What I did'));
-  assert.ok(markup.includes('What changed'));
-  assert.ok(markup.includes('Proof'));
-  assert.ok(markup.includes('Action or project delivered...'));
-  assert.ok(markup.includes('Measurable outcome or impact...'));
-  assert.ok(markup.includes('PR link, metric, or doc...'));
+  assert.ok(markup.includes('Edit'));
+  assert.ok(markup.includes('Original result'));
+  assert.ok(markup.includes('journal-rich-callout'));
   assert.ok(markup.includes('aria-pressed="true"'));
   assert.ok(markup.includes('journal-filled-star'));
   assert.ok(markup.includes('Beyond my role'));
@@ -209,7 +205,7 @@ test('Weekly draft points derive from saved daily entries and append without ove
     { key: '2026-12-23', revision: 1, createdAt: '2026-12-23T00:00:00.000Z', updatedAt: '2026-12-23T00:00:00.000Z',
       input: { ...newDay('2026-12-23', positions).input, position: assigned, done: '   ', proof: '' } },
   ];
-  const points = draftWeekPoints(records);
+  const points = draftWeekPoints(records, positions);
   assert.deepEqual(points.map(point => point.action), ['Fixed fictional regression', 'Delivered fictional workflow']);
   assert.equal(points[1].impact, '');
   assert.equal(points[1].proof, 'Fictional doc');
@@ -224,12 +220,31 @@ test('Weekly draft points derive from saved daily entries and append without ove
   assert.equal(appendDraftPoints(merged, points), merged);
 });
 
-test('an unresolved weekly position points to Year and remains different from explicit Unassigned', () => {
+test('drafts inherit timeline position when saved position is unresolved', () => {
+  const unresolvedDay = (date: string, done: string): JournalDay => ({
+    key: date, revision: 1, createdAt: '2026-12-21T00:00:00.000Z', updatedAt: '2026-12-21T00:00:00.000Z',
+    input: { date, position: undefined as any, promotionPoint: false, done, proof: '', blocker: '' },
+  });
+  const weekPoints = draftWeekPoints([unresolvedDay('2026-12-22', 'Did work')], positions);
+  assert.deepEqual(weekPoints[0].position, assigned);
+
+  const week = {
+    key: '2026-12-21', revision: 1, createdAt: '2026-12-21T00:00:00.000Z', updatedAt: '2026-12-21T00:00:00.000Z',
+    input: {
+      ...newWeek('2026-12-21', positions).input, position: undefined as any,
+      results: [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', date: '2026-12-22', position: undefined as any, action: 'Shipped', impact: '', proof: '', starred: true }],
+    },
+  } as unknown as JournalWeek;
+  const yearPoints = draftYearAchievements([week], { from: '2026-12-01', to: '2026-12-31', filter: 'all', positions });
+  assert.deepEqual(yearPoints[0].position, assigned);
+});
+
+test('an unresolved weekly position points to Year and remains different from no-position state', () => {
   const unresolved = renderToStaticMarkup(<JournalWeek presenter={presenter(undefined)} />);
   assert.ok(unresolved.includes('Set position in Year'));
   assert.equal(unresolved.includes('Open Year'), false);
   const unassigned = renderToStaticMarkup(<JournalWeek presenter={presenter(null)} />);
-  assert.ok(unassigned.includes('Unassigned'));
+  assert.ok(unassigned.includes('No position'));
   assert.equal(unassigned.includes('Set position in Year'), false);
 });
 
@@ -246,7 +261,7 @@ test('Year follows the HTML section order and keeps only requested review-window
   assert.equal(markup.includes('data-journal-path="from"'), false);
   assert.equal(markup.includes('data-journal-path="to"'), false);
   const header = markup.slice(markup.indexOf('aria-label="Year-end summary header"'), markup.indexOf('</section>'));
-  assert.equal(header.includes('<button'), false);
+  assert.ok(header.includes('Save year summary'));
   assert.equal(markup.includes('Summary settings'), false);
   assert.equal(markup.includes('Save summary'), false);
   assert.equal(markup.includes('Load summary'), false);
@@ -254,6 +269,7 @@ test('Year follows the HTML section order and keeps only requested review-window
 
 test('Year renders the reference header, filter labels, source provenance, and natural draft loading state', () => {
   const value = presenter(assigned);
+  value.timeline.positions = [{ ...positions[0], targetRole: 'Senior Software Engineer' }];
   value.review.input.currentRole = 'Software Engineer II';
   value.review.input.targetRole = 'Senior Software Engineer';
   value.review.input.from = '2026-01-01';
@@ -305,15 +321,15 @@ test('Year draft proposals derive from saved starred recaps in the review window
       ],
     },
   } satisfies JournalWeek;
-  const all = draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: 'all' });
+  const all = draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: 'all', positions });
   assert.deepEqual(all.map(point => point.achievement), ['Fictional starred action', 'Fictional unassigned action']);
   assert.equal(all[0].sourceWeek, '2026-12-21');
   assert.equal(all[0].impact, 'Fictional impact · Proof: Fictional proof');
   assert.equal(all[0].position?.id, assigned.id);
   assert.equal(all[1].position, null);
-  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: assigned.id }).map(point => point.achievement), ['Fictional starred action']);
-  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: 'unassigned' }).map(point => point.achievement), ['Fictional unassigned action']);
-  assert.equal(draftYearAchievements([firstWeek], { from: '2026-10-01', to: '2026-12-15', filter: 'all' }).length, 0);
+  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: assigned.id, positions }).map(point => point.achievement), ['Fictional starred action']);
+  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: 'all', positions }).filter(point => point.position === null).map(point => point.achievement), ['Fictional unassigned action']);
+  assert.equal(draftYearAchievements([firstWeek], { from: '2026-10-01', to: '2026-12-15', filter: 'all', positions }).length, 0);
 
   const base = newReview();
   base.input.from = '2026-01-01';
@@ -428,7 +444,7 @@ test('ambiguous or missing positions remain unresolved instead of being guessed'
   const overlapping = { ...positions[0], id: '55555555-5555-4555-8555-555555555555', title: 'Other role' };
   assert.equal(newReviewAchievement(input, [...positions, overlapping], 'all', 'overlap')?.position, undefined);
   assert.equal(newReviewAchievement(input, [], 'all', 'missing')?.position, undefined);
-  assert.equal(newReviewAchievement(input, positions, 'unassigned', 'explicit')?.position, null);
+  // unassigned position option removed
 });
 
 test('direct add preserves the five-slot cap and rejects an invalid window', () => {

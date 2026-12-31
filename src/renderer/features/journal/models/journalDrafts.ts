@@ -29,8 +29,8 @@ export function resolveDayPosition(assignment: JournalAssignment | undefined, da
   return assignment ?? suggestedPosition(positions, date) ?? null;
 }
 export function newDay(date: string, positions: JournalPosition[]): Editor<DayDraft> {
-  // Day has no position picker: use the sole active timeline period or explicit Unassigned.
-  return editor(date, 0, { date, done: '', proof: '', blocker: '', promotionPoint: false, position: suggestedPosition(positions, date) ?? null });
+  // Day has no position picker: use the sole active timeline period; a position is required.
+  return editor(date, 0, { date, done: '', proof: '', blocker: '', promotionPoint: false, position: suggestedPosition(positions, date) ?? undefined });
 }
 export function newWeek(monday: string, positions: JournalPosition[]): Editor<WeekDraft> {
   return editor(monday, 0, {
@@ -38,10 +38,20 @@ export function newWeek(monday: string, positions: JournalPosition[]): Editor<We
     notes: { beyondRole: '', feedback: '', problemSolved: '', learned: '', nextFocus: '' },
   });
 }
-export function newReview(): Editor<ReviewDraft> {
+export function currentActivePosition(positions: JournalPosition[]): JournalPosition | undefined {
+  return positions.find(position => position.end === null) ?? positions.at(-1);
+}
+
+export function newReview(activePosition?: JournalPosition): Editor<ReviewDraft> {
   const year = todayDate().slice(0, 4);
+  const from = activePosition?.start ?? year + '-01-01';
+  const to = activePosition?.end ?? (activePosition ? todayDate() : year + '-12-31');
   return editor(null, 0, {
-    from: year + '-01-01', to: year + '-12-31', currentRole: '', targetRole: '', achievements: [],
+    from,
+    to,
+    currentRole: '',
+    targetRole: '',
+    achievements: [],
     reflections: { previousGoals: '', nextResponsibilities: '', feedback: '', improving: '', nextGoals: '' },
     talking: { open: '', evidence: '', ask: '', ifNotYet: '', close: '' },
   });
@@ -50,14 +60,16 @@ export function savedDay(record: JournalDay | null, date: string, positions: Jou
   if (!record?.input) return { ...newDay(date, positions), revision: record?.revision ?? 0 };
   return editor(record.key, record.revision, record.input);
 }
-export function toggleDayPromotionInput(date: string, positions: JournalPosition[], record: JournalDay | null): { action: 'save' | 'delete'; input: DayInput } {
+export function toggleDayPromotionInput(date: string, positions: JournalPosition[], record: JournalDay | null): { action: 'save' | 'delete'; input: DayInput } | null {
   const current = record?.input ?? null;
   const promotionPoint = !(current?.promotionPoint ?? false);
   if (current) {
     return { action: !current.done.trim() && !promotionPoint ? 'delete' : 'save', input: { ...current, promotionPoint } };
   }
   const fresh = newDay(date, positions).input;
-  return { action: 'save', input: { ...fresh, position: fresh.position ?? null, promotionPoint } };
+  // A promotion-only marker still requires a resolvable position on the timeline.
+  if (!fresh.position) return null;
+  return { action: 'save', input: { ...fresh, position: fresh.position, promotionPoint } };
 }
 export function savedWeek(record: JournalWeek | null, monday: string, positions: JournalPosition[]): Editor<WeekDraft> {
   if (!record?.input) return { ...newWeek(monday, positions), revision: record?.revision ?? 0 };
@@ -66,16 +78,17 @@ export function savedWeek(record: JournalWeek | null, monday: string, positions:
 export const WEEK_DRAFT_SYSTEM_PROMPT = "You are summarizing a software engineer's daily work journal entries for a single week into promotion-ready Weekly Snapshots and Weekly Notes & Growth.\n\nInputs provided:\n\nActive week range and active job title (for example, Software Engineer II).\nMonday–Friday daily entries, each with: date, done (what was completed), proof (links, metrics, or feedback), blocker (optional), and promotionPoint (true or false).\nRules:\n\nSynthesize, don't just copy: Merge related daily tasks into distinct, outcome-focused snapshots. Prioritize entries marked promotionPoint: true and entries with concrete metrics, PRs, or stakeholder feedback.\nStay strictly factual: Only use facts, numbers, PRs, and quotes present in the daily entries. Never invent metrics or proof; if no proof was logged, leave proof empty.\nKeep each snapshot scannable:\nsource: Contributing day label(s) (e.g., Monday, Dec 28).\nwhatIDid: One concise sentence describing the deliverable or action.\nwhatChanged: One concise sentence describing the measurable outcome or team impact.\nproof: Exact PR, ticket, metric, or feedback quote from the daily log.\nExtract weekly reflection signals (only when supported by the daily notes):\nproblemSolved: Unblocked issues or resolved incidents.\nfeedback: Any peer, PM, or manager praise.\nbeyondRole: Mentoring, reviews, or cross-team work.\nnextFocus: Carry-over items or unresolved blockers.\nOutput: Return a structured JSON object with snapshots (array of { source, whatIDid, whatChanged, proof }) and notes ({ beyondRole, feedback, problemSolved, learned, nextFocus }) so the user can review, edit, or discard the draft before adding it to their week without overwriting existing entries.";
 
 /** Local draft proposals derive only from saved daily entries; nothing is invented for impact. */
-export function draftWeekPoints(records: JournalDay[]): DraftSnapshotPoint[] {
+export function draftWeekPoints(records: JournalDay[], positions: JournalPosition[]): DraftSnapshotPoint[] {
   return records
     .filter(record => Boolean(record.input?.done.trim()))
     .sort((first, second) => first.key.localeCompare(second.key))
     .map(record => {
       const saved = record.input!;
+      const position = saved.position === undefined ? suggestedPosition(positions, record.key) ?? null : saved.position;
       return {
         sourceKey: record.key + ':' + record.revision,
         date: record.key,
-        position: saved.position,
+        position,
         action: Array.from(saved.done.trim()).slice(0, 1000).join(''),
         impact: '',
         proof: saved.proof.trim(),
@@ -110,14 +123,15 @@ export function appendDraftPoints(input: WeekDraft, points: readonly DraftSnapsh
   return additions.length ? { ...input, results: [...input.results, ...additions] } : input;
 }
 /** Year draft proposals derive only from saved starred weekly snapshots in the review window. */
-export function draftYearAchievements(records: JournalWeek[], options: { from: string; to: string; filter: string }): DraftAchievementPoint[] {
-  const { from, to, filter } = options;
+export function draftYearAchievements(records: JournalWeek[], options: { from: string; to: string; filter: string; positions: JournalPosition[] }): DraftAchievementPoint[] {
+  const { from, to, filter, positions } = options;
   const points: DraftAchievementPoint[] = [];
   for (const record of [...records].sort((first, second) => first.key.localeCompare(second.key))) {
     if (!record.input) continue;
     record.input.results.forEach((result, index) => {
       if (!result.starred || result.date < from || result.date > to) return;
-      if (filter !== 'all' && (filter === 'unassigned' ? result.position !== null : result.position?.id !== filter)) return;
+      const position = result.position === undefined ? suggestedPosition(positions, result.date) ?? null : result.position;
+      if (filter !== 'all' && position?.id !== filter) return;
       const achievement = result.action.trim();
       if (!achievement) return;
       const impact = [result.impact.trim(), result.proof.trim()].filter(Boolean).join(' · Proof: ');
@@ -125,7 +139,7 @@ export function draftYearAchievements(records: JournalWeek[], options: { from: s
         sourceKey: record.key + ':' + record.revision + ':' + (result.storageKey ?? result.id ?? index),
         sourceWeek: record.key,
         date: result.date,
-        position: result.position,
+        position,
         achievement,
         impact,
         skill: '',
@@ -188,12 +202,11 @@ export function reconcileJournalItem<T extends { id: string | null; storageKey?:
 }
 
 /** Manual cards open immediately; only new evidence receives these context defaults. */
-export function newReviewAchievement(input: ReviewDraft, positions: JournalPosition[], filter: string, draftKey: string): AchievementDraft | null {
-  if (!isJournalDate(input.from) || !isJournalDate(input.to) || input.from > input.to || input.achievements.length >= 5) return null;
+export function newReviewAchievement(input: ReviewDraft, positions: JournalPosition[], filter: string, draftKey: string, limit = 5): AchievementDraft | null {
+  if (!isJournalDate(input.from) || !isJournalDate(input.to) || input.from > input.to || (limit > 0 && input.achievements.length >= limit)) return null;
   let date = input.to;
   let position: JournalAssignment | undefined;
-  if (filter === 'unassigned') position = null;
-  else if (filter === 'all') position = suggestedPosition(positions, date);
+  if (filter === 'all') position = suggestedPosition(positions, date);
   else {
     const selected = positions.find(item => item.id === filter && item.start <= input.to && (item.end === null || item.end >= input.from));
     if (selected) {

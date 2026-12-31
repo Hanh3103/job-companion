@@ -17,7 +17,7 @@ function groupDraftPoints(points: DraftAchievementPoint[], positions: JournalPos
       const position = point.position?.id ? positions.find(item => item.id === point.position?.id) : undefined;
       group = {
         key,
-        title: point.position?.title ?? 'Unassigned',
+        title: point.position?.title ?? 'No position',
         range: position ? position.start + ' – ' + (position.end ?? 'Present') : '',
         points: [],
       };
@@ -63,6 +63,7 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
   const [isGenerating, setGenerating] = useState(false);
   const [draftError, setDraftError] = useState('');
   const [draft, setDraft] = useState<DraftAchievementPoint[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState(false);
   const usingDraft = useRef(false);
   const generation = useRef(0);
@@ -89,6 +90,7 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
   useEffect(() => {
     generation.current += 1;
     setDraft(null);
+    setSelected(new Set());
     setDraftError('');
     setEditing(false);
   }, [from, to, filter, refresh]);
@@ -99,8 +101,11 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
   const state: DraftState = isGenerating ? 'loading' : draftError ? 'error' : draft ? 'ready' : actualState;
   const errorMessage = draftError || readError || 'The draft could not be created. Try again.';
   const count = sources?.records ?? 0;
-  const invalidDraft = Boolean(draft?.some(point => !point.achievement.trim()));
   const groups = groupDraftPoints(draft ?? [], positions);
+  const hasCapacity = capacity === Number.POSITIVE_INFINITY || capacity > 0;
+  const selectedPoints = (draft ?? []).filter(point => selected.has(point.sourceKey));
+  const selectedCount = selectedPoints.length;
+  const invalidSelected = selectedPoints.some(point => !point.achievement.trim());
 
   async function generateDraft(): Promise<void> {
     if (isGenerating || !valid) return;
@@ -110,7 +115,9 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
     try {
       const records = await readSavedWeeks(from, to);
       if (generation.current !== current) return;
-      setDraft(draftYearAchievements(records, { from, to, filter }));
+      const points = draftYearAchievements(records, { from, to, filter, positions });
+      setDraft(points);
+      setSelected(new Set(points.map(point => point.sourceKey)));
       setEditing(false);
     } catch (failure) {
       if (generation.current !== current) return;
@@ -139,16 +146,20 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
 
   function discardDraft(): void {
     setDraft(null);
+    setSelected(new Set());
     setDraftError('');
     setEditing(false);
   }
 
   function useDraft(): void {
-    if (!draft || usingDraft.current || capacity <= 0 || draft.some(point => !point.achievement.trim())) return;
+    if (!draft || usingDraft.current || !hasCapacity) return;
+    const points = draft.filter(point => selected.has(point.sourceKey));
+    if (points.length === 0 || points.some(point => !point.achievement.trim())) return;
     usingDraft.current = true;
     try {
-      onUseDraft(draft);
+      onUseDraft(points);
       setDraft(null);
+      setSelected(new Set());
       setDraftError('');
       setEditing(false);
     } finally {
@@ -190,8 +201,11 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
     </div>}
     {state === 'ready' && <div className="journal-draft-ready">
       <div className="journal-row journal-draft-notice">
-        <span className="journal-pill journal-warning"><Icon name="factCheck" size={14} />Check before saving</span>
-        <p className="journal-muted">Adds to your existing entries without overwriting them.</p>
+        <div className="journal-buttons">
+          <span className="journal-pill journal-warning"><Icon name="factCheck" size={14} />Check before saving</span>
+          <p className="journal-muted">Adds to your existing entries without overwriting them.</p>
+        </div>
+        <span className="journal-muted" aria-live="polite">{selectedCount} of {draft?.length ?? 0} selected</span>
       </div>
       {Boolean(draft?.length) && <div className="journal-draft-groups">
         {groups.map(group => <section className="journal-draft-group" key={group.key} aria-label={'Draft achievements for ' + group.title}>
@@ -200,9 +214,26 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
             {group.range && <span className="journal-mono">{group.range}</span>}
           </div>
           <div className="journal-draft-points">
-            {group.points.map(({ point, index }) => <article className="journal-draft-point" key={point.sourceKey}>
+            {group.points.map(({ point, index }) => <article className={'journal-draft-point' + (selected.has(point.sourceKey) ? ' journal-draft-point-selected' : ' journal-draft-point-unselected')} key={point.sourceKey}>
               <div className="journal-draft-point-head">
-                <h3>{editing ? 'Point ' + (index + 1) : point.achievement || 'Untitled achievement'}</h3>
+                <div className="journal-draft-point-title">
+                  <input
+                    type="checkbox"
+                    className="journal-draft-select"
+                    checked={selected.has(point.sourceKey)}
+                    aria-label={'Select drafted achievement ' + (index + 1)}
+                    onChange={event => {
+                      const checked = event.target.checked;
+                      setSelected(current => {
+                        const next = new Set(current);
+                        if (checked) next.add(point.sourceKey);
+                        else next.delete(point.sourceKey);
+                        return next;
+                      });
+                    }}
+                  />
+                  <h3>{editing ? 'Point ' + (index + 1) : point.achievement || 'Untitled achievement'}</h3>
+                </div>
                 <span className="journal-draft-source">Starred week {point.sourceWeek}</span>
               </div>
               {editing ? <div className="journal-grid journal-grid-three">
@@ -230,7 +261,7 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
         <div className="journal-buttons">
           <button type="button" className="secondary" onClick={discardDraft}>Discard</button>
           <button type="button" className="secondary" onClick={() => setEditing(value => !value)}>{editing ? 'Done editing' : 'Edit first'}</button>
-          <button type="button" disabled={invalidDraft || !draft?.length || capacity <= 0} onClick={useDraft}><Icon name="addTask" size={16} />Use draft</button>
+          <button type="button" disabled={selectedCount === 0 || invalidSelected || !hasCapacity} onClick={useDraft}><Icon name="addTask" size={16} />Use selected ({selectedCount})</button>
         </div>
       </div>
     </div>}

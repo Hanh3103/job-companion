@@ -5,11 +5,15 @@ import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { appendDraftPoints, type DraftSnapshotPoint, type ResultDraft } from '../models/journalDrafts';
 import { Confirmation, JournalCard, JournalField, formatJournalWeekRange } from './JournalControls';
 import { Icon } from '../../../components/ui/Icon';
+import { Modal } from '../../../components/ui/Modal';
 import { JournalWeekDraft } from './JournalWeekDraft';
+
+type SnapshotModalState = { mode: 'add' | 'edit'; draftKey: string; value: ResultDraft; error: string };
 
 export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const input = presenter.week.input;
   const [removing, setRemoving] = useState<string | null>(null);
+  const [modal, setModal] = useState<SnapshotModalState | null>(null);
   const today = todayDate();
   const currentMonday = journalMonday(today);
   const nextWeekDisabled = input.monday >= currentMonday;
@@ -20,17 +24,36 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
   }
 
   function addResult(): void {
-    // New weekly evidence uses the first day covered by the Year-selected role.
     const end = addJournalDays(input.monday, 6);
     const role = input.position && presenter.timeline.positions.find(role => role.id === input.position?.id && role.start <= end && (role.end === null || role.end >= input.monday));
     const date = role && role.start > input.monday ? role.start : input.monday;
     const position = input.position === null ? null : role ? input.position : undefined;
-    presenter.editWeek({ ...input, results: [...input.results, { id: null, draftKey: crypto.randomUUID(), action: '', impact: '', proof: '', date, position, starred: false }] });
+    const value: ResultDraft = { id: null, draftKey: crypto.randomUUID(), action: '', impact: '', proof: '', date, position, starred: false };
+    setModal({ mode: 'add', draftKey: value.draftKey, value, error: '' });
+  }
+
+  function beginEdit(result: ResultDraft): void {
+    setModal({ mode: 'edit', draftKey: result.draftKey, value: { ...result }, error: '' });
+  }
+
+  function saveModal(): void {
+    if (!modal) return;
+    if (!modal.value.action.trim()) {
+      setModal({ ...modal, error: 'What I did is required.' });
+      return;
+    }
+    if (modal.mode === 'add') {
+      presenter.editWeek({ ...input, results: [...input.results, modal.value] });
+    } else {
+      presenter.editWeek({ ...input, results: input.results.map(result => result.draftKey === modal.draftKey ? modal.value : result) });
+    }
+    setModal(null);
   }
 
   function remove(draftKey: string): void {
     presenter.editWeek({ ...input, results: input.results.filter(result => result.draftKey !== draftKey) });
     setRemoving(null);
+    if (modal?.draftKey === draftKey) setModal(null);
   }
 
   function useDraft(points: DraftSnapshotPoint[]): void {
@@ -50,31 +73,60 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
           </button>
         </span>
       </>}
-      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position === undefined ? 'Set position in Year' : input.position?.title ?? 'Unassigned'}</span>}
+      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position === undefined ? 'Set position in Year' : input.position?.title ?? 'No position'}</span>}
       actions={<button type="button" onClick={() => { void presenter.save('week'); }}><Icon name="save" /> Save week</button>}>
     </JournalCard>
     <JournalCard title="Draft week from daily entries" hint="Summarize your daily notes into top results and promotion-ready proof.">
-      <JournalWeekDraft monday={input.monday} refresh={presenter.refresh} onOpenJournal={() => presenter.navigate('day', targetDay)} onUseDraft={useDraft} />
+      <JournalWeekDraft monday={input.monday} refresh={presenter.refresh} positions={presenter.timeline.positions} onOpenJournal={() => presenter.navigate('day', targetDay)} onUseDraft={useDraft} />
     </JournalCard>
     <section className="journal-stack journal-section" aria-label="Snapshots">
       <div className="journal-row"><div className="journal-buttons"><h2>Snapshots</h2><span className="journal-pill" aria-live="polite">{input.results.length} {input.results.length === 1 ? 'snapshot' : 'snapshots'}</span></div>
         <button type="button" className="secondary" onClick={addResult}>+ Add snapshot</button></div>
       {!input.results.length && <p className="journal-empty">No snapshots added yet. Draft from daily entries or click "+ Add snapshot".</p>}
-      {input.results.map((result, index) => <article className="journal-card journal-result-card" key={result.draftKey}>
-        <div className="journal-row"><h3 className="journal-accent">Snapshot {index + 1}</h3><div className="journal-buttons journal-compact-actions">
-          <button type="button" className="secondary journal-result-star" aria-pressed={result.starred} onClick={() => updateResult(result.draftKey, { starred: !result.starred })}><Icon name="star" size={16} className={result.starred ? 'journal-filled-star' : ''} /> In year-end summary</button>
-          <button type="button" className="danger secondary journal-icon-button" aria-label={'Remove snapshot ' + (index + 1)} onClick={() => {
-            if (result.action || result.impact || result.proof) setRemoving(result.draftKey); else remove(result.draftKey);
-          }}><Icon name="trash" size={16} /></button></div></div>
-        <div className="journal-grid journal-grid-three">
-          <JournalField path={'results.' + index + '.action'} label="What I did" value={result.action} placeholder="Action or project delivered..." autoFocus={result.id === null && index === input.results.length - 1} onChange={action => updateResult(result.draftKey, { action })} />
-          <JournalField path={'results.' + index + '.impact'} label="What changed" value={result.impact} placeholder="Measurable outcome or impact..." onChange={impact => updateResult(result.draftKey, { impact })} />
-          <JournalField path={'results.' + index + '.proof'} label="Proof" value={result.proof} placeholder="PR link, metric, or doc..." onChange={proof => updateResult(result.draftKey, { proof })} />
-        </div>
+      <div className="journal-achievements-grid">
+        {input.results.map((result, index) => <article className={'journal-card journal-result-card journal-rich-card' + (result.starred ? ' journal-rich-card-starred' : ' journal-rich-card-neutral')} key={result.draftKey} onClick={() => beginEdit(result)}>
+          <div className="journal-row journal-rich-card-header">
+            <div className="journal-buttons"><span className="journal-pill journal-accent-pill">Snapshot {index + 1}</span></div>
+            <div className="journal-buttons journal-compact-actions">
+              <button type="button" className="secondary journal-result-star" aria-pressed={result.starred} onClick={event => { event.stopPropagation(); updateResult(result.draftKey, { starred: !result.starred }); }}><Icon name="star" size={16} className={result.starred ? 'journal-filled-star' : ''} /> In year-end summary</button>
+              <button type="button" className="secondary" onClick={event => { event.stopPropagation(); beginEdit(result); }}><Icon name="edit" size={14} />Edit</button>
+              <button type="button" className="danger secondary journal-icon-button" aria-label={'Remove snapshot ' + (index + 1)} onClick={event => {
+                event.stopPropagation();
+                if (result.action || result.impact || result.proof) setRemoving(result.draftKey); else remove(result.draftKey);
+              }}><Icon name="trash" size={16} /></button>
+            </div>
+          </div>
+          <p className="journal-rich-title">{result.action || <span className="journal-muted">Untitled snapshot</span>}</p>
+          <div className="journal-rich-callout">
+            <div className="journal-rich-callout-head"><Icon name="trendingUp" size={16} /><span>What changed:</span></div>
+            <p>{result.impact || <span className="journal-muted">No impact added yet.</span>}</p>
+          </div>
+          <div className="journal-rich-footer"><Icon name="verified" size={16} className="journal-skill-icon" /><div className="journal-rich-footer-copy"><span className="journal-rich-label">Proof:</span><p className="journal-mono">{result.proof || <span className="journal-muted">No proof added yet.</span>}</p></div></div>
         </article>)}
+      </div>
     </section>
     <JournalCard title="Weekly notes & growth"><div className="journal-grid journal-grid-two">{weekNoteFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder}
       path={'notes.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.notes[key]} onChange={value => presenter.editWeek({ ...input, notes: { ...input.notes, [key]: value } })} />)}</div></JournalCard>
       {removing && <Confirmation title="Remove snapshot?" confirmLabel="Remove snapshot" onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)}><p>This stages removal from the recap. Save week to persist the change. Daily entries are not deleted.</p></Confirmation>}
+      {modal && <Modal title={modal.mode === 'add' ? 'Add snapshot' : 'Edit Snapshot ' + (input.results.findIndex(result => result.draftKey === modal.draftKey) + 1)} onCancel={() => setModal(null)}>
+        <label>
+          <span className="journal-field-label">What I did <span className="journal-required">*</span></span>
+          <textarea rows={4} value={modal.value.action} maxLength={1000} placeholder="Action or project delivered..." onChange={event => setModal({ ...modal, value: { ...modal.value, action: event.target.value }, error: '' })} />
+        </label>
+        <label>
+          <span className="journal-field-label">What changed</span>
+          <textarea rows={4} value={modal.value.impact} maxLength={1000} placeholder="Measurable outcome or impact..." onChange={event => setModal({ ...modal, value: { ...modal.value, impact: event.target.value } })} />
+        </label>
+        <label>
+          <span className="journal-field-label">Proof</span>
+          <textarea rows={3} value={modal.value.proof} maxLength={1000} placeholder="PR link, metric, or doc..." onChange={event => setModal({ ...modal, value: { ...modal.value, proof: event.target.value } })} />
+        </label>
+        <label className="journal-check"><input type="checkbox" checked={modal.value.starred} onChange={event => setModal({ ...modal, value: { ...modal.value, starred: event.target.checked } })} /> Include in year-end summary</label>
+        {modal.error && <p className="journal-required" role="alert">{modal.error}</p>}
+        <div className="actions">
+          <button type="button" className="secondary" onClick={() => setModal(null)}>Cancel</button>
+          <button type="button" onClick={saveModal}>Save snapshot</button>
+        </div>
+      </Modal>}
   </div>;
 }

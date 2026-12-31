@@ -77,22 +77,20 @@ export function PositionPicker({ label, positions, from, to = from, value, onCha
     Math.max(first.start.localeCompare(second.end ?? '9999-12-31'), second.start.localeCompare(first.end ?? '9999-12-31')) <= 0
     && first.start <= to && second.start <= to && (first.end ?? to) >= from && (second.end ?? to) >= from));
   return <div className="journal-position-picker">
-    <label>{label}<select data-journal-path={path} aria-invalid={Boolean(error) || undefined} aria-describedby={error ? id : undefined} value={value === undefined ? '' : value === null ? 'unassigned' : value.id}
+    <label>{label}<select data-journal-path={path} aria-invalid={Boolean(error) || undefined} aria-describedby={error ? id : undefined} value={value === undefined ? '' : value === null ? '' : value.id}
       onChange={event => {
         if (!event.target.value) onChange(undefined);
-        else if (event.target.value === 'unassigned') onChange(null);
         else {
           const position = positions.find(item => item.id === event.target.value);
           if (position) onChange({ id: position.id, title: position.title });
         }
       }}>
       <option value="">Choose position…</option>
-      <option value="unassigned">Unassigned</option>
       {active.map(position => <option key={position.id} value={position.id}>{value && value.id === position.id && value.title !== position.title ? value.title + ' (saved title; now ' + position.title + ')' : position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
       {missing && <option value={value.id}>{value.title} (saved attribution)</option>}
     </select>{error && <small id={id} className="journal-required">{error}</small>}</label>
     {overlaps && <span className="journal-pill journal-warning">Overlap — pick one</span>}
-    {!overlaps && active.length > 1 && <small className="journal-muted">Several positions intersect this period. Choose one or Unassigned.</small>}
+    {!overlaps && active.length > 1 && <small className="journal-muted">Several positions intersect this period. Choose one.</small>}
     {currentPosition && changedTitle && <small className="journal-muted">This entry keeps its saved title. <button type="button" className="secondary" onClick={() => onChange({ id: currentPosition.id, title: currentPosition.title })}>Use current title</button></small>}
       {missing && <small className="journal-muted">Saved attribution is outside this date's current timeline. It will not change unless you explicitly choose another position.</small>}
   </div>;
@@ -248,7 +246,7 @@ export function HistoryContent({ kind, record, full = true }: { kind: JournalKin
   if (kind === 'day') {
     const input = (record as JournalDay).input!;
     return <div className="journal-prose journal-history-day"><div className="journal-row"><span className="journal-mono">{formatJournalShortDate(record.key)}</span><span className={'journal-pill' + (input.promotionPoint ? ' journal-promotion-pill' : '')}><Icon name="star" size={14} className={input.promotionPoint ? 'journal-filled-star' : ''} />{input.promotionPoint ? 'Promotion point' : 'Not starred'}</span></div>
-      <span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'Unassigned'}</span><p>{input.done}</p>
+      <span className="journal-position-badge"><Icon name="badge" size={14} />{input.position?.title ?? 'No position'}</span><p>{input.done}</p>
       <div className="journal-entry-meta">{input.proof && <span>Proof: {input.proof}</span>}{input.blocker && <span className="journal-blocker">Blocker: {input.blocker}</span>}</div></div>;
   }
   if (kind === 'week') {
@@ -287,11 +285,11 @@ export function HistoryContent({ kind, record, full = true }: { kind: JournalKin
   </div>;
   return <div className="journal-prose"><p>{[input.currentRole, input.targetRole].filter(Boolean).join(' → ')}</p>
     <h3>{achievementsHeading}</h3>{windowAchievements.length ? windowAchievements.map((item, index) => <div key={item.storageKey ?? item.id ?? 'achievement-' + index}>
-      <p><strong>{item.achievement}</strong> · {item.date} · {item.position?.title ?? 'Unassigned'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
+      <p><strong>{item.achievement}</strong> · {item.date} · {item.position?.title ?? 'No position'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
     </div>) : <p>No achievements recorded.</p>}<p><strong>Goals recorded for the next period: </strong>{input.reflections.nextGoals || 'No goals recorded.'}</p>
     {full && <><h3>Promotion readiness &amp; reflections</h3>{Object.entries(input.reflections).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
       <h3>Meeting talking points</h3>{Object.entries(input.talking).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
-      {input.positionSections?.map(section => <section key={section.position?.id ?? 'unassigned'}><h3>{section.position?.title ?? 'Unassigned'} notes</h3>
+      {input.positionSections?.map(section => <section key={section.position?.id ?? 'no-position'}><h3>{section.position?.title ?? 'No position'} notes</h3>
         {Object.entries(section.reflections).map(([key, value]) => value && <p key={'reflection-' + key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
         {Object.entries(section.talking).map(([key, value]) => value && <p key={'talking-' + key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
       </section>)}

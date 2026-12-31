@@ -70,10 +70,17 @@ footer { border-top: 1px solid var(--outline-variant); }
 .empty h2 { color: var(--on-surface); }
 .notice { background: var(--success-container); color: var(--on-success-container); padding: var(--gutter-sm) var(--page-margin); display: flex; align-items: center; justify-content: space-between; gap: var(--gutter-md); }
 .alert { background: var(--error-container); color: var(--on-error-container); border: 1px solid var(--error); padding: var(--gutter-md); margin: var(--gutter-lg); border-radius: var(--radius); overflow-wrap: anywhere; }
-dialog { color: var(--on-surface); background: var(--surface-container-lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius-md); padding: var(--gutter-xl); max-width: 520px; max-height: calc(100vh - 40px); overflow-y: auto; width: calc(100vw - 40px); box-shadow: var(--modal-shadow); }
+dialog { color: var(--on-surface); background: var(--surface-container-lowest); border: 1px solid var(--outline-variant); border-radius: var(--radius-md); padding: 0; max-width: 520px; max-height: calc(100vh - 40px); overflow-y: auto; width: calc(100vw - 40px); box-shadow: var(--modal-shadow); }
 dialog::backdrop { background: var(--scrim); }
-dialog .actions { padding: var(--gutter-lg) 0 0; background: none; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; gap: var(--gutter-md); padding: var(--gutter-xl) var(--gutter-xl) var(--gutter-lg); border-bottom: 1px solid var(--outline-variant); }
+.modal-header h2 { margin: 0; font-size: var(--title-md); line-height: 22px; }
+.modal-close { flex-shrink: 0; min-width: 34px; min-height: 34px; padding: 4px 10px; font-size: var(--title-md); line-height: 1; }
+.modal-body { display: flex; flex-direction: column; gap: var(--gutter-lg); padding: var(--gutter-xl); }
+.modal-body > label:not(.journal-check) { gap: var(--gutter-sm); }
+dialog .actions { padding: var(--gutter-lg) 0 0; margin-top: var(--gutter-xs); border-top: 1px solid var(--outline-variant); background: none; }
+.modal-body > .actions { margin-top: 0; }
 dialog p { overflow-wrap: anywhere; }
+dialog textarea:focus-visible, dialog select:focus-visible { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--secondary) 18%, transparent); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 1023px) {
   .workspace { display: block; }

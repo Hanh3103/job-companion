@@ -8,7 +8,7 @@ import {
 import { todayDate, isJournalDate, journalMonday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
 import {
   editor, initialWeek, isDirty, newDay, newWeek, newReview, savedDay, savedWeek, savedReview, toggleDayPromotionInput,
-  serializeWeek, serializeReview, suggestedPosition, type JournalTab, type DayDraft, type WeekDraft, type ReviewDraft,
+  serializeWeek, serializeReview, suggestedPosition, currentActivePosition, type JournalTab, type DayDraft, type WeekDraft, type ReviewDraft,
 } from '../models/journalDrafts';
 import { journalClient } from '../journalClient';
 
@@ -96,7 +96,14 @@ export function useJournalPresenter() {
       setDay(savedDay(dayRecord, date, currentTimeline.positions));
       setWeek(savedWeek(weekRecord, monday, currentTimeline.positions));
       const recent = reviews.records[0] as JournalReview | undefined;
-      setReview(recent ? savedReview(recent) : newReview());
+      const active = currentActivePosition(currentTimeline.positions);
+      if (active && recent?.input) {
+        const loaded = savedReview(recent);
+        const input = { ...loaded.input, from: active.start, to: active.end ?? todayDate() };
+        setReview({ ...loaded, input, baseline: JSON.stringify(input) });
+      } else {
+        setReview(recent ? savedReview(recent) : newReview(active));
+      }
     } catch (failure) {
       setLoadFailed(true);
       setError(failure instanceof Error ? failure.message : 'Could not load the journal. Retry loading.');
@@ -292,6 +299,7 @@ export function useJournalPresenter() {
       if (!current.ok) return current;
       const record = current.data as JournalDay | null;
       const change = toggleDayPromotionInput(date, timeline.positions, record);
+      if (!change) return { ok: false as const, code: 'VALIDATION' as const, message: 'Choose a position before marking a promotion point.' };
       nextPromotion = change.input.promotionPoint;
       // Keep the selected day's draft revision so a concurrent change conflicts instead of silently rebasing it.
       const expectedRevision = date === day.key ? day.revision : record?.revision ?? 0;

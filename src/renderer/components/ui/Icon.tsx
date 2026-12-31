@@ -37,6 +37,9 @@ chevronDown: <path d="m5 9 7 7 7-7"/>,
   pipeline: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M5 7h2m4 3h2m4-3h2M5 11h2m12 0h-2"/></>,
   shield: <><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></>,
   duplicate: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></>,
+  trendingUp: <><path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/></>,
+  verified: <><path d="m12 2 2.4 2.1 3.2-.3.6 3.1 2.7 1.8-1.5 2.8 1.5 2.8-2.7 1.8-.6 3.1-3.2-.3L12 22l-2.4-2.1-3.2.3-.6-3.1L3.1 15.3l1.5-2.8-1.5-2.8 2.7-1.8.6-3.1 3.2.3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></>,
+  workspacePremium: <><path d="m12 3 2.5 5.3 5.5.6-4.1 3.9 1.1 5.6L12 15.9l-5 2.5 1.1-5.6L4 8.9l5.5-.6Z"/><path d="M5 19.5 4 22l4-1.5M19 19.5 20 22l-4-1.5"/></>,
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof shapes;

@@ -9,6 +9,7 @@ import { JournalValidationContext } from './JournalControls';
 import { JournalDay } from './JournalDay';
 import { JournalWeek } from './JournalWeek';
 import { JournalReview } from './JournalReview';
+import { JournalOnboarding } from './JournalOnboarding';
 import './journal.css';
 
 export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
@@ -33,9 +34,12 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
   const period = presenter.tab === 'day' ? 'Week of ' + journalMonday(presenter.day.input.date) : presenter.tab === 'week'
     ? presenter.week.input.monday + ' – ' + addJournalDays(presenter.week.input.monday, 6)
     : validReviewRange ? presenter.review.input.from + ' – ' + presenter.review.input.to : 'Choose a valid review period';
+  const noPositions = !presenter.isLoading && !presenter.loadFailed && presenter.timeline.positions.length === 0;
   return <JournalValidationContext.Provider value={presenter.fieldErrors}><div className="journal-page">
-    <header className="journal-page-header"><div><h1>Work Journal</h1>
-      <p>Collect weekly achievements, measurable proof, and growth notes for your promotion meeting.</p></div><span className="journal-mono">{period}</span></header>
+    <header className="journal-page-header"><div>
+      <div className="journal-title-row"><h1>Work Journal</h1>{noPositions && <span className="journal-pill journal-lock-badge"><Icon name="lock" size={14} />Position required</span>}</div>
+      <p>Collect weekly achievements, measurable proof, and growth notes for your promotion meeting.</p></div>
+      <div className="journal-header-meta">{noPositions && <span className="journal-muted">0 positions added</span>}<span className="journal-mono">{period}</span></div></header>
     <div role="tablist" aria-label="Work Journal views" className="journal-tabs">{tabs.map(({ key, label, icon }, index) => <button type="button" role="tab" key={key}
       id={'journal-tab-' + key} aria-controls={'journal-panel-' + key} aria-selected={presenter.tab === key} tabIndex={presenter.tab === key ? 0 : -1}
       disabled={presenter.isBlocked} onClick={() => presenter.setTab(key)} onKeyDown={event => {
@@ -48,13 +52,14 @@ export function WorkJournalPage({ onGuardChange, onRegisterNavigation }: {
         event.preventDefault();
         presenter.setTab(tabs[next].key);
         document.getElementById('journal-tab-' + tabs[next].key)?.focus();
-      }}><Icon name={icon} />{label}{(key === 'day' ? isDirty(presenter.day) : key === 'week' ? isDirty(presenter.week) : isDirty(presenter.review)) && <span aria-label="unsaved changes"> *</span>}</button>)}</div>
+      }}><Icon name={icon} />{label}{noPositions && <Icon name="lock" size={14} className="journal-tab-lock" />}{!noPositions && (key === 'day' ? isDirty(presenter.day) : key === 'week' ? isDirty(presenter.week) : isDirty(presenter.review)) && <span aria-label="unsaved changes"> *</span>}</button>)}</div>
     {presenter.notice && <div className="journal-banner" role="status"><span className="journal-buttons"><Icon name="check" />{presenter.notice}</span><button type="button" className="secondary journal-icon-button" aria-label="Dismiss notification" onClick={() => presenter.setNotice('')}><Icon name="close" size={16} /></button></div>}
     {presenter.error && <div className="alert" role="alert" data-journal-error tabIndex={-1}>{presenter.error}{!presenter.isLoading && presenter.loadFailed && <button type="button" onClick={() => { void presenter.initialize(); }}>Retry loading</button>}</div>}
     {presenter.uncertain && <div className="journal-inset" role="status"><p>Navigation is paused until the pending write is reconciled. Your draft is retained.</p><button type="button" disabled={presenter.isBusy} onClick={() => { void presenter.reconcile(); }}>{presenter.uncertain?.label}</button></div>}
     {presenter.uncertain?.canCancel && <button type="button" className="secondary" onClick={presenter.cancelUncommitted}>Cancel uncommitted operation</button>}
     {presenter.isLoading && <p role="status" className="journal-content">Loading journal…</p>}
-    {!presenter.isLoading && !presenter.loadFailed && <fieldset className="journal-fieldset journal-content" disabled={presenter.isBlocked} aria-busy={presenter.isBusy}>
+    {noPositions && <div className="journal-content"><JournalOnboarding presenter={presenter} /></div>}
+    {!presenter.isLoading && !presenter.loadFailed && !noPositions && <fieldset className="journal-fieldset journal-content" disabled={presenter.isBlocked} aria-busy={presenter.isBusy}>
       <div role="tabpanel" id="journal-panel-day" aria-labelledby="journal-tab-day" hidden={presenter.tab !== 'day'}><JournalValidationContext.Provider value={presenter.validationTab === 'day' ? presenter.fieldErrors : {}}><JournalDay presenter={presenter} /></JournalValidationContext.Provider></div>
       <div role="tabpanel" id="journal-panel-week" aria-labelledby="journal-tab-week" hidden={presenter.tab !== 'week'}><JournalValidationContext.Provider value={presenter.validationTab === 'week' ? presenter.fieldErrors : {}}><JournalWeek presenter={presenter} /></JournalValidationContext.Provider></div>
       <div role="tabpanel" id="journal-panel-review" aria-labelledby="journal-tab-review" hidden={presenter.tab !== 'review'}><JournalValidationContext.Provider value={presenter.validationTab === 'review' ? presenter.fieldErrors : {}}><JournalReview presenter={presenter} /></JournalValidationContext.Provider></div>
