@@ -57,6 +57,8 @@ export const savedDayInputSchema = dayInputBaseSchema.superRefine((value, contex
   if (!value.done.trim() && !value.promotionPoint) requireDone(value, context);
 });
 export const resultSchema = z.object({
+  /** Only a deliberate evidence-position choice bypasses date-based attribution. */
+  positionOverride: z.boolean().optional(),
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
@@ -82,6 +84,7 @@ export const weekInputSchema = z.object({
   });
 });
 export const achievementSchema = z.object({
+  positionOverride: z.boolean().optional(),
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,

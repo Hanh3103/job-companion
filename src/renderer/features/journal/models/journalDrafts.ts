@@ -3,7 +3,7 @@
   type JournalDay, type JournalWeek, type JournalReview, type JournalPosition,
 } from '../../../../shared/contracts/journal';
 import { todayDate, journalMonday, isJournalDate } from '../../../../shared/contracts/journalCalendar';
-import { resolveJournalWeekPosition, resolveJournalPosition, currentJournalPosition, matchesJournalPosition } from '../../../../shared/contracts/journalPositions';
+import { resolveJournalWeekPosition, resolveJournalPosition, resolveJournalEvidencePosition, currentJournalPosition, matchesJournalPosition } from '../../../../shared/contracts/journalPositions';
 
 export type DayDraft = Omit<DayInput, 'position'> & { position: JournalAssignment | undefined };
 export type ResultDraft = Omit<WeekInput['results'][number], 'position'> & { position: JournalAssignment | undefined; draftKey: string };
@@ -11,7 +11,7 @@ export type WeekDraft = Omit<WeekInput, 'position' | 'results'> & { position: Jo
 export type AchievementDraft = Omit<ReviewInput['achievements'][number], 'position'> & { position: JournalAssignment | undefined; draftKey: string };
 export type ReviewDraft = Omit<ReviewInput, 'achievements'> & { achievements: AchievementDraft[] };
 export type DraftSnapshotPoint = { sourceKey: string; date: string; position: JournalAssignment; action: string; impact: string; proof: string };
-export type DraftAchievementPoint = { sourceKey: string; sourceWeek: string; date: string; position: JournalAssignment; achievement: string; impact: string; skill: string };
+export type DraftAchievementPoint = { sourceKey: string; sourceWeek: string; date: string; position: JournalAssignment; positionOverride?: boolean; achievement: string; impact: string; skill: string };
 export type Editor<T> = { key: string | null; revision: number; input: T; baseline: string };
 export type JournalTab = 'day' | 'week' | 'review';
 
@@ -88,7 +88,7 @@ export function draftWeekPoints(records: JournalDay[], positions: JournalPositio
       const position = resolveJournalPosition(saved.date, positions, saved.position);
       return {
         sourceKey: record.key + ':' + record.revision,
-        date: record.key,
+        date: saved.date,
         position,
         action: Array.from(saved.done.trim()).slice(0, 1000).join(''),
         impact: '',
@@ -98,8 +98,12 @@ export function draftWeekPoints(records: JournalDay[], positions: JournalPositio
 }
 /** Append valid proposals once each without replacing existing snapshots. */
 export function appendDraftPoints(input: WeekDraft, points: readonly DraftSnapshotPoint[], positions?: JournalPosition[]): WeekDraft {
+  // A deliberate reclassification does not make unchanged source content new evidence.
+  const overriddenContent = new Set(input.results.filter(result => result.positionOverride).map(result => JSON.stringify([
+    result.date, result.action, result.impact, result.proof,
+  ])));
   const signatures = new Set(input.results.map(result => JSON.stringify([
-    result.date, (positions ? resolveJournalPosition(result.date, positions, result.position) : result.position)?.id ?? null, result.action, result.impact, result.proof, false,
+    result.date, (positions ? resolveJournalEvidencePosition(result, positions) : result.position)?.id ?? null, result.action, result.impact, result.proof, false,
   ])));
   const seen = new Set<string>();
   const additions: ResultDraft[] = [];
@@ -108,7 +112,7 @@ export function appendDraftPoints(input: WeekDraft, points: readonly DraftSnapsh
     if (!action || seen.has(point.sourceKey)) continue;
     seen.add(point.sourceKey);
     const signature = JSON.stringify([point.date, point.position?.id ?? null, action, point.impact, point.proof, false]);
-    if (signatures.has(signature)) continue;
+    if (signatures.has(signature) || overriddenContent.has(JSON.stringify([point.date, action, point.impact, point.proof]))) continue;
     signatures.add(signature);
     additions.push({
       id: null,
@@ -131,7 +135,7 @@ export function draftYearAchievements(records: JournalWeek[], options: { from: s
     if (!record.input) continue;
     record.input.results.forEach((result, index) => {
       if (!result.starred || result.date < from || result.date > to) return;
-      const position = resolveJournalPosition(result.date, positions, result.position);
+      const position = resolveJournalEvidencePosition(result, positions);
       if (!matchesJournalPosition(position, filter)) return;
       const achievement = result.action.trim();
       if (!achievement) return;
@@ -141,6 +145,7 @@ export function draftYearAchievements(records: JournalWeek[], options: { from: s
         sourceWeek: record.key,
         date: result.date,
         position,
+        ...(result.positionOverride ? { positionOverride: true } : {}),
         achievement,
         impact,
         skill: '',
@@ -151,8 +156,11 @@ export function draftYearAchievements(records: JournalWeek[], options: { from: s
 }
 /** Append valid proposals once each while respecting the review's five-slot cap. */
 export function appendDraftAchievements(input: ReviewDraft, points: readonly DraftAchievementPoint[], limit = 5, positions?: JournalPosition[]): ReviewDraft {
+  const overriddenContent = new Set(input.achievements.filter(item => item.positionOverride).map(item => JSON.stringify([
+    item.date, item.achievement.trim(), item.impact.trim(), item.skill.trim(),
+  ])));
   const signatures = new Set(input.achievements.map(item => JSON.stringify([
-    item.date, (positions ? resolveJournalPosition(item.date, positions, item.position) : item.position)?.id ?? null, item.achievement.trim(), item.impact.trim(), item.skill.trim(),
+    item.date, (positions ? resolveJournalEvidencePosition(item, positions) : item.position)?.id ?? null, item.achievement.trim(), item.impact.trim(), item.skill.trim(),
   ])));
   const seen = new Set<string>();
   const additions: AchievementDraft[] = [];
@@ -165,13 +173,14 @@ export function appendDraftAchievements(input: ReviewDraft, points: readonly Dra
     const impact = point.impact.trim();
     const skill = point.skill.trim();
     const signature = JSON.stringify([point.date, point.position?.id ?? null, achievement, impact, skill]);
-    if (signatures.has(signature)) continue;
+    if (signatures.has(signature) || overriddenContent.has(JSON.stringify([point.date, achievement, impact, skill]))) continue;
     signatures.add(signature);
     additions.push({
       id: null,
       draftKey: crypto.randomUUID(),
       date: point.date,
       position: point.position,
+      ...(point.positionOverride ? { positionOverride: true } : {}),
       achievement,
       impact,
       skill,

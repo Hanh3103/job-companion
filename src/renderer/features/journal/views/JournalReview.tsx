@@ -6,7 +6,7 @@ import {
   type ReviewInput,
 } from '../../../../shared/contracts/journal';
 import { isJournalDate } from '../../../../shared/contracts/journalCalendar';
-import { resolveJournalPosition, matchesJournalPosition } from '../../../../shared/contracts/journalPositions';
+import { resolveJournalPosition, resolveJournalEvidencePosition, matchesJournalPosition } from '../../../../shared/contracts/journalPositions';
 import { Icon } from '../../../components/ui/Icon';
 import { Modal } from '../../../components/ui/Modal';
 import type { AchievementDraft, DraftAchievementPoint } from '../models/journalDrafts';
@@ -94,7 +94,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   const visible = input.achievements.filter((item, index) => Object.keys(presenter.fieldErrors ?? {}).some(path => path.startsWith('achievements.' + index + '.'))
     || !isJournalDate(item.date) || !validRange
     || changedOutsideWindow(item)
-    || (validRange && item.date >= input.from && item.date <= input.to && matchesJournalPosition(resolveJournalPosition(item.date, positions, item.position), filter)));
+    || (validRange && item.date >= input.from && item.date <= input.to && matchesJournalPosition(resolveJournalEvidencePosition(item, positions), filter)));
   const hiddenCount = input.achievements.length - visible.length;
 
   function remove(draftKey: string): void {
@@ -113,6 +113,10 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     if (!modal) return;
     if (!modal.value.achievement.trim()) {
       setModal({ ...modal, error: 'Achievement is required.' });
+      return;
+    }
+    if (modal.value.positionOverride && !modal.value.position) {
+      setModal({ ...modal, error: 'Choose a saved position for this achievement.' });
       return;
     }
     if (modal.mode === 'add') {
@@ -190,7 +194,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         {input.achievements.map((item, index) => <article hidden={!visible.includes(item)} className="journal-card journal-achievement-card journal-rich-card" key={item.draftKey} onClick={() => beginEdit(item)}>
         <div className="journal-row journal-rich-card-header">
           <div className="journal-buttons"><span className="journal-pill journal-accent-pill">Achievement {index + 1}</span><span className="journal-pill journal-mono">{item.source || 'Manual entry · ' + item.date}</span>
-            <span className="journal-pill journal-success">{resolveJournalPosition(item.date, positions, item.position)?.title ?? 'No position on this date'}</span></div>
+            <span className="journal-pill journal-success">{resolveJournalEvidencePosition(item, positions)?.title ?? 'No position on this date'}</span></div>
           <div className="journal-buttons">
             <button type="button" className="secondary" onClick={event => { event.stopPropagation(); beginEdit(item); }}><Icon name="edit" size={14} />Edit</button>
             <button type="button" className="danger secondary journal-icon-button" aria-label={'Remove achievement ' + (index + 1)} onClick={event => { event.stopPropagation(); remove(item.draftKey); }}><Icon name="trash" size={16} /></button>
@@ -226,10 +230,12 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
       </label>
       <label>
         <span className="journal-field-label">Position</span>
-        <select value={positionValue(resolveJournalPosition(modal.value.date, positions, modal.value.position))} onChange={event => setModal({ ...modal, value: { ...modal.value, position: positionFromValue(event.target.value, presenter.timeline.positions) } })}>
-          <option value="">Choose position.</option>
-          {presenter.timeline.positions.filter(position => position.start <= input.to && (position.end === null || position.end >= input.from)).map(position => <option key={position.id} value={position.id}>{position.title}</option>)}
+        <select value={modal.value.positionOverride ? positionValue(modal.value.position) : 'automatic'} onChange={event => setModal({ ...modal, value: { ...modal.value, positionOverride: event.target.value !== 'automatic', position: event.target.value === 'automatic' ? resolveJournalPosition(modal.value.date, positions, modal.value.position) : positionFromValue(event.target.value, positions) }, error: '' })}>
+          <option value="automatic">Automatic (by date): {resolveJournalPosition(modal.value.date, positions, modal.value.position)?.title ?? 'No position'}</option>
+          {modal.value.positionOverride && modal.value.position && !positions.some(position => position.id === modal.value.position?.id) && <option value={modal.value.position.id}>{modal.value.position.title} (historical)</option>}
+          {positions.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
         </select>
+        <small className="journal-muted">Evidence date: {modal.value.date}</small>
       </label>
       {modal.error && <p className="journal-required" role="alert">{modal.error}</p>}
       <div className="actions">

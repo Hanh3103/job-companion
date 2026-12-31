@@ -26,6 +26,18 @@ export class JournalService {
     throw new JournalError('VALIDATION', 'Add or adjust a position active on the evidence date in Year. Overlapping positions need an unambiguous assignment.');
   }
 
+  private validateEvidenceAssignment(item: { position: JournalAssignment; date: string; positionOverride?: boolean }, previous?: { position: JournalAssignment; date: string; positionOverride?: boolean }): JournalAssignment {
+    if (item.positionOverride) {
+      // Text-only edits must also preserve historical explicit choices that left the timeline.
+      if (previous?.positionOverride && item.date === previous.date && JSON.stringify(item.position) === JSON.stringify(previous.position)) return previous.position;
+      const selected = this.repository.positions().positions.find(position => position.id === item.position?.id);
+      if (!selected) throw new JournalError('VALIDATION', 'Choose a saved position for the evidence override.');
+      return { id: selected.id, title: selected.title };
+    }
+    // Clearing an override must re-resolve by date, even if the selected ID did not change.
+    return this.validateAssignment(item.position, item.date, previous?.positionOverride ? undefined : previous);
+  }
+
   saveDay(request: z.infer<typeof saveDaySchema>) {
     return this.repository.mutate(request.operationId, request, () => {
       const saved = this.repository.get('day', request.input.date);
@@ -56,7 +68,7 @@ export class JournalService {
         const identity = result.storageKey ?? id!;
         if (ids.has(identity)) throw new JournalError('VALIDATION', 'Duplicate result identity.');
         ids.add(identity);
-        const position = this.validateAssignment(result.position, result.date, old);
+        const position = this.validateEvidenceAssignment(result, old);
         return { ...result, id, position };
       });
       return this.repository.write('week', input.monday, input, request.expectedRevision);
@@ -93,7 +105,7 @@ export class JournalService {
         const identity = achievement.storageKey ?? id!;
         if (ids.has(identity)) throw new JournalError('VALIDATION', 'Duplicate achievement identity.');
         ids.add(identity);
-        const position = this.validateAssignment(achievement.position, achievement.date, old);
+        const position = this.validateEvidenceAssignment(achievement, old);
         return { ...achievement, id, position };
       });
       return this.repository.write('review', key, input, request.expectedRevision);

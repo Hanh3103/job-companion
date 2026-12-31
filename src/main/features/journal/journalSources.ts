@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { sourceRequestSchema, type DayInput, type WeekInput, type JournalSources } from '../../../shared/contracts/journal';
 import { addJournalDays, journalMonday, journalWeekday } from '../../../shared/contracts/journalCalendar';
 import { JournalError, JournalRepository } from './journalRepository';
-import { resolveJournalPosition, matchesJournalPosition } from '../../../shared/contracts/journalPositions';
+import { resolveJournalPosition, resolveJournalEvidencePosition, matchesJournalPosition } from '../../../shared/contracts/journalPositions';
 
 /** Metadata is derived only from canonical saved revisions; drafts never affect counts. */
 export function journalSources(repository: JournalRepository, request: z.infer<typeof sourceRequestSchema>): JournalSources {
@@ -31,11 +31,11 @@ export function journalSources(repository: JournalRepository, request: z.infer<t
       const input = record.input as WeekInput;
       if (addJournalDays(input.monday, 6) < from) continue;
       const eligible = input.results.filter(item => item.starred && item.action.trim() && item.date >= from && item.date <= to
-        && matchesJournalPosition(resolveJournalPosition(item.date, positions, item.position), request.filter));
+        && matchesJournalPosition(resolveJournalEvidencePosition(item, positions), request.filter));
       if (eligible.length) result.records += 1;
       result.items += eligible.length;
       for (const item of eligible) {
-        if (result.revisions.length < 200) result.revisions.push({ kind: 'week', key: record.key, revision: record.revision, itemId: item.id, date: item.date, position: resolveJournalPosition(item.date, positions, item.position) });
+        if (result.revisions.length < 200) result.revisions.push({ kind: 'week', key: record.key, revision: record.revision, itemId: item.id, date: item.date, position: resolveJournalEvidencePosition(item, positions) });
         else result.inventoryTruncated = true;
       }
     }

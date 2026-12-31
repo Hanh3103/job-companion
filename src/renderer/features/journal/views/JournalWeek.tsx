@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react';
 import { weekNoteFields } from '../../../../shared/contracts/journal';
-import { resolveJournalWeekPosition, resolveJournalPosition } from '../../../../shared/contracts/journalPositions';
+import { resolveJournalWeekPosition, resolveJournalPosition, journalWeekPositionLabel } from '../../../../shared/contracts/journalPositions';
 import { addJournalDays, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { appendDraftPoints, type DraftSnapshotPoint, type ResultDraft } from '../models/journalDrafts';
@@ -44,6 +44,10 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
       setModal({ ...modal, error: 'What I did is required.' });
       return;
     }
+    if (modal.value.positionOverride && !modal.value.position) {
+      setModal({ ...modal, error: 'Choose a saved position for this snapshot.' });
+      return;
+    }
     if (modal.mode === 'add') {
       presenter.editWeek({ ...input, results: [...input.results, modal.value] });
     } else {
@@ -75,7 +79,7 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
           </button>
         </span>
       </>}
-      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{weekPosition?.title ?? 'Set position in Year'}</span>}
+      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{journalWeekPositionLabel(input.monday, presenter.timeline.positions)}</span>}
       actions={<button type="button" onClick={() => { void presenter.save('week'); }}><Icon name="save" /> Save week</button>}>
     </JournalCard>
     <JournalCard title="Draft week from daily entries" hint="Summarize your daily notes into top results and promotion-ready proof.">
@@ -123,6 +127,18 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
           <span className="journal-field-label">Proof</span>
           <textarea rows={3} value={modal.value.proof} maxLength={1000} placeholder="PR link, metric, or doc..." onChange={event => setModal({ ...modal, value: { ...modal.value, proof: event.target.value } })} />
         </label>
+          <label>
+            <span className="journal-field-label">Position</span>
+            <select value={modal.value.positionOverride ? modal.value.position?.id ?? '' : 'automatic'} onChange={event => {
+              const selected = presenter.timeline.positions.find(position => position.id === event.target.value);
+              setModal({ ...modal, value: { ...modal.value, positionOverride: Boolean(selected), position: selected ? { id: selected.id, title: selected.title } : resolveJournalPosition(modal.value.date, presenter.timeline.positions, modal.value.position) }, error: '' });
+            }}>
+              <option value="automatic">Automatic (by date): {resolveJournalPosition(modal.value.date, presenter.timeline.positions, modal.value.position)?.title ?? 'No position'}</option>
+              {modal.value.positionOverride && modal.value.position && !presenter.timeline.positions.some(position => position.id === modal.value.position?.id) && <option value={modal.value.position.id}>{modal.value.position.title} (historical)</option>}
+              {presenter.timeline.positions.map(position => <option key={position.id} value={position.id}>{position.title} ({position.start} – {position.end ?? 'Present'})</option>)}
+            </select>
+            <small className="journal-muted">Evidence date: {modal.value.date}</small>
+          </label>
         <label className="journal-check"><input type="checkbox" checked={modal.value.starred} onChange={event => setModal({ ...modal, value: { ...modal.value, starred: event.target.checked } })} /> Include in year-end summary</label>
         {modal.error && <p className="journal-required" role="alert">{modal.error}</p>}
         <div className="actions">

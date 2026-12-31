@@ -65,7 +65,7 @@ export function syncJournalRecord(database: DatabaseSync, kind: JournalKind, key
     note('week', null, 0, week.monday, week.position, week.notes);
     week.results.forEach((result, index) => {
       note('result', result.id, index, result.date, result.position,
-        { action: result.action, impact: result.impact, proof: result.proof, starred: result.starred }, result.storageKey, week.results.filter(item => item.id === result.id).length > 1);
+        { action: result.action, impact: result.impact, proof: result.proof, starred: result.starred, ...(result.positionOverride ? { positionOverride: true } : {}) }, result.storageKey, week.results.filter(item => item.id === result.id).length > 1);
     });
     return;
   }
@@ -87,6 +87,7 @@ export function syncJournalRecord(database: DatabaseSync, kind: JournalKind, key
   review.achievements.forEach((achievement, index) => {
     const id = note('achievement', achievement.id, index, achievement.date, achievement.position,
       { achievement: achievement.achievement, impact: achievement.impact, skill: achievement.skill,
+        ...(achievement.positionOverride ? { positionOverride: true } : {}),
         ...(achievement.source ? { source: achievement.source } : {}) }, achievement.storageKey, review.achievements.filter(item => item.id === achievement.id).length > 1);
     const reviewPositionId = section(achievement.position, index);
     database.prepare('INSERT INTO journal_review_evidence(review_position_id,note_id) VALUES(?,?)').run(reviewPositionId, id);

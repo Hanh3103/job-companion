@@ -5,7 +5,7 @@ import { journalWeekday, addJournalDays, isCivilDate } from '../../../../shared/
 import { Modal } from '../../../components/ui/Modal';
 import { Icon } from '../../../components/ui/Icon';
 import { journalClient } from '../journalClient';
-import { resolveJournalPosition } from '../../../../shared/contracts/journalPositions';
+import { resolveJournalPosition, resolveJournalEvidencePosition } from '../../../../shared/contracts/journalPositions';
 
 function formatCivilDate(value: string, options: Intl.DateTimeFormatOptions): string {
   if (!isCivilDate(value)) return value;
@@ -233,12 +233,12 @@ function historyLabel(kind: JournalKind, record: HistoryRecord): string {
   return formatJournalShortDate(record.key);
 }
 
-function reviewPositionLabel(record: JournalReview): string {
+function reviewPositionLabel(record: JournalReview, positions?: JournalPosition[]): string {
   const input = record.input;
   if (!input) return '';
   const role = input.currentRole.trim();
   if (role) return role;
-  const position = input.achievements.find(item => item.position?.title.trim())?.position;
+  const position = input.achievements.map(item => positions ? resolveJournalEvidencePosition(item, positions) : item.position).find(position => position?.title.trim());
   return position?.title.trim() ?? '';
 }
 
@@ -257,7 +257,7 @@ export function HistoryContent({ kind, record, full = true, positions }: { kind:
       <p><strong>Planned focus: </strong>{input.notes.nextFocus || 'No focus recorded.'}</p></div>;
   }
   const input = (record as JournalReview).input!;
-  const role = reviewPositionLabel(record as JournalReview);
+  const role = reviewPositionLabel(record as JournalReview, positions);
   const achievementsHeading = role ? 'Top achievements (' + role + ')' : 'Top achievements';
   const windowAchievements = input.achievements.filter(item => item.date >= input.from && item.date <= input.to);
   const calibrationNotes = [
@@ -286,7 +286,7 @@ export function HistoryContent({ kind, record, full = true, positions }: { kind:
   </div>;
   return <div className="journal-prose"><p>{[input.currentRole, input.targetRole].filter(Boolean).join(' → ')}</p>
     <h3>{achievementsHeading}</h3>{windowAchievements.length ? windowAchievements.map((item, index) => <div key={item.storageKey ?? item.id ?? 'achievement-' + index}>
-      <p><strong>{item.achievement}</strong> · {item.date} · {(positions ? resolveJournalPosition(item.date, positions, item.position) : item.position)?.title ?? 'No position'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
+      <p><strong>{item.achievement}</strong> · {item.date} · {(positions ? resolveJournalEvidencePosition(item, positions) : item.position)?.title ?? 'No position'}</p>{full && <><p>{item.impact}</p><p>{item.skill}</p></>}
     </div>) : <p>No achievements recorded.</p>}<p><strong>Goals recorded for the next period: </strong>{input.reflections.nextGoals || 'No goals recorded.'}</p>
     {full && <><h3>Promotion readiness &amp; reflections</h3>{Object.entries(input.reflections).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
       <h3>Meeting talking points</h3>{Object.entries(input.talking).map(([key, value]) => value && <p key={key}><strong>{reviewLabels[key] ?? key}: </strong>{value}</p>)}
