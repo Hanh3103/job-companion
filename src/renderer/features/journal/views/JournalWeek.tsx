@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react';
 import { weekNoteFields } from '../../../../shared/contracts/journal';
+import { resolveJournalWeekPosition, resolveJournalPosition } from '../../../../shared/contracts/journalPositions';
 import { addJournalDays, journalMonday, todayDate } from '../../../../shared/contracts/journalCalendar';
 import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { appendDraftPoints, type DraftSnapshotPoint, type ResultDraft } from '../models/journalDrafts';
@@ -12,6 +13,7 @@ type SnapshotModalState = { mode: 'add' | 'edit'; draftKey: string; value: Resul
 
 export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX.Element {
   const input = presenter.week.input;
+  const weekPosition = resolveJournalWeekPosition(input.monday, presenter.timeline.positions, input.position);
   const [removing, setRemoving] = useState<string | null>(null);
   const [modal, setModal] = useState<SnapshotModalState | null>(null);
   const today = todayDate();
@@ -25,9 +27,9 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
 
   function addResult(): void {
     const end = addJournalDays(input.monday, 6);
-    const role = input.position && presenter.timeline.positions.find(role => role.id === input.position?.id && role.start <= end && (role.end === null || role.end >= input.monday));
+    const role = weekPosition && presenter.timeline.positions.find(role => role.id === weekPosition.id && role.start <= end && (role.end === null || role.end >= input.monday));
     const date = role && role.start > input.monday ? role.start : input.monday;
-    const position = input.position === null ? null : role ? input.position : undefined;
+    const position = resolveJournalPosition(date, presenter.timeline.positions) ?? undefined;
     const value: ResultDraft = { id: null, draftKey: crypto.randomUUID(), action: '', impact: '', proof: '', date, position, starred: false };
     setModal({ mode: 'add', draftKey: value.draftKey, value, error: '' });
   }
@@ -57,7 +59,7 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
   }
 
   function useDraft(points: DraftSnapshotPoint[]): void {
-    presenter.editWeek(appendDraftPoints(presenter.week.input, points));
+    presenter.editWeek(appendDraftPoints(presenter.week.input, points, presenter.timeline.positions));
   }
 
   return <div className="journal-stack journal-week">
@@ -73,7 +75,7 @@ export function JournalWeek({ presenter }: { presenter: JournalPresenter }): JSX
           </button>
         </span>
       </>}
-      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{input.position === undefined ? 'Set position in Year' : input.position?.title ?? 'No position'}</span>}
+      secondaryMetadata={<span className="journal-position-badge"><Icon name="badge" size={14} />{weekPosition?.title ?? 'Set position in Year'}</span>}
       actions={<button type="button" onClick={() => { void presenter.save('week'); }}><Icon name="save" /> Save week</button>}>
     </JournalCard>
     <JournalCard title="Draft week from daily entries" hint="Summarize your daily notes into top results and promotion-ready proof.">

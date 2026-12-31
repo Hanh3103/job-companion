@@ -88,7 +88,8 @@ test('v11 backfill preserves legacy payloads, mixed ownership, missing positions
     assert.equal(database.prepare('SELECT is_historical FROM journal_positions WHERE id=?').get(missingPosition.id)?.is_historical, 1);
     assert.equal(database.prepare('SELECT start_date FROM journal_positions WHERE id=?').get(missingPosition.id)?.start_date, null);
     assert.equal(repository.positions().positions.some(item => item.id === missingPosition.id), false);
-    assert.equal(journalSources(repository, { kind: 'review', from: '2026-12-29', to: '2026-12-29', filter: missingPosition.id }).items, 1);
+    assert.equal(journalSources(repository, { kind: 'review', from: '2026-12-29', to: '2026-12-29', filter: missingPosition.id }).items, 0);
+    assert.equal(journalSources(repository, { kind: 'review', from: '2026-12-29', to: '2026-12-29', filter: savedPosition.id }).items, 1);
     assert.deepEqual(new JournalService(repository).saveDay(request), receipt);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM applications').get()?.count, 1);
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
@@ -126,7 +127,8 @@ test('daily deletion clears relational content and mirror together, retains revi
   try {
     const repository = new JournalRepository(database);
     const service = new JournalService(repository);
-    const input: DayInput = { date: '2026-12-28', position: null, done: 'Temporary text', proof: '', blocker: '', promotionPoint: false };
+    const assigned = position(database);
+    const input: DayInput = { date: '2026-12-28', position: assigned, done: 'Temporary text', proof: '', blocker: '', promotionPoint: false };
     service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input });
     assert.equal(journalSources(repository, { kind: 'week', monday: input.date }).items, 1);
     service.deleteDay({ operationId: randomUUID(), expectedRevision: 1, date: input.date });
@@ -162,9 +164,10 @@ test('missing review evidence links fail closed without silently hiding saved ac
   try {
     const repository = new JournalRepository(database);
     const service = new JournalService(repository);
+    const assigned = position(database);
     const receipt = service.saveReview({ operationId: randomUUID(), expectedRevision: 0, key: null,
       input: { from: '2026-01-01', to: '2026-12-31', currentRole: '', targetRole: '', reflections, talking,
-        achievements: [{ id: null, date: '2026-12-28', position: null, achievement: 'Preserved achievement', impact: '', skill: '' }] } });
+        achievements: [{ id: null, date: '2026-12-28', position: assigned, achievement: 'Preserved achievement', impact: '', skill: '' }] } });
     database.exec('DELETE FROM journal_review_evidence');
     assert.throws(() => repository.get('review', receipt.key), /Incomplete journal review evidence links/);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM journal_notes').get()?.count, 1);

@@ -24,10 +24,18 @@ function review(from = '2026-01-01', to = '2026-12-31'): ReviewInput {
     reflections: { previousGoals: '', nextResponsibilities: '', feedback: '', improving: '', nextGoals: '' },
     talking: { open: '', evidence: '', ask: '', ifNotYet: '', close: '' } };
 }
-function fixture(run: (repository: JournalRepository, service: JournalService) => void): void {
+function addTestPosition(service: JournalService): void {
+  const plan = service.previewPosition({ input: { title: 'Test role', start: '2026-01-01', targetRole: '' }, closeId: null, expectedRevision: service.repository.positions().revision });
+  service.confirmPosition({ token: plan.token, operationId: randomUUID() });
+}
+function fixture(run: (repository: JournalRepository, service: JournalService) => void, withPosition = true): void {
   const db = openDatabase(':memory:');
   const repository = new JournalRepository(db, () => '2026-12-29T12:00:00.000Z');
-  try { run(repository, new JournalService(repository)); } finally { db.close(); }
+  try {
+    const service = new JournalService(repository);
+    if (withPosition) addTestPosition(service);
+    run(repository, service);
+  } finally { db.close(); }
 }
 
 test('journal calendar preserves civil dates across DST, weekends, leap days, and years', () => {
@@ -92,8 +100,7 @@ test('positions close only the selected predecessor atomically and retain audit 
   assert.equal(positions.positions[0].createdAt, '2026-12-29T12:00:00.000Z');
   assert.equal(positions.positions[1].updatedAt, '2026-12-29T12:00:00.000Z');
   assert.throws(() => service.confirmPosition({ operationId: randomUUID(), token: secondPlan.token }));
-}));
-
+}, false));
 test('history excludes the edited review and skips weekend days before pagination', () => fixture((repository, service) => {
   service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-25') });
   service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-26') });
@@ -105,12 +112,12 @@ test('history excludes the edited review and skips weekend days before paginatio
   assert.notEqual(first.key, second.key);
 }));
 
-test('caps include hidden achievements; source counts use saved item attribution, not drafts or recap roles', () => fixture((repository, service) => {
+test('caps include hidden achievements; source counts use live evidence-date attribution, not drafts or recap roles', () => fixture((repository, service) => {
   const monday = '2026-12-21';
   const input = weekInputSchema.parse({ monday, position: null, notes, results: [{ id: null, date: '2026-12-27', position: null, action: 'Fictional action', impact: '', proof: '', starred: true }] });
   assert.equal(journalSources(repository, { kind: 'review', from: '2026-12-27', to: '2026-12-27', filter: 'all' }).items, 0);
   service.saveWeek({ operationId: randomUUID(), expectedRevision: 0, input });
-  const counts = journalSources(repository, { kind: 'review', from: '2026-12-27', to: '2026-12-27', filter: 'unassigned' });
+  const counts = journalSources(repository, { kind: 'review', from: '2026-12-27', to: '2026-12-27', filter: repository.positions().positions[0].id });
   assert.equal(counts.records, 1);
   assert.equal(counts.items, 1);
   assert.equal(counts.revisions[0].date, '2026-12-27');
@@ -139,6 +146,7 @@ test('journal survives restart and stays isolated between profile databases', ()
     const filename = path.join(directory, 'first.sqlite');
     first = openDatabase(filename);
     const service = new JournalService(new JournalRepository(first));
+    addTestPosition(service);
     service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-28') });
     first.close(); first = undefined;
     first = openDatabase(filename);
@@ -279,8 +287,7 @@ test('adjusting a saved position preserves record attribution and fences stale t
   assert.deepEqual(repository.get('day', entry.key), before);
   assert.throws(() => service.updatePosition({ ...request, operationId: randomUUID() }), error => error instanceof JournalError && error.code === 'CONFLICT');
   assert.equal(repository.positions().revision, 2);
-}));
-
+}, false));
 
 test('v9 without any journal tables adds the full journal atomically without resetting existing data', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'journal-v9-no-feature-'));
@@ -318,6 +325,7 @@ test('v9 with a partial journal fails closed instead of recreating missing table
   try {
     database = openDatabase(filename);
     const service = new JournalService(new JournalRepository(database));
+    addTestPosition(service);
     service.saveDay({ operationId: randomUUID(), expectedRevision: 0, input: day('2026-12-28') });
     const records = database.prepare('SELECT * FROM journal_records').all();
     createLegacyBaseCvTable(database);

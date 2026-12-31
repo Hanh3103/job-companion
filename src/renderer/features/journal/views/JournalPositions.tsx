@@ -5,7 +5,7 @@ import type { JournalPresenter } from '../presenters/useJournalPresenter';
 import { journalClient } from '../journalClient';
 import { JournalField } from './JournalControls';
 
-export function JournalPositions({ presenter, onClose, onCreated }: { presenter: JournalPresenter; onClose: () => void; onCreated?: () => void }): JSX.Element {
+export function JournalPositions({ presenter, onClose, onCreated }: { presenter: JournalPresenter; onClose: () => void; onCreated?: (id: string) => void }): JSX.Element {
   const [input, setInput] = useState<PositionInput>({ title: '', start: '', targetRole: '' });
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -36,15 +36,20 @@ export function JournalPositions({ presenter, onClose, onCreated }: { presenter:
         if (preview.code === 'CONFLICT') await presenter.reloadTimeline();
         return;
       }
+      const operationId = crypto.randomUUID();
       const result = await presenter.mutate(
-        async () => journalClient.confirmPosition({ token: preview.data.token, operationId: crypto.randomUUID() }),
+        async () => {
+          const response = await journalClient.confirmPosition({ token: preview.data.token, operationId });
+          if (!response.ok) setError(response.message);
+          return response;
+        },
         undefined,
-        undefined,
+        operationId,
         null,
-        () => {
+        receipt => {
           setInput({ title: '', start: '', targetRole: '' });
           onClose();
-          onCreated?.();
+          if (receipt?.kind === 'positions') onCreated?.(receipt.key);
         },
       );
       if (!result) return;

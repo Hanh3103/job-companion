@@ -52,11 +52,12 @@ export function JournalWeekDraft({ monday, refresh, positions, onOpenJournal, on
 
   useEffect(() => {
     generation.current += 1;
+    setGenerating(false);
     setDraft(null);
     setDraftError('');
     setEditing(false);
     setDiscarding(false);
-  }, [monday, refresh]);
+  }, [monday, refresh, positions]);
 
   useEffect(() => () => { generation.current += 1; }, []);
 

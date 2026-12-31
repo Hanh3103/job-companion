@@ -78,7 +78,7 @@ test('Day names the week context and disables Next week on the current week', ()
 
 test('new Day entries use the sole active position or explicit Unassigned', () => {
   assert.equal(newDay('2026-12-22', positions).input.position?.id, assigned.id);
-  assert.equal(newDay('2025-12-22', positions).input.position, null);
+  assert.equal(newDay('2025-12-22', positions).input.position, undefined);
 });
 
 test('day promotion toggles preserve saved fields and clear a promotion-only marker', () => {
@@ -239,13 +239,15 @@ test('drafts inherit timeline position when saved position is unresolved', () =>
   assert.deepEqual(yearPoints[0].position, assigned);
 });
 
-test('an unresolved weekly position points to Year and remains different from no-position state', () => {
-  const unresolved = renderToStaticMarkup(<JournalWeek presenter={presenter(undefined)} />);
-  assert.ok(unresolved.includes('Set position in Year'));
-  assert.equal(unresolved.includes('Open Year'), false);
-  const unassigned = renderToStaticMarkup(<JournalWeek presenter={presenter(null)} />);
-  assert.ok(unassigned.includes('No position'));
-  assert.equal(unassigned.includes('Set position in Year'), false);
+test('Week resolves missing attribution from its live timeline and only points to Year for actual gaps', () => {
+  for (const position of [undefined, null]) {
+    const value = presenter(position);
+    const html = renderToStaticMarkup(<JournalWeek presenter={value} />);
+    assert.ok(html.includes('Software Engineer II'));
+    assert.equal(html.includes('Set position in Year'), false);
+    value.timeline.positions = [];
+    assert.ok(renderToStaticMarkup(<JournalWeek presenter={value} />).includes('Set position in Year'));
+  }
 });
 
 test('Year follows the HTML section order and keeps only requested review-window controls', () => {
@@ -326,9 +328,9 @@ test('Year draft proposals derive from saved starred recaps in the review window
   assert.equal(all[0].sourceWeek, '2026-12-21');
   assert.equal(all[0].impact, 'Fictional impact · Proof: Fictional proof');
   assert.equal(all[0].position?.id, assigned.id);
-  assert.equal(all[1].position, null);
-  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: assigned.id, positions }).map(point => point.achievement), ['Fictional starred action']);
-  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: 'all', positions }).filter(point => point.position === null).map(point => point.achievement), ['Fictional unassigned action']);
+  assert.deepEqual(all[1].position, assigned);
+  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: assigned.id, positions }).map(point => point.achievement), ['Fictional starred action', 'Fictional unassigned action']);
+  assert.deepEqual(draftYearAchievements([secondWeek, firstWeek], { from: '2026-12-01', to: '2026-12-31', filter: 'all', positions }).filter(point => point.position === null).map(point => point.achievement), []);
   assert.equal(draftYearAchievements([firstWeek], { from: '2026-10-01', to: '2026-12-15', filter: 'all', positions }).length, 0);
 
   const base = newReview();
@@ -473,7 +475,7 @@ test('Day position inheritance follows timeline date edits without rewriting sav
   assert.equal(JSON.stringify(record), before);
 });
 
-test('Day inheritance is inclusive, leaves gaps and overlaps unassigned, and preserves saved assignments', () => {
+test('Day inheritance is inclusive, leaves gaps and overlaps unresolved, and replaces stale hints', () => {
   const date = '2026-12-28';
   const endingToday = { ...positions[0], end: date };
   const other = { ...positions[0], id: '55555555-5555-4555-8555-555555555555', title: 'Other role' };
@@ -481,7 +483,7 @@ test('Day inheritance is inclusive, leaves gaps and overlaps unassigned, and pre
   assert.equal(resolveDayPosition(null, '2026-12-29', [endingToday]), null);
   assert.equal(resolveDayPosition(null, date, [endingToday, other]), null);
   assert.equal(resolveDayPosition(null, date, []), null);
-  assert.deepEqual(resolveDayPosition(assigned, date, [other]), assigned);
+  assert.deepEqual(resolveDayPosition(assigned, date, [other]), { id: other.id, title: other.title });
 });
 
 test('Day re-renders an existing unassigned editor against the latest Year timeline', () => {

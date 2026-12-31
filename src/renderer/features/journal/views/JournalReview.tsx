@@ -5,7 +5,8 @@ import {
   type JournalPosition,
   type ReviewInput,
 } from '../../../../shared/contracts/journal';
-import { isJournalDate, todayDate } from '../../../../shared/contracts/journalCalendar';
+import { isJournalDate } from '../../../../shared/contracts/journalCalendar';
+import { resolveJournalPosition, matchesJournalPosition } from '../../../../shared/contracts/journalPositions';
 import { Icon } from '../../../components/ui/Icon';
 import { Modal } from '../../../components/ui/Modal';
 import type { AchievementDraft, DraftAchievementPoint } from '../models/journalDrafts';
@@ -55,7 +56,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
       epochInitialized.current = true;
       return;
     }
-    setFilter('all');
+    setFilter(currentActivePosition(presenter.timeline.positions)?.id ?? 'all');
     setShowPositions(false);
     setEditingPositionId(null);
     setModal(null);
@@ -63,7 +64,13 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
   const validRange = isJournalDate(input.from) && isJournalDate(input.to) && input.from <= input.to;
   const positions = presenter.timeline.positions;
   const knownFilter = filter === 'all' || positions.some(position => position.id === filter);
-  useEffect(() => { if (!knownFilter) setFilter('all'); }, [knownFilter]);
+  useEffect(() => { if (!knownFilter) setFilter(currentActivePosition(positions)?.id ?? 'all'); }, [knownFilter, positions]);
+  const lastTab = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!positions.length) return;
+    if (presenter.tab === 'review' && lastTab.current !== 'review') setFilter(currentActivePosition(positions)?.id ?? 'all');
+    lastTab.current = presenter.tab;
+  }, [presenter.tab, positions]);
 
   useEffect(() => {
     if (presenter.timeline.positions.length === 0) return;
@@ -73,11 +80,11 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     section.focus({ preventScroll: false });
   }, [presenter.timeline.positions.length]);
   const selectedPosition = filter !== 'all' ? positions.find(position => position.id === filter) : undefined;
-  const activePosition = [...presenter.timeline.positions].reverse().find(position => validRange && position.start <= input.to && (position.end === null || position.end >= input.to));
-  const currentRole = selectedPosition?.title ?? (input.currentRole.trim() || activePosition?.title || '');
+  const activePosition = currentActivePosition(positions.filter(position => validRange && position.start <= input.to && (position.end === null || position.end >= input.from)));
+  const currentRole = selectedPosition?.title ?? activePosition?.title ?? input.currentRole.trim();
   const targetRole = selectedPosition
-    ? (selectedPosition.targetRole || selectedPosition.title)
-    : (input.targetRole.trim() || activePosition?.targetRole || activePosition?.title || currentRole);
+    ? selectedPosition.targetRole
+    : (activePosition ? activePosition.targetRole : input.targetRole.trim());
   const savedAchievements = (JSON.parse(presenter.review.baseline) as { achievements: AchievementDraft[] }).achievements;
   function changedOutsideWindow(item: AchievementDraft): boolean {
     if (!validRange || !isJournalDate(item.date) || (item.date >= input.from && item.date <= input.to)) return false;
@@ -85,9 +92,9 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     return !saved || saved.date !== item.date;
   }
   const visible = input.achievements.filter((item, index) => Object.keys(presenter.fieldErrors ?? {}).some(path => path.startsWith('achievements.' + index + '.'))
-    || !isJournalDate(item.date) || item.position === undefined || !validRange
+    || !isJournalDate(item.date) || !validRange
     || changedOutsideWindow(item)
-    || (validRange && item.date >= input.from && item.date <= input.to && (filter === 'all' || item.position?.id === filter)));
+    || (validRange && item.date >= input.from && item.date <= input.to && matchesJournalPosition(resolveJournalPosition(item.date, positions, item.position), filter)));
   const hiddenCount = input.achievements.length - visible.length;
 
   function remove(draftKey: string): void {
@@ -120,7 +127,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     setModal(null);
   }
   function useDraft(points: DraftAchievementPoint[]): void {
-    presenter.editReview(appendDraftAchievements(presenter.review.input, points, slotLimit === 0 ? Number.POSITIVE_INFINITY : slotLimit));
+    presenter.editReview(appendDraftAchievements(presenter.review.input, points, slotLimit === 0 ? Number.POSITIVE_INFINITY : slotLimit, positions));
   }
   function setReflection(key: keyof ReviewInput['reflections'], value: string): void {
     presenter.editReview({ ...input, reflections: { ...input.reflections, [key]: value } });
@@ -160,7 +167,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
           <button type="button" className="journal-chip-edit" aria-label={'Adjust ' + position.title} title="Adjust position" disabled={showPositions || editingPositionId !== null} onClick={() => setEditingPositionId(position.id)}><Icon name="edit" size={14} /></button>
         </div>)}
       </div>}
-      {showPositions && <JournalPositions presenter={presenter} onClose={() => setShowPositions(false)} onCreated={() => { void (async () => { const timeline = await presenter.reloadTimeline(); const active = currentActivePosition(timeline.positions); if (!active) return; setFilter(active.id); presenter.editReview({ ...presenter.review.input, from: active.start, to: active.end ?? todayDate() }); })(); }} />}
+      {showPositions && <JournalPositions presenter={presenter} onClose={() => setShowPositions(false)} onCreated={id => setFilter(id)} />}
       {editingPositionId && presenter.timeline.positions.find(position => position.id === editingPositionId) && <JournalPositionEdit key={editingPositionId} presenter={presenter} position={presenter.timeline.positions.find(position => position.id === editingPositionId)!} onClose={() => setEditingPositionId(null)} />}
     </JournalCard>
     <JournalCard title="Draft year from weekly recaps" hint="Synthesize your weekly recaps into top achievements, proof, and next-level skills.">
@@ -183,7 +190,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
         {input.achievements.map((item, index) => <article hidden={!visible.includes(item)} className="journal-card journal-achievement-card journal-rich-card" key={item.draftKey} onClick={() => beginEdit(item)}>
         <div className="journal-row journal-rich-card-header">
           <div className="journal-buttons"><span className="journal-pill journal-accent-pill">Achievement {index + 1}</span><span className="journal-pill journal-mono">{item.source || 'Manual entry · ' + item.date}</span>
-            <span className="journal-pill journal-success">{item.position?.title ?? 'No position'}</span></div>
+            <span className="journal-pill journal-success">{resolveJournalPosition(item.date, positions, item.position)?.title ?? 'No position on this date'}</span></div>
           <div className="journal-buttons">
             <button type="button" className="secondary" onClick={event => { event.stopPropagation(); beginEdit(item); }}><Icon name="edit" size={14} />Edit</button>
             <button type="button" className="danger secondary journal-icon-button" aria-label={'Remove achievement ' + (index + 1)} onClick={event => { event.stopPropagation(); remove(item.draftKey); }}><Icon name="trash" size={16} /></button>
@@ -202,7 +209,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
     </section>
     <JournalCard title="Promotion readiness & reflections"><div className="journal-grid journal-grid-two">{reflectionFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={'reflections.' + key} rows={index === 4 ? 2 : 3} wide={index === 4} limit={8000} value={input.reflections[key]} onChange={value => setReflection(key, value)} />)}</div></JournalCard>
     <JournalCard title="Meeting talking points" hint="Structured script for your promotion conversation"><div className="journal-grid journal-grid-two">{talkingFields.map(([key, label, placeholder], index) => <JournalField key={key} label={label} placeholder={placeholder} path={'talking.' + key} rows={2} wide={index === 4} limit={8000} value={input.talking[key]} onChange={value => setTalking(key, value)} />)}</div></JournalCard>
-    <JournalHistory kind="review" excludeKey={presenter.review.key ?? ''} before={validRange ? input.from : ''} refresh={presenter.refresh} onOpen={() => undefined} />
+    <JournalHistory positions={positions} kind="review" excludeKey={presenter.review.key ?? ''} before={validRange ? input.from : ''} refresh={presenter.refresh} onOpen={() => undefined} />
 
     {modal && <Modal title={modal.mode === 'add' ? 'Add achievement' : 'Edit Achievement ' + (input.achievements.findIndex(item => item.draftKey === modal.draftKey) + 1)} onCancel={() => setModal(null)}>
       <label>
@@ -219,7 +226,7 @@ export function JournalReview({ presenter }: { presenter: JournalPresenter }): J
       </label>
       <label>
         <span className="journal-field-label">Position</span>
-        <select value={positionValue(modal.value.position)} onChange={event => setModal({ ...modal, value: { ...modal.value, position: positionFromValue(event.target.value, presenter.timeline.positions) } })}>
+        <select value={positionValue(resolveJournalPosition(modal.value.date, positions, modal.value.position))} onChange={event => setModal({ ...modal, value: { ...modal.value, position: positionFromValue(event.target.value, presenter.timeline.positions) } })}>
           <option value="">Choose position.</option>
           {presenter.timeline.positions.filter(position => position.start <= input.to && (position.end === null || position.end >= input.from)).map(position => <option key={position.id} value={position.id}>{position.title}</option>)}
         </select>

@@ -11,7 +11,7 @@ const uuid = z.string().uuid();
 const revision = z.number().int().nonnegative();
 export const assignmentSchema = z.object({ id: uuid, title: journalTitle }).strict().nullable();
 export type JournalAssignment = z.infer<typeof assignmentSchema>;
-/** Positions are mandatory for journal content: null (no position) is not allowed for day/week/result/achievement entries. */
+/** Services require date-resolved positions for new content; nullable legacy assignments remain readable. */
 export const requiredAssignmentSchema = assignmentSchema.refine(value => value !== null, 'Choose a position.');
 
 export const weekNoteFields = [
@@ -40,7 +40,7 @@ export const reflectionsSchema = z.object({ previousGoals: journalNote, nextResp
 export const talkingSchema = z.object({ open: journalNote, evidence: journalNote, ask: journalNote, ifNotYet: journalNote, close: journalNote }).strict();
 const dayInputFields = {
   date: journalDate,
-  position: requiredAssignmentSchema,
+  position: assignmentSchema,
   promotionPoint: z.boolean(),
   done: journalNote,
   proof: journalEvidence,
@@ -60,7 +60,7 @@ export const resultSchema = z.object({
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
-  position: requiredAssignmentSchema,
+  position: assignmentSchema,
   action: journalEvidence.refine(value => Boolean(value.trim()), 'What I did is required.'),
   impact: journalEvidence,
   proof: journalEvidence,
@@ -68,7 +68,7 @@ export const resultSchema = z.object({
 }).strict();
 export const weekInputSchema = z.object({
   monday: journalDate.refine(value => isJournalDate(value) && journalMonday(value) === value, 'Choose a Monday.'),
-  position: requiredAssignmentSchema,
+  position: assignmentSchema,
   results: z.array(resultSchema),
   notes: weekNotesSchema,
 }).strict().superRefine((value, context) => {
@@ -85,7 +85,7 @@ export const achievementSchema = z.object({
   id: uuid.nullable(),
   storageKey: z.string().min(1).max(1000).optional(),
   date: journalDate,
-  position: requiredAssignmentSchema,
+  position: assignmentSchema,
   achievement: journalEvidence.refine(value => Boolean(value.trim()), 'Achievement is required.'),
   impact: journalEvidence,
   skill: journalEvidence,

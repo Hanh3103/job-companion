@@ -2,7 +2,8 @@
   type DayInput, type WeekInput, type ReviewInput, type JournalAssignment,
   type JournalDay, type JournalWeek, type JournalReview, type JournalPosition,
 } from '../../../../shared/contracts/journal';
-import { todayDate, journalMonday, addJournalDays, isJournalDate } from '../../../../shared/contracts/journalCalendar';
+import { todayDate, journalMonday, isJournalDate } from '../../../../shared/contracts/journalCalendar';
+import { resolveJournalWeekPosition, resolveJournalPosition, currentJournalPosition, matchesJournalPosition } from '../../../../shared/contracts/journalPositions';
 
 export type DayDraft = Omit<DayInput, 'position'> & { position: JournalAssignment | undefined };
 export type ResultDraft = Omit<WeekInput['results'][number], 'position'> & { position: JournalAssignment | undefined; draftKey: string };
@@ -24,9 +25,9 @@ export function suggestedPosition(positions: JournalPosition[], from: string, to
   const matches = positions.filter(position => position.start <= to && (position.end === null || position.end >= from));
   return matches.length === 1 ? { id: matches[0].id, title: matches[0].title } : undefined;
 }
-/** Resolve an unassigned Day against the current timeline without rewriting its saved input. */
+/** Resolve Day against the current timeline without rewriting its saved input. */
 export function resolveDayPosition(assignment: JournalAssignment | undefined, date: string, positions: JournalPosition[]): JournalAssignment {
-  return assignment ?? suggestedPosition(positions, date) ?? null;
+  return resolveJournalPosition(date, positions, assignment);
 }
 export function newDay(date: string, positions: JournalPosition[]): Editor<DayDraft> {
   // Day has no position picker: use the sole active timeline period; a position is required.
@@ -34,12 +35,12 @@ export function newDay(date: string, positions: JournalPosition[]): Editor<DayDr
 }
 export function newWeek(monday: string, positions: JournalPosition[]): Editor<WeekDraft> {
   return editor(monday, 0, {
-    monday, position: suggestedPosition(positions, monday, addJournalDays(monday, 6)), results: [],
+    monday, position: resolveJournalWeekPosition(monday, positions) ?? undefined, results: [],
     notes: { beyondRole: '', feedback: '', problemSolved: '', learned: '', nextFocus: '' },
   });
 }
 export function currentActivePosition(positions: JournalPosition[]): JournalPosition | undefined {
-  return positions.find(position => position.end === null) ?? positions.at(-1);
+  return currentJournalPosition(positions);
 }
 
 export function newReview(activePosition?: JournalPosition): Editor<ReviewDraft> {
@@ -84,7 +85,7 @@ export function draftWeekPoints(records: JournalDay[], positions: JournalPositio
     .sort((first, second) => first.key.localeCompare(second.key))
     .map(record => {
       const saved = record.input!;
-      const position = saved.position === undefined ? suggestedPosition(positions, record.key) ?? null : saved.position;
+      const position = resolveJournalPosition(saved.date, positions, saved.position);
       return {
         sourceKey: record.key + ':' + record.revision,
         date: record.key,
@@ -96,9 +97,9 @@ export function draftWeekPoints(records: JournalDay[], positions: JournalPositio
     });
 }
 /** Append valid proposals once each without replacing existing snapshots. */
-export function appendDraftPoints(input: WeekDraft, points: readonly DraftSnapshotPoint[]): WeekDraft {
+export function appendDraftPoints(input: WeekDraft, points: readonly DraftSnapshotPoint[], positions?: JournalPosition[]): WeekDraft {
   const signatures = new Set(input.results.map(result => JSON.stringify([
-    result.date, result.position?.id ?? null, result.action, result.impact, result.proof, false,
+    result.date, (positions ? resolveJournalPosition(result.date, positions, result.position) : result.position)?.id ?? null, result.action, result.impact, result.proof, false,
   ])));
   const seen = new Set<string>();
   const additions: ResultDraft[] = [];
@@ -130,8 +131,8 @@ export function draftYearAchievements(records: JournalWeek[], options: { from: s
     if (!record.input) continue;
     record.input.results.forEach((result, index) => {
       if (!result.starred || result.date < from || result.date > to) return;
-      const position = result.position === undefined ? suggestedPosition(positions, result.date) ?? null : result.position;
-      if (filter !== 'all' && position?.id !== filter) return;
+      const position = resolveJournalPosition(result.date, positions, result.position);
+      if (!matchesJournalPosition(position, filter)) return;
       const achievement = result.action.trim();
       if (!achievement) return;
       const impact = [result.impact.trim(), result.proof.trim()].filter(Boolean).join(' · Proof: ');
@@ -149,9 +150,9 @@ export function draftYearAchievements(records: JournalWeek[], options: { from: s
   return points;
 }
 /** Append valid proposals once each while respecting the review's five-slot cap. */
-export function appendDraftAchievements(input: ReviewDraft, points: readonly DraftAchievementPoint[], limit = 5): ReviewDraft {
+export function appendDraftAchievements(input: ReviewDraft, points: readonly DraftAchievementPoint[], limit = 5, positions?: JournalPosition[]): ReviewDraft {
   const signatures = new Set(input.achievements.map(item => JSON.stringify([
-    item.date, item.position?.id ?? null, item.achievement.trim(), item.impact.trim(), item.skill.trim(),
+    item.date, (positions ? resolveJournalPosition(item.date, positions, item.position) : item.position)?.id ?? null, item.achievement.trim(), item.impact.trim(), item.skill.trim(),
   ])));
   const seen = new Set<string>();
   const additions: AchievementDraft[] = [];

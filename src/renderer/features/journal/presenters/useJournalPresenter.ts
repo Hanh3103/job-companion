@@ -5,12 +5,13 @@ import {
   type JournalDay, type JournalWeek, type JournalReview, type JournalReceipt,
   type JournalResult, type PositionTimeline, type JournalKind,
 } from '../../../../shared/contracts/journal';
-import { todayDate, isJournalDate, journalMonday, addJournalDays } from '../../../../shared/contracts/journalCalendar';
+import { todayDate, isJournalDate, journalMonday } from '../../../../shared/contracts/journalCalendar';
 import {
   editor, initialWeek, isDirty, newDay, newWeek, newReview, savedDay, savedWeek, savedReview, toggleDayPromotionInput,
   serializeWeek, serializeReview, suggestedPosition, currentActivePosition, type JournalTab, type DayDraft, type WeekDraft, type ReviewDraft,
 } from '../models/journalDrafts';
 import { journalClient } from '../journalClient';
+import { resolveJournalWeekPosition } from '../../../../shared/contracts/journalPositions';
 
 type Guard = { title: string; save: () => Promise<boolean>; discard: () => void; next: (choice?: 'save' | 'discard') => void };
 type Conflict = { kind: JournalTab; key?: string; saved: JournalDay | JournalWeek | JournalReview | null };
@@ -66,7 +67,7 @@ export function useJournalPresenter() {
     });
     setWeek(value => {
       if (value.revision || pickedWeekPosition.current) return value;
-      const input = { ...value.input, position: suggestedPosition(result.positions, value.input.monday, addJournalDays(value.input.monday, 6)) };
+      const input = { ...value.input, position: resolveJournalWeekPosition(value.input.monday, result.positions) ?? undefined };
       const baseline = { ...JSON.parse(value.baseline), position: input.position };
       return { ...value, input, baseline: JSON.stringify(baseline) };
     });
@@ -97,13 +98,7 @@ export function useJournalPresenter() {
       setWeek(savedWeek(weekRecord, monday, currentTimeline.positions));
       const recent = reviews.records[0] as JournalReview | undefined;
       const active = currentActivePosition(currentTimeline.positions);
-      if (active && recent?.input) {
-        const loaded = savedReview(recent);
-        const input = { ...loaded.input, from: active.start, to: active.end ?? todayDate() };
-        setReview({ ...loaded, input, baseline: JSON.stringify(input) });
-      } else {
-        setReview(recent ? savedReview(recent) : newReview(active));
-      }
+      setReview(recent ? savedReview(recent) : newReview(active));
     } catch (failure) {
       setLoadFailed(true);
       setError(failure instanceof Error ? failure.message : 'Could not load the journal. Retry loading.');
@@ -177,7 +172,7 @@ export function useJournalPresenter() {
     return true;
   }
 
-  async function mutate(action: () => Promise<JournalResult<JournalReceipt>>, kind?: JournalTab, operationId?: string, targetKey?: string | null, afterCommit?: () => void, options?: { preserveDayDraft?: boolean }): Promise<boolean> {
+  async function mutate(action: () => Promise<JournalResult<JournalReceipt>>, kind?: JournalTab, operationId?: string, targetKey?: string | null, afterCommit?: (receipt?: JournalReceipt) => void, options?: { preserveDayDraft?: boolean }): Promise<boolean> {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -192,6 +187,7 @@ export function useJournalPresenter() {
         setUncertain({ retry: () => mutate(action, kind, operationId, targetKey, afterCommit, options), label: 'Retry uncommitted write', canCancel: true });
         return false;
       }
+      committed = state.receipt;
       const adopted = await adopt(state.receipt, options);
       setUncertain(null);
       return adopted;
@@ -212,7 +208,7 @@ export function useJournalPresenter() {
       const adopted = await adopt(committed, options);
       setUncertain(null);
       if (!adopted) return false;
-      afterCommit?.();
+      afterCommit?.(committed);
       setNotice('Saved locally.');
       return true;
     } catch (failure) {
@@ -225,7 +221,7 @@ export function useJournalPresenter() {
         setBusy(true);
         try {
           const adopted = receipt ? await adopt(receipt, options) : await reconcileOnly();
-          if (adopted) { setUncertain(null); setError(''); setNotice('Saved operation reconciled.'); afterCommit?.(); }
+          if (adopted) { setUncertain(null); setError(''); setNotice('Saved operation reconciled.'); afterCommit?.(receipt ?? committed ?? undefined); }
           return adopted;
         } catch { setError('Could not reconcile saved storage. Your held input is retained. Retry reconciliation.'); return false; }
         finally { lock.current = false; setBusy(false); }
@@ -236,31 +232,13 @@ export function useJournalPresenter() {
 
   async function save(kind: JournalTab): Promise<boolean> {
     if (uncertain || lock.current) return false;
-    if (kind === 'week') {
-      const missing: Record<string, string> = {};
-      if (week.input.position === undefined) missing['weekly.position'] = 'Choose the weekly recap position here, or explicitly choose Unassigned.';
-      week.input.results.forEach((result, index) => {
-        if (!isJournalDate(result.date) || result.date < week.input.monday || result.date > addJournalDays(week.input.monday, 6)) missing['weekly.results.' + index + '.date'] = 'Choose a valid evidence date within this week.';
-        if (result.position === undefined) missing['weekly.results.' + index + '.position'] = 'Choose this result’s position here, or explicitly choose Unassigned.';
-      });
-      const path = Object.keys(missing)[0];
-      if (path) {
-        setError('Check the weekly positions and evidence dates in Year, then return to Week to save. Your draft is retained.');
-        setValidationTab('review');
-        setFieldErrors(missing);
-        setTab('review');
-        requestAnimationFrame(() => {
-          const controls = document.querySelectorAll<HTMLElement>('#journal-panel-review [data-journal-path]');
-          const control = Array.from(controls).find(control => control.dataset.journalPath === path);
-          control?.closest('details')?.setAttribute('open', '');
-          control?.focus();
-        });
-        return false;
-      }
-    }
-    const validation = kind === 'day' ? dayInputSchema.safeParse(day.input)
-      : kind === 'week' ? weekInputSchema.safeParse(serializeWeek(week.input))
-        : reviewInputSchema.safeParse(serializeReview(review.input));
+    // Preserve saved audit attribution; the service resolves new evidence and views use the live timeline.
+    const preparedDay = { ...day.input, position: day.input.position ?? null };
+    const preparedWeek = serializeWeek({ ...week.input, position: week.input.position ?? null, results: week.input.results.map(result => ({ ...result, position: result.position ?? null })) });
+    const preparedReview = serializeReview({ ...review.input, achievements: review.input.achievements.map(item => ({ ...item, position: item.position ?? null })) });
+    const validation = kind === 'day' ? dayInputSchema.safeParse(preparedDay)
+      : kind === 'week' ? weekInputSchema.safeParse(preparedWeek)
+        : reviewInputSchema.safeParse(preparedReview);
     if (!validation.success) {
       setError(validation.error.issues.map(issue => issue.message).join(' '));
       setTab(kind);
@@ -279,14 +257,14 @@ export function useJournalPresenter() {
     }
     const operationId = crypto.randomUUID();
     if (kind === 'day') {
-      const request = { operationId, expectedRevision: day.revision, input: dayInputSchema.parse(day.input) };
+      const request = { operationId, expectedRevision: day.revision, input: dayInputSchema.parse(preparedDay) };
       return mutate(() => journalClient.saveDay(request), kind, operationId, day.key);
     }
     if (kind === 'week') {
-      const request = { operationId, expectedRevision: week.revision, input: weekInputSchema.parse(serializeWeek(week.input)) };
+      const request = { operationId, expectedRevision: week.revision, input: weekInputSchema.parse(preparedWeek) };
       return mutate(() => journalClient.saveWeek(request), kind, operationId, week.key);
     }
-    const request = { operationId, expectedRevision: review.revision, key: review.key, input: reviewInputSchema.parse(serializeReview(review.input)) };
+    const request = { operationId, expectedRevision: review.revision, key: review.key, input: reviewInputSchema.parse(preparedReview) };
     return mutate(() => journalClient.saveReview(request), kind, operationId, review.key);
   }
 

@@ -43,9 +43,9 @@ export function JournalPositionEdit({ presenter, position, onClose }: {
     const result = await presenter.mutate(
       async () => {
         const response = await journalClient.updatePosition(request);
-        if (!response.ok && response.code === 'CONFLICT') {
+        if (!response.ok) {
           setError(response.message);
-          await presenter.reloadTimeline().catch(() => undefined);
+          if (response.code === 'CONFLICT') await presenter.reloadTimeline().catch(() => undefined);
         }
         return response;
       },

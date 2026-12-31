@@ -28,12 +28,12 @@ export function JournalOnboarding({ presenter }: { presenter: JournalPresenter }
         if (preview.code === 'CONFLICT') await presenter.reloadTimeline();
         return;
       }
+      const operationId = crypto.randomUUID();
       const result = await presenter.mutate(
-        async () => journalClient.confirmPosition({ token: preview.data.token, operationId: crypto.randomUUID() }),
+        async () => journalClient.confirmPosition({ token: preview.data.token, operationId }),
         undefined,
-        undefined,
+        operationId,
         null,
-        () => { void presenter.reloadTimeline(); },
       );
       if (!result) return;
     } catch {

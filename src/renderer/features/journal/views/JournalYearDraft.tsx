@@ -85,15 +85,16 @@ export function JournalYearDraft({ from, to, filter, refresh, positions, capacit
       if (active) setReadError('Could not read eligible saved sources. Retry reading sources.');
     });
     return () => { active = false; };
-  }, [from, to, filter, refresh, retry, valid]);
+  }, [from, to, filter, refresh, retry, valid, positions]);
 
   useEffect(() => {
     generation.current += 1;
+    setGenerating(false);
     setDraft(null);
     setSelected(new Set());
     setDraftError('');
     setEditing(false);
-  }, [from, to, filter, refresh]);
+  }, [from, to, filter, refresh, positions]);
 
   useEffect(() => () => { generation.current += 1; }, []);
 

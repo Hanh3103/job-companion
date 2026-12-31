@@ -329,3 +329,7 @@
 .journal-skill-icon { color:var(--secondary); flex-shrink:0; }
 .journal-max-select { display:inline-flex; flex-direction:row; align-items:center; gap:8px; font-size:var(--body-sm); color:var(--on-surface-variant); }
 .journal-max-select select { width:auto; min-width:110px; }
+
+/* Position actions stay outlined and use the requested crimson foreground. */
+.journal-review-position > .journal-row:first-child .journal-header-actions button.secondary.journal-accent { color:var(--primary); border-color:var(--outline-variant); background:var(--surface-container-lowest); }
+.journal-review-position > .journal-row:first-child .journal-header-actions button.secondary.journal-accent:hover:not(:disabled) { color:var(--primary); background:var(--surface-container-low); }
