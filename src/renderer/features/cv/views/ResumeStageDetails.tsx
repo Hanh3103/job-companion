@@ -30,7 +30,7 @@ interface Props {
 export function ResumeProgressCard({ title, status, children, icon, statusControl }: {
   title: string; status: string; children: ReactNode; icon?: IconName; statusControl?: ReactNode;
 }): JSX.Element {
-  return <section className="resume-progress-card"><header><h3>{icon && <span className="resume-step-icon"><Icon name={icon} size={20} /></span>}<span>{title}</span></h3>{statusControl ?? <span className="badge">{status}</span>}</header>{children}</section>;
+  return <section className="resume-progress-card" aria-label={title}><header><h3>{icon && <span className="resume-step-icon"><Icon name={icon} size={20} /></span>}<span>{title}</span></h3>{statusControl ?? <span className="badge">{status}</span>}</header><div className="resume-progress-card-body">{children}</div></section>;
 }
 export function ResumeStageDetails(props: Props): JSX.Element {
   const { application, isDisabled, onGuardChange } = props;
@@ -227,10 +227,26 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       {progress.isSaving && <p role="status">Saving status…</p>}
       {progress.loadError && <div role="alert"><p>{progress.loadError}</p><button type="button" className="secondary" disabled={busy} onClick={() => void progress.load()}>Retry loading statuses</button></div>}
       {progress.saveError && <div role="alert"><p>{progress.saveError}</p><div className="resume-actions"><button type="button" disabled={busy} onClick={progress.retry}>Retry status save</button><button type="button" className="secondary" disabled={busy} onClick={progress.discard}>Reload saved statuses</button></div></div>}
-      <MasterResumeSelector presenter={draft} disabled={busy || confirmApply} onOpenLibrary={props.onOpenBaseCv} />
-      <nav className="resume-workflow-track" aria-label="Resume workflow">{(['Master selected', 'Fit assessed', 'Tailored', 'Applied'] as const).map((label, index) => <button key={label} type="button" className="secondary" disabled={busy} onClick={() => { if (index === 1) setTab('fit'); else if (index === 3) beginApply(); else setTab('tailored'); }}><span>{index + 1}</span>{label}<small>{index === 0 ? master ? 'Selected' : 'Not selected' : index === 1 ? fit && fit.totalTerms > 0 ? 'Assessed' : 'Not assessed' : index === 2 ? draft.draft || tailored ? 'Saved' : 'Not saved' : application.appliedDate ? 'Applied' : 'Not applied'}</small></button>)}</nav>
-      <div className="resume-actions"><button type="button" className="secondary" disabled={busy || !hasText || Boolean(draft.loadError)} onClick={assess}>Fit assessment</button><button type="button" className="secondary" disabled={busy} onClick={() => setTab('tailored')}>Tailor resume</button><button type="button" disabled={!canRecord || confirmApply} onClick={beginApply}>Apply tailored resume</button></div>
-      <details className="resume-file-tools"><summary>Resume files and tracking labels</summary><p>Applying records a submission you completed externally; it does not send a resume.</p><div className="resume-actions">{master?.file && /\.pdf$/i.test(master.file.name) && <button type="button" className="secondary" disabled={busy} onClick={() => void openMasterPdf()}>Open master PDF</button>}{tailored?.version && /\.pdf$/i.test(tailored.name) && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void openPdf({ kind: 'tailored', applicationId: application.id, version: tailored.version! })}>Open tailored PDF</button>}<button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}>{tailored ? 'Replace tailored file' : 'Upload tailored file'}</button></div><p>{tailored?.name ?? 'Upload a tailored file before recording an application.'}</p><div className="resume-actions">{statusControl('master', master ? 'Selected' : 'Not selected')}{statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}{statusControl('tailored', tailored ? 'Uploaded' : 'Not started')}{statusControl('apply', application.appliedDate ? 'Applied' : 'Not applied')}</div></details>
+      <div className="resume-progress-grid">
+        <ResumeProgressCard title="1. Master resume" status={master ? 'Selected' : 'Not selected'} statusControl={statusControl('master', master ? 'Selected' : 'Not selected')}>
+          <MasterResumeSelector compact presenter={draft} disabled={busy || confirmApply} onOpenLibrary={props.onOpenBaseCv} />
+          {master?.file && <p>{master.file.name}</p>}
+          {master?.file && /\.pdf$/i.test(master.file.name) && <button type="button" className="secondary" disabled={busy} onClick={() => void openMasterPdf()}>Open PDF</button>}
+        </ResumeProgressCard>
+        <ResumeProgressCard title="2. Fit assessment" status={fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started'} statusControl={statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}>
+          <p>{fit && fit.totalTerms > 0 ? fit.scorePercent + '% local keyword match' : 'Compare saved master text with this job.'}</p>
+          <button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Open fit assessment</button>
+        </ResumeProgressCard>
+        <ResumeProgressCard title="3. Tailored resume" status={tailored ? 'Uploaded' : 'Not started'} statusControl={statusControl('tailored', tailored ? 'Uploaded' : 'Not started')}>
+          <p>{tailored?.name ?? 'No tailored file uploaded yet'}</p>
+          {tailored?.version && /\.pdf$/i.test(tailored.name) && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void openPdf({ kind: 'tailored', applicationId: application.id, version: tailored.version! })}>Open PDF</button>}
+          <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name={tailored ? 'replace' : 'upload'} />{tailored ? 'Replace tailored file' : 'Upload tailored'}</button>
+        </ResumeProgressCard>
+        <ResumeProgressCard title="4. Apply resume" status={application.appliedDate ? 'Applied' : 'Not applied'} statusControl={statusControl('apply', application.appliedDate ? 'Applied' : 'Not applied')}>
+          <p>{application.appliedDate ? 'Applied on ' + application.appliedDate : 'Submit externally, then record the date here.'}</p>
+          <button type="button" disabled={!canRecord || confirmApply} title="Record a submission completed outside this app" onClick={beginApply}><Icon name="check" />Apply tailored resume</button>
+        </ResumeProgressCard>
+      </div>
       {confirmApply && <form className="resume-apply-confirm" onSubmit={event => { event.preventDefault(); if (canRecord && appliedDate && tailored?.version === applyUploadVersion) void props.onRecordApplied(appliedDate, applyUploadVersion).then(saved => {
         if (saved) setConfirmApply(false);
         else { setFileLoading(true); setReload(n => n + 1); }
