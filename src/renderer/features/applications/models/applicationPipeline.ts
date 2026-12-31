@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/contracts/application';
 
 export type PipelineView = 'board' | 'list';
-export type ApplicationScreen = 'dashboard' | 'pipeline' | 'cv' | 'details' | 'form' | 'settings' | 'journal';
+export type ApplicationScreen = 'dashboard' | 'pipeline' | 'cv' | 'questions' | 'details' | 'form' | 'settings' | 'journal';
 export type ApplicationStatus = Application['status'];
 export type WorkModeFilter = 'All' | Exclude<Application['workMode'], ''>;
 export type LocationCategoryFilter = 'All' | Exclude<Application['locationCategory'], ''>;

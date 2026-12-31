@@ -79,7 +79,10 @@ export function initializeDemoData(
       || database.prepare('SELECT COUNT(*) AS count FROM interview_progress').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM interview_prep_notes').get()?.count !== 0
       || database.prepare('SELECT COUNT(*) AS count FROM personal_questions').get()?.count !== 0
-      || database.prepare('SELECT COUNT(*) AS count FROM practice_answers').get()?.count !== 0)) {
+      || database.prepare('SELECT COUNT(*) AS count FROM practice_answers').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM master_answers').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM answer_variants').get()?.count !== 0
+      || database.prepare('SELECT COUNT(*) AS count FROM mock_answer_drafts').get()?.count !== 0)) {
       throw new Error('Unrecognized demo data. Explicitly reset this isolated profile to replace it.');
     }
     if (options.reset) {
@@ -89,6 +92,7 @@ export function initializeDemoData(
         'DELETE FROM journal_review_evidence; DELETE FROM journal_review_positions; DELETE FROM journal_reviews; ' +
         'DELETE FROM journal_notes; DELETE FROM journal_records; DELETE FROM journal_operations; DELETE FROM journal_positions; ' +
         'UPDATE journal_timeline SET revision = 0 WHERE id = 1; ' +
+        'DELETE FROM master_answers; DELETE FROM answer_variants; DELETE FROM mock_answer_drafts; ' +
         'DELETE FROM practice_answers; DELETE FROM interview_prep_notes; DELETE FROM interview_progress; ' +
         'DELETE FROM personal_questions; DELETE FROM applications; DELETE FROM master_resumes; ' +
         'DELETE FROM resume_files; DELETE FROM demo_metadata;',

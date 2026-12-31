@@ -1,3 +1,4 @@
+import { ApplicationJobReference } from '../../applications/views/ApplicationJobReference';
 import type { StagedMasterFile } from '../../../../shared/contracts/resumeLibrary';
 import type { LibraryFileReplacement, OpenLibraryPdfRequest } from '../../../../shared/contracts/libraryPdfFiles';
 import { libraryPdfFilesClient } from '../libraryPdfFilesClient';
@@ -52,7 +53,6 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const fileSession = useRef({ active: true });
   const [updatedMasterFile, setUpdatedMasterFile] = useState<{ id: string; baseline: number; revision: number } | null>(null);
   const [reload, setReload] = useState(0);
-  const [completed, setCompleted] = useState<string[]>([]);
   const [confirmApply, setConfirmApply] = useState(false);
   const [applyUploadVersion, setApplyUploadVersion] = useState('');
   const [appliedDate, setAppliedDate] = useState(() => {
@@ -207,19 +207,15 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     setTab(next);
     (next === 'tailored' ? tailoredTab : fitTab).current?.focus();
   }
-  function assess(): void { draft.runFitAssessment(); setCompleted([]); setTab('fit'); }
-  useEffect(() => { setCompleted([]); }, [master?.id, master?.revision]);
-  const metadata = [
-    ['Employment type', application.employmentType], ['Company type', application.companyType],
-    ['Source', application.submissionRoute], ['Saved date', application.createdAt.slice(0, 10)],
-    ['Application link', application.applicationLink], ['Location category', application.locationCategory],
-    ['Location', application.location], ['Work mode', application.workMode],
-    ['Required languages', application.requiredLanguages.join(', ')], ['Applied date', application.appliedDate],
-  ];
+  function assess(): void { draft.runFitAssessment(); setTab('fit'); }
+  function editTailoredContent(value: string): void {
+    if (!draft.isEditing) { if (draft.draft) draft.startEditing(); else draft.startCreating(); }
+    draft.changeField('content', value);
+  }
   return <div className="resume-stage">
     <section className="resume-surface" aria-labelledby="resume-progress-heading">
       <h2 id="resume-progress-heading"><Icon name="pipeline" size={20} />Application progress</h2>
-      <p>Choose a master resume, assess fit, tailor your file, and record your application.</p>
+      <p>Choose a master resume, run fit assessment, tailor your draft, and apply.</p>
       {fileNotice && <p role="status">{fileNotice}</p>}
       {fileLoading && <p role="status">Loading saved resume files…</p>}
       {fileBusy && <p role="status">Choosing and saving resume…</p>}
@@ -231,27 +227,10 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       {progress.isSaving && <p role="status">Saving status…</p>}
       {progress.loadError && <div role="alert"><p>{progress.loadError}</p><button type="button" className="secondary" disabled={busy} onClick={() => void progress.load()}>Retry loading statuses</button></div>}
       {progress.saveError && <div role="alert"><p>{progress.saveError}</p><div className="resume-actions"><button type="button" disabled={busy} onClick={progress.retry}>Retry status save</button><button type="button" className="secondary" disabled={busy} onClick={progress.discard}>Reload saved statuses</button></div></div>}
-      <div className="resume-progress-grid">
-        <ResumeProgressCard icon="file" title="1. Master resume" status={master ? 'Selected' : 'Not selected'} statusControl={statusControl('master', master ? 'Selected' : 'Not selected')}>
-          <p>{master?.title ?? 'No master resume selected'}</p>
-          {master?.file && <p>{master.file.name}</p>}
-          {master?.file && /\.pdf$/i.test(master.file.name) && <button type="button" className="secondary" disabled={busy} onClick={() => void openMasterPdf()}>Open PDF</button>}
-          <MasterResumeSelector presenter={draft} disabled={busy || confirmApply} onOpenLibrary={props.onOpenBaseCv} />
-        </ResumeProgressCard>
-        <ResumeProgressCard icon="assessment" title="2. Fit assessment" status={fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started'} statusControl={statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}>
-          <p>{fit && fit.totalTerms > 0 ? fit.scorePercent + '% local keyword match' : 'Compare saved master text with this job.'}</p>
-          <button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Open fit assessment</button>
-        </ResumeProgressCard>
-        <ResumeProgressCard icon="upload" title="3. Tailored resume" status={tailored ? 'Uploaded' : 'Not started'} statusControl={statusControl('tailored', tailored ? 'Uploaded' : 'Not started')}>
-          <p>{tailored?.name ?? 'No tailored file uploaded yet'}</p>
-          {tailored?.version && /\.pdf$/i.test(tailored.name) && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void openPdf({ kind: 'tailored', applicationId: application.id, version: tailored.version! })}>Open PDF</button>}
-          <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name={tailored ? 'replace' : 'upload'} />{tailored ? 'Replace tailored file' : 'Upload tailored'}</button>
-        </ResumeProgressCard>
-        <ResumeProgressCard icon="check" title="4. Apply resume" status={application.appliedDate ? 'Applied' : 'Not applied'} statusControl={statusControl('apply', application.appliedDate ? 'Applied' : 'Not applied')}>
-          <p>{application.appliedDate ? 'Applied on ' + application.appliedDate : 'Submit externally, then record the date here.'}</p>
-          <button type="button" disabled={!canRecord || confirmApply} onClick={beginApply}><Icon name="check" />Record as applied</button>
-        </ResumeProgressCard>
-      </div>
+      <MasterResumeSelector presenter={draft} disabled={busy || confirmApply} onOpenLibrary={props.onOpenBaseCv} />
+      <nav className="resume-workflow-track" aria-label="Resume workflow">{(['Master selected', 'Fit assessed', 'Tailored', 'Applied'] as const).map((label, index) => <button key={label} type="button" className="secondary" disabled={busy} onClick={() => { if (index === 1) setTab('fit'); else if (index === 3) beginApply(); else setTab('tailored'); }}><span>{index + 1}</span>{label}<small>{index === 0 ? master ? 'Selected' : 'Not selected' : index === 1 ? fit && fit.totalTerms > 0 ? 'Assessed' : 'Not assessed' : index === 2 ? draft.draft || tailored ? 'Saved' : 'Not saved' : application.appliedDate ? 'Applied' : 'Not applied'}</small></button>)}</nav>
+      <div className="resume-actions"><button type="button" className="secondary" disabled={busy || !hasText || Boolean(draft.loadError)} onClick={assess}>Fit assessment</button><button type="button" className="secondary" disabled={busy} onClick={() => setTab('tailored')}>Tailor resume</button><button type="button" disabled={!canRecord || confirmApply} onClick={beginApply}>Apply tailored resume</button></div>
+      <details className="resume-file-tools"><summary>Resume files and tracking labels</summary><p>Applying records a submission you completed externally; it does not send a resume.</p><div className="resume-actions">{master?.file && /\.pdf$/i.test(master.file.name) && <button type="button" className="secondary" disabled={busy} onClick={() => void openMasterPdf()}>Open master PDF</button>}{tailored?.version && /\.pdf$/i.test(tailored.name) && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void openPdf({ kind: 'tailored', applicationId: application.id, version: tailored.version! })}>Open tailored PDF</button>}<button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}>{tailored ? 'Replace tailored file' : 'Upload tailored file'}</button></div><p>{tailored?.name ?? 'Upload a tailored file before recording an application.'}</p><div className="resume-actions">{statusControl('master', master ? 'Selected' : 'Not selected')}{statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}{statusControl('tailored', tailored ? 'Uploaded' : 'Not started')}{statusControl('apply', application.appliedDate ? 'Applied' : 'Not applied')}</div></details>
       {confirmApply && <form className="resume-apply-confirm" onSubmit={event => { event.preventDefault(); if (canRecord && appliedDate && tailored?.version === applyUploadVersion) void props.onRecordApplied(appliedDate, applyUploadVersion).then(saved => {
         if (saved) setConfirmApply(false);
         else { setFileLoading(true); setReload(n => n + 1); }
@@ -264,28 +243,19 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     </section>
     <section className="resume-surface resume-workspace" aria-label="Resume tailoring workspace">
       <div className="resume-tabs" role="tablist" aria-label="Resume workspace sections">
-        <button ref={tailoredTab} type="button" role="tab" id="resume-tab-tailored" aria-controls="resume-panel-tailored" tabIndex={tab === 'tailored' ? 0 : -1} onKeyDown={handleTabKey} className={tab === 'tailored' ? 'is-current' : 'secondary'} aria-selected={tab === 'tailored'} onClick={() => setTab('tailored')}><Icon name="upload" />Tailored resume upload</button>
+        <button ref={tailoredTab} type="button" role="tab" id="resume-tab-tailored" aria-controls="resume-panel-tailored" tabIndex={tab === 'tailored' ? 0 : -1} onKeyDown={handleTabKey} className={tab === 'tailored' ? 'is-current' : 'secondary'} aria-selected={tab === 'tailored'} onClick={() => setTab('tailored')}><Icon name="sparkles" />Tailor Resume (AI)</button>
         <button ref={fitTab} type="button" role="tab" id="resume-tab-fit" aria-controls="resume-panel-fit" tabIndex={tab === 'fit' ? 0 : -1} onKeyDown={handleTabKey} className={tab === 'fit' ? 'is-current' : 'secondary'} aria-selected={tab === 'fit'} onClick={() => setTab('fit')}><Icon name="assessment" />Fit assessment</button>
       </div>
       <div id="resume-panel-tailored" role="tabpanel" aria-labelledby="resume-tab-tailored" tabIndex={0} hidden={tab !== 'tailored'}>
         <div className="resume-tailoring-grid">
-          <section aria-labelledby="resume-checklist-heading"><h3 id="resume-checklist-heading"><Icon name="checklist" />Tailoring checklist</h3><p>Suggestions come from local keyword matching, not AI. Add evidence only where accurate. Checklist ticks last for this visit.</p>
-            {!fit ? <p>Run a fit assessment to identify terms to review.</p> : fit.totalTerms === 0 ? <p>Add job text before assessing fit.</p> : fit.missingTerms.length === 0 ? <p>No missing terms in this assessment. Review the resume for accuracy before applying.</p> : <ul className="resume-checklist">{fit.missingTerms.map(term => <li key={term}><label><input type="checkbox" checked={completed.includes(term)} onChange={event => setCompleted(old => event.target.checked ? [...old, term] : old.filter(t => t !== term))} /><span>Review evidence for “{term}”</span></label></li>)}</ul>}
-          </section>
-          <section aria-labelledby="resume-upload-heading"><h3 id="resume-upload-heading"><Icon name="upload" />Upload tailored resume</h3><p>Stored locally for this application. Open PDF uses an original, unsanitized temporary copy in your default viewer outside the app. Copies are removed on app exit when possible.</p><div className="resume-upload-zone"><span className="resume-upload-emblem"><Icon name="upload" size={24} /></span><strong>Upload your tailored resume file</strong><p>PDF, DOC, or DOCX tailored externally for this role. Maximum 8 MiB.</p><button type="button" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name="folder" />Choose tailored file</button></div><div className="resume-upload-summary"><span className="resume-file-label"><Icon name="file" />{tailored ? tailored.name + ' · ' + Math.ceil(tailored.size / 1024) + ' KiB' : 'No tailored file uploaded yet'}</span>{tailored && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name="replace" />Replace</button>}</div></section>
+          <section aria-label="AI Resume Suggestions"><header className="resume-section-heading"><h3>AI Resume Suggestions</h3><span className="badge">Unavailable</span></header><p id="resume-ai-unavailable">AI resume edit generation is not connected. No generated edits are shown. Use Fit assessment for local keyword guidance, and make only truthful changes to your draft.</p><button type="button" className="secondary" disabled aria-describedby="resume-ai-unavailable">Regenerate suggestions</button></section>
+          <section aria-label="Tailored Resume Summary and Highlights"><header className="resume-section-heading"><h3>Tailored Resume Summary &amp; Highlights</h3><small>{draft.isEditing ? 'Unsaved local edits' : draft.draft ? 'Draft synced locally' : 'Not saved yet'}</small></header><label>Tailored pitch &amp; bullet points<textarea rows={10} maxLength={60000} disabled={busy || draft.isLoading || Boolean(draft.loadError)} value={draft.isEditing ? draft.formValues.content : draft.draft?.content ?? draft.baseCv?.content ?? ''} onChange={event => editTailoredContent(event.target.value)} /></label>{draft.saveError && <p role="alert">{draft.saveError}</p>}{draft.notice && <div className="notice" role="status"><span>{draft.notice}</span><button type="button" className="secondary" onClick={draft.dismissNotice}>Dismiss</button></div>}<div className="resume-actions"><button type="button" disabled={busy || !draft.isEditing || !draft.formValues.content.trim()} onClick={() => void draft.save()}>Save tailored draft</button></div></section>
         </div>
       </div>
-      <div id="resume-panel-fit" role="tabpanel" aria-labelledby="resume-tab-fit" tabIndex={0} hidden={tab !== 'fit'}>
-        <h3><Icon name="assessment" />Local keyword fit assessment</h3><p>Uses the saved master resume text, not uploaded file contents. This is not an AI evaluation or a hiring probability. PDF/DOC/DOCX files are stored unchanged and are not parsed.</p>
-        {!hasText && <p>Select a master with reviewed text, or add reviewed text in the resume library, before assessing fit.</p>}
-        <button type="button" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Run assessment</button>
-        {fit && (fit.totalTerms === 0 ? <p>Not enough job text to calculate overlap.</p> : <div className="resume-fit-results"><strong>{fit.scorePercent}% keyword overlap across {fit.totalTerms} job terms</strong><p>Matched terms (up to 20): {fit.matchedTerms.join(', ') || 'None'}</p><p>Terms to review (up to 20): {fit.missingTerms.join(', ') || 'None'}</p></div>)}
-      </div>
-      <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent showMasterSelector={false} application={application} isDisabled={isDisabled || fileBusy || Boolean(pendingPdf)} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
+      <div id="resume-panel-fit" role="tabpanel" aria-labelledby="resume-tab-fit" tabIndex={0} hidden={tab !== 'fit'}><div className="resume-tailoring-grid"><section><header className="resume-section-heading"><h3>Overall Fit Score</h3>{fit && fit.totalTerms > 0 && <span className="badge">{fit.scorePercent}%</span>}</header><p>Local keyword overlap with saved master text, not an AI evaluation or hiring probability.</p><button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}>Run fit assessment</button>{fit && fit.totalTerms > 0 ? <label>Keyword coverage<progress max={100} value={fit.scorePercent}>{fit.scorePercent}%</progress></label> : <p>{hasText ? 'Run an assessment with saved job text to see a score.' : 'Select a master resume with reviewed text first.'}</p>}</section><section><div className="resume-fit-columns"><div><h3>Matched Strengths</h3><ul>{fit?.matchedTerms.map(term => <li key={term}>{term}</li>)}</ul>{!fit?.matchedTerms.length && <p>No matched terms to show.</p>}</div><div><h3>Gaps to Address</h3><ul>{fit?.missingTerms.map(term => <li key={term}>{term}</li>)}</ul>{!fit?.missingTerms.length && <p>No missing terms to show.</p>}</div></div></section></div></div>
+     <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent showMasterSelector={false} application={application} isDisabled={isDisabled || fileBusy || Boolean(pendingPdf)} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
     </section>
-    <section className="resume-surface" aria-labelledby="resume-job-heading"><header className="resume-section-heading"><div><h2 id="resume-job-heading"><Icon name="briefcase" size={20} />Job details</h2><p>Reference the saved posting and requirements while tailoring or preparing.</p></div><div className="resume-actions">{application.location && <span className="badge"><Icon name="pin" size={16} />{application.location}{application.workMode ? ' · ' + application.workMode : ''}</span>}<button type="button" className="secondary" disabled={busy} onClick={props.onEdit}><Icon name="edit" />Edit application</button><button type="button" className="secondary danger" disabled={busy} onClick={props.onDelete}><Icon name="trash" />Delete</button></div></header>
-      <div className="resume-job-grid"><div><h3><Icon name="file" />Role summary</h3><p className="resume-job-text">{application.jobDescription || 'No job description saved.'}</p><h3><Icon name="checklist" />Key requirements</h3><p className="resume-job-text">{application.positionRequirement || 'No position requirements saved.'}</p></div><dl className="resume-posting-metadata">{metadata.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not specified'}</dd></div>)}</dl></div>
-    </section>
+    <ApplicationJobReference application={application} disabled={busy} onEdit={props.onEdit} onDelete={props.onDelete} />
     {pendingPdf && <LibraryPdfConflictDialog key={pendingPdf.token} stage={pendingPdf}
       currentOwner={pending.current?.expectedVersion ? { kind: 'tailored', applicationId: application.id, version: pending.current.expectedVersion } : null}
       onAccept={acceptPdf} onReplaced={replacedPdf} onCancel={cancelPendingPdf} />}

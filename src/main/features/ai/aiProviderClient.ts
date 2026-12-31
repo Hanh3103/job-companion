@@ -14,7 +14,7 @@ export interface AiConnectionClient {
   discover(configuration: AiConfiguration, credential: string, signal: AbortSignal): Promise<string[]>;
 }
 
-function languageModel(configuration: AiConfiguration, credential: string) {
+export function languageModel(configuration: AiConfiguration, credential: string) {
   const fetch = protectedProviderFetch(configuration);
   if (configuration.kind === 'local') {
     return createOpenAICompatible({

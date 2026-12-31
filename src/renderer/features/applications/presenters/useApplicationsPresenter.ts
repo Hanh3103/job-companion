@@ -42,6 +42,7 @@ export interface ApplicationsPresenter {
   openJournal: () => void;
   openDashboard: () => void;
   openBaseCv: () => void;
+  openQuestions: () => void;
   openPipeline: (filter: StatusFilter) => void;
   applications: Application[];
   visibleApplications: Application[];
@@ -401,6 +402,10 @@ export function useApplicationsPresenter(
     }),
     openBaseCv: () => guardUnsavedChanges(() => {
       setScreen('cv');
+      setStatusError('');
+    }),
+    openQuestions: () => guardUnsavedChanges(() => {
+      setScreen('questions');
       setStatusError('');
     }),
     openPipeline: (filter) => guardUnsavedChanges(() => {

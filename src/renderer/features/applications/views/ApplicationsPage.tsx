@@ -9,6 +9,7 @@ import { AppSidebar } from '../../../components/layout/AppSidebar';
 import { DashboardPage } from '../../dashboard/views/DashboardPage';
 import { ActivityPanel } from '../../activity/views/ActivityPanel';
 import { ResumeLibraryPage } from '../../cv/views/ResumeLibraryPage';
+import { QuestionBankPage } from '../../questionBank/views/QuestionBankPage';
 import { CvDraftPanel } from '../../cv/views/CvDraftPanel';
 import { useApplicationsPresenter } from '../presenters/useApplicationsPresenter';
 import type { ApplicationStatus } from '../models/applicationPipeline';
@@ -24,6 +25,7 @@ import './applications.css';
 export function ApplicationsPage(): JSX.Element {
   const presenter = useApplicationsPresenter();
   const [interviewRefreshToken, setInterviewRefreshToken] = useState(0);
+  const [detailNotice, setDetailNotice] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousScreen = useRef('pipeline');
   const pendingStatusFocus = useRef<string | null>(null);
@@ -32,6 +34,7 @@ export function ApplicationsPage(): JSX.Element {
   const isPipeline = presenter.screen === 'pipeline';
   const isDashboard = presenter.screen === 'dashboard';
   const isBaseCv = presenter.screen === 'cv';
+  const isQuestions = presenter.screen === 'questions';
   const isSettings = presenter.screen === 'settings';
   const isJournal = presenter.screen === 'journal';
   const journalNavigation = useRef<((action: () => void) => void) | null>(null);
@@ -46,17 +49,17 @@ export function ApplicationsPage(): JSX.Element {
   const isInterviewDetails = presenter.screen === 'details' && presenter.selectedApplication?.status === 'Interview';
   const isStageDetails = isResumeDetails || isInterviewDetails;
   const routeKey = presenter.screen + ':' + (presenter.selectedApplication?.id ?? 'new');
-  let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : 'Pipeline';
-  let subtitle = isDashboard || isBaseCv ? 'Stored only on this computer'
+  let title = isDashboard ? 'Dashboard' : isBaseCv ? 'Resume' : isQuestions ? 'Questions' : 'Pipeline';
+  let subtitle = isDashboard || isBaseCv || isQuestions ? 'Stored only on this computer'
     : presenter.applications.length + ' applications · Stored only on this computer';
 
-  if (!isPipeline && !isDashboard && !isBaseCv && !isSettings) {
+  if (!isPipeline && !isDashboard && !isBaseCv && !isQuestions && !isSettings) {
     title = presenter.selectedApplication?.position ?? 'New application';
     subtitle = presenter.selectedApplication?.company ?? 'Create a locally saved application';
   }
 
   useEffect(() => {
-    if (previousScreen.current !== routeKey) headingRef.current?.focus();
+    if (previousScreen.current !== routeKey) { headingRef.current?.focus(); setDetailNotice(''); }
     previousScreen.current = routeKey;
   }, [routeKey]);
 
@@ -84,7 +87,7 @@ export function ApplicationsPage(): JSX.Element {
           ? 'app-shell is-resume-details'
           : 'app-shell'
     }>
-      <AppSidebar
+      {!isStageDetails && <AppSidebar
         isJournalCurrent={isJournal}
         onJournal={() => navigate(presenter.openJournal)}
         isSettingsCurrent={isSettings}
@@ -93,15 +96,17 @@ export function ApplicationsPage(): JSX.Element {
         onDashboard={() => navigate(presenter.openDashboard)}
         isPipelineCurrent={isPipeline}
         isBaseCvCurrent={isBaseCv}
+        isQuestionsCurrent={isQuestions}
         isDisabled={isBusy || presenter.isLoading}
         onPipeline={() => navigate(presenter.returnToPipeline)}
         onBaseCv={isBaseCv ? () => undefined : () => navigate(presenter.openBaseCv)}
-      />
+        onQuestions={isQuestions ? () => undefined : () => navigate(presenter.openQuestions)}
+      />}
       <div className="app-main">
         <DemoBanner enabled={window.isDemoMode} />
-        {!isSettings && !isJournal && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
+        {!isSettings && !isJournal && !isQuestions && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
-            {!isPipeline && !isDashboard && !isBaseCv && (
+            {!isPipeline && !isDashboard && !isBaseCv && !isQuestions && (
               <button
                 type="button"
                 className="secondary back-to-pipeline icon-label"
@@ -134,10 +139,10 @@ export function ApplicationsPage(): JSX.Element {
             </button>
           )}
         </header>}
-        {presenter.notice && (
+        {(detailNotice || presenter.notice) && (
           <div className="notice" role="status">
-            <span>{presenter.notice}</span>
-            <button type="button" className="secondary" onClick={presenter.dismissNotice}>
+            <span>{detailNotice || presenter.notice}</span>
+            <button type="button" className="secondary" onClick={() => { setDetailNotice(''); presenter.dismissNotice(); }}>
               Dismiss
             </button>
           </div>
@@ -154,6 +159,13 @@ export function ApplicationsPage(): JSX.Element {
           )}
           {isBaseCv && (
             <ResumeLibraryPage
+              isDisabled={isBusy || presenter.isLoading}
+              onGuardChange={presenter.setCvGuard}
+            />
+          )}
+          {isQuestions && (
+            <QuestionBankPage
+              applications={presenter.applications}
               isDisabled={isBusy || presenter.isLoading}
               onGuardChange={presenter.setCvGuard}
             />
@@ -251,6 +263,8 @@ export function ApplicationsPage(): JSX.Element {
                   application={presenter.selectedApplication}
                   isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy}
                   refreshToken={interviewRefreshToken}
+                    onAppointmentsChanged={() => setInterviewRefreshToken(value => value + 1)}
+                    onFeedback={setDetailNotice}
                   onGuardChange={presenter.setCvGuard}
                   onOpenBaseCv={presenter.openBaseCv}
                   onEdit={presenter.editApplication}
@@ -270,14 +284,14 @@ export function ApplicationsPage(): JSX.Element {
                 onOpenBaseCv={presenter.openBaseCv}
               />
                 </>}
-              <ActivityPanel
+              <details className="application-activity-reference" open={isStageDetails ? undefined : true}><summary>Activity &amp; history</summary><ActivityPanel
                 key={presenter.selectedApplication.id}
                 applicationId={presenter.selectedApplication.id}
-                  refreshToken={presenter.selectedApplication.updatedAt}
+                  refreshToken={presenter.selectedApplication.updatedAt + ':' + interviewRefreshToken}
                 isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus}
                 onGuardChange={presenter.setActivityGuard}
                 onInterviewChange={() => setInterviewRefreshToken((value) => value + 1)}
-              />
+              /></details>
             </>
           )}
           {presenter.screen === 'form' && (

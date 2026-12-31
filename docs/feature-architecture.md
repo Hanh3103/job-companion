@@ -49,7 +49,7 @@ No bridge exposes a generic IPC invocation, a renderer-chosen filesystem path, a
 
 ## Persistence and screen state
 
-- `applications.sqlite` stays under Electron’s active `userData` profile. The current schema is version 11; upgrades run historical migrations and preserve existing data, including importing legacy resume text before the legacy table is dropped. See [database migrations](database-migrations.md).
+- `applications.sqlite` stays under Electron’s active `userData` profile. The current schema is version 13; upgrades run historical migrations and preserve existing data, including importing legacy resume text before the legacy table is dropped. See [database migrations](database-migrations.md).
 - Pipeline holds a saved-record snapshot and an in-session query: Board/List, position/company/location search, status/work mode/location category/language filters, and sort. Pure renderer models derive visible records without mutating the snapshot. The same guarded update supports drag-and-drop and the labeled Move control; the presenter keeps the prior saved result until a write succeeds.
 - The applications presenter coordinates Dashboard, Pipeline, detail, and form navigation. Activity and Resume/Interview workspaces manage their own edits and report busy/dirty state to the parent. The close-window guard and navigation use that state to protect unsaved input. Dashboard has its own read snapshot and refresh clock.
 - Resume PDF bytes and reviewed text are separate. Selection links, master revisions, and tailored upload versions keep operations tied to saved identities. Interview slot times retain their UTC instant and wall-time fields; follow-up due dates stay date-only. See [migration details](database-migrations.md#saved-interview-times).

@@ -15,6 +15,8 @@ import { registerResumeImportHandlers } from './features/cv/resumeImportHandlers
 import { registerResumeLibraryHandlers } from './features/cv/resumeLibraryHandlers';
 import { registerResumeProgressHandlers } from './features/cv/resumeProgressHandlers';
 import { registerInterviewPrepHandlers } from './features/interview/interviewHandlers';
+import { QuestionTailorService } from './features/questionBank/questionTailorService';
+import { registerQuestionBankHandlers } from './features/questionBank/questionBankHandlers';
 import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
 import { readDemoOptions } from './features/demo/demoOptions';
 import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
@@ -145,9 +147,13 @@ async function initializeApplication(): Promise<void> {
     );
     const removeAiSettings = registerAiSettingsHandlers(aiSettings, isTrustedSender);
     const removeJournal = registerJournalHandlers(database, isTrustedSender);
+    const tailorService = new QuestionTailorService(database, aiSettings);
+    const removeQuestionBank = registerQuestionBankHandlers(database, tailorService, isTrustedSender);
     removeHandlers = () => {
       journalWindowGuard?.dispose();
       removeJournal();
+      tailorService.cancel();
+      removeQuestionBank();
       removeAiSettings();
       removePdfFiles();
       removePdfImport();

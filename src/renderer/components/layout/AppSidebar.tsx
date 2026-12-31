@@ -10,14 +10,28 @@ interface AppSidebarProps {
   isDashboardCurrent: boolean;
   isPipelineCurrent: boolean;
   isBaseCvCurrent?: boolean;
+  isQuestionsCurrent?: boolean;
   isDisabled: boolean;
   onDashboard: () => void;
   onPipeline: () => void;
   onBaseCv?: () => void;
+  onQuestions?: () => void;
 }
 
 export function AppSidebar({
-  isJournalCurrent = false, onJournal, isSettingsCurrent = false, onSettings, isDashboardCurrent, isPipelineCurrent, isBaseCvCurrent = false, isDisabled, onDashboard, onPipeline, onBaseCv,
+  isJournalCurrent = false,
+  onJournal,
+  isSettingsCurrent = false,
+  onSettings,
+  isDashboardCurrent,
+  isPipelineCurrent,
+  isBaseCvCurrent = false,
+  isQuestionsCurrent = false,
+  isDisabled,
+  onDashboard,
+  onPipeline,
+  onBaseCv,
+  onQuestions,
 }: AppSidebarProps): JSX.Element {
   return (
     <aside className="app-sidebar" aria-label="Application navigation">
@@ -52,10 +66,28 @@ export function AppSidebar({
             <Icon name="file" /> Resume
           </button>
         )}
-        {onJournal && <button type="button" className="sidebar-link"
-          aria-current={isJournalCurrent ? 'page' : undefined} disabled={isDisabled} onClick={onJournal}>
-          <Icon name="file" /> Work Journal
-        </button>}
+        {onJournal && (
+          <button
+            type="button"
+            className="sidebar-link"
+            aria-current={isJournalCurrent ? 'page' : undefined}
+            disabled={isDisabled}
+            onClick={onJournal}
+          >
+            <Icon name="file" /> Work Journal
+          </button>
+        )}
+        {onQuestions && (
+          <button
+            type="button"
+            className="sidebar-link"
+            aria-current={isQuestionsCurrent ? 'page' : undefined}
+            disabled={isDisabled}
+            onClick={onQuestions}
+          >
+            <Icon name="edit" /> Questions
+          </button>
+        )}
         {onSettings && <button type="button" className="sidebar-link"
           aria-current={isSettingsCurrent ? 'page' : undefined} disabled={isDisabled} onClick={onSettings}>
           <Icon name="shield" /> Settings

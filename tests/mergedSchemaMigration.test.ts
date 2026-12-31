@@ -14,6 +14,7 @@ const timestamp = '2026-12-21T12:00:00.000Z';
 const pdf = Buffer.from('%PDF-1.7\nFictional migration fixture');
 const libraryTables = ['master_resumes', 'master_resume_files', 'application_master_resumes'];
 const interviewTables = ['interview_progress', 'interview_prep_notes', 'personal_questions', 'practice_answers'];
+const questionBankTables = ['personal_question_categories', 'master_answers', 'answer_variants', 'mock_answer_drafts'];
 const dropLibrary = 'DROP TABLE application_master_resumes; DROP TABLE master_resume_files; DROP TABLE master_resumes; ALTER TABLE resume_files DROP COLUMN version;';
 const dropJournal = 'DROP TABLE journal_operations; DROP TABLE journal_timeline; DROP TABLE journal_positions; DROP TABLE journal_records;';
 const dropInterview = 'DROP TABLE practice_answers; DROP TABLE interview_prep_notes; DROP TABLE interview_progress; DROP TABLE personal_questions;';
@@ -65,13 +66,31 @@ function seed(database: DatabaseSync): void {
   );
 }
 
-test('new databases contain both feature schemas at the current version', () => {
+test('new databases contain all feature schemas at the current version', () => {
   fixture(database => {
     assert.equal(database.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
-    for (const table of [...libraryTables, ...interviewTables]) {
+    for (const table of [...libraryTables, ...interviewTables, ...questionBankTables]) {
       assert.equal(database.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count, 0);
     }
     assert.equal(database.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name='base_cv'").get()?.count, 0);
+  });
+});
+
+test('version-twelve journal databases gain Question Bank tables without losing saved data', () => {
+  fixture((database, filename) => {
+    database.prepare('INSERT INTO applications VALUES(?,?,?,?)').run(applicationId, '{}', timestamp, timestamp);
+    database.exec('DROP TABLE mock_answer_drafts; DROP TABLE answer_variants; DROP TABLE master_answers; DROP TABLE personal_question_categories; PRAGMA user_version=12;');
+    const migrated = openDatabase(filename);
+    try {
+      assert.equal(migrated.prepare('PRAGMA user_version').get()?.user_version, currentDatabaseVersion);
+      for (const table of questionBankTables) {
+        assert.equal(migrated.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count, 0);
+      }
+      assert.equal(migrated.prepare('SELECT COUNT(*) AS count FROM applications').get()?.count, 1);
+      assert.equal(migrated.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE type='table' AND name LIKE 'journal_%'").get()?.count, 8);
+    } finally {
+      migrated.close();
+    }
   });
 });
 

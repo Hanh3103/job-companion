@@ -242,6 +242,34 @@ export class AiSettingsService {
     return null;
   }
 
+  async activeModel(): Promise<{ configuration: AiConfiguration; credential: string; revision: string }> {
+    if (this.demoMode) {
+      throw new AiSettingsError('DENIED', 'AI tailoring is disabled in Demo mode.');
+    }
+    const state = await this.load();
+    if (!state.activeId) {
+      throw new AiSettingsError('VALIDATION', 'Select and activate an AI model in Settings before tailoring.');
+    }
+    const configuration = state.configurations.find((item) => item.id === state.activeId);
+    if (!configuration?.model) {
+      throw new AiSettingsError('VALIDATION', 'Choose an active AI model in Settings before tailoring.');
+    }
+    let credential = '';
+    if (configuration.kind === 'cloud') {
+      const encrypted = state.encryptedSecrets[configuration.id];
+      if (!encrypted) {
+        throw new AiSettingsError('CREDENTIAL', 'Enter and save the required API key in Settings.');
+      }
+      credential = await this.protection.decrypt(encrypted);
+    } else {
+      credential = this.tokens.get(configuration.id) ?? '';
+      if (configurationRequiresSecret(configuration) && !credential) {
+        throw new AiSettingsError('CREDENTIAL', 'Enter the local session token in Settings before using this model.');
+      }
+    }
+    return { configuration, credential, revision: state.revision };
+  }
+
   dispose(): void {
     this.operation?.controller.abort();
     this.tokens.clear();

@@ -2,7 +2,7 @@
 
 ## Current schema and upgrade paths
 
-The current schema is version 12. It combines applications and activity, the Resume library, Interview preparation, and Journal data, and supports upgrades from both pre-merge version-seven histories and earlier versions through version twelve. A new database runs the early migrations through version six, applies the combined version-eight migration, then applies versions nine through twelve; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility, [version eleven](#version-eleven-remove-the-legacy-base_cv-slot) for the legacy table removal, and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
+The current schema is version 13. It combines applications and activity, the Resume library, Interview preparation, Journal data, and Question Bank data, and supports upgrades from both pre-merge version-seven histories and earlier versions through version thirteen. A new database runs the early migrations through version six, applies the combined version-eight migration, then applies versions nine through thirteen; it does not stop at version seven. See [version eight](#version-eight-merged-resume-library-and-interview-schemas) for compatibility, [version eleven](#version-eleven-remove-the-legacy-base_cv-slot) for the legacy table removal, and [backup and recovery](#backup-and-recovery) before opening an existing profile with a newer build. The version sections below record migration behavior, not current test or migration execution results.
 
 ## Version two
 
@@ -96,3 +96,7 @@ All new DDL, position columns, backfill, relationship checks, and `user_version=
 The Day and Week screens follow the supplied HTML's compact title rows, local SVG icons, card spacing, weekday summaries, result grid, growth fields, assistant footer, and expandable history. Date/position navigation remains available in compact disclosures. No external font/CDN dependency, simulated AI result, PDF export, or Year date controls are introduced.
 
 Regression coverage includes v11 backfill and reopen, mixed and missing position ownership, duplicate/null child IDs, hidden review evidence, receipt replay, rollback, tombstone/source cleanup, explicit scoped notes, immutable saved titles, and missing evidence links. These tests were added but not executed; builds, type checks, and application code were not run.
+
+## Version thirteen, Question Bank tables
+
+Version thirteen adds `personal_question_categories`, `master_answers`, `answer_variants`, and `mock_answer_drafts` with `IF NOT EXISTS` in one transaction. Existing application, Resume, Interview, and Journal rows are unchanged. A version-twelve Journal database gains the Question Bank tables, and a version-nine Question Bank database from the other feature branch advances through the Journal migrations before receiving the same tables. Reopening version thirteen does not repeat the migration. Older binaries reject version thirteen; close the app and make a consistent backup before upgrading, and restore a compatible backup to downgrade.
