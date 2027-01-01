@@ -7,6 +7,9 @@ function escapeRegExp(value: string): string {
 function appendBullet(text: string, content: string): string {
   const trimmed = text.replace(/\s+$/, '');
   const bullet = '• ' + content;
+  const alreadyPresent = text.split('\n').some((line) => line.trim().replace(/^[-•*]\s+/, '') === content.trim())
+    || ('\n' + text + '\n').includes('\n' + bullet + '\n');
+  if (alreadyPresent) return text;
   return trimmed ? trimmed + '\n' + bullet : bullet;
 }
 

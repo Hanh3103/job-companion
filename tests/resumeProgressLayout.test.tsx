@@ -91,8 +91,10 @@ test('integrated resume progress keeps all four controls in cards instead of a c
   assert.ok(source.includes('tailor.hasSavedTailored'));
   assert.ok(source.includes('const aiConnected = tailor.aiConnected === true;'));
   assert.ok(source.includes('if (!aiConnected) return;'));
-  assert.ok(source.includes('<AiDisconnectedBanner />'));
-  assert.ok(source.includes('Fit assessment is unavailable while the AI connection is disconnected.'));
+  assert.ok(source.includes('disabled={!aiConnected || busy || !hasText'));
+  assert.ok(source.includes('aria-describedby={aiDisconnected'));
+  assert.ok(source.includes('<FitAssessmentResults assessment={fit} />'));
+  assert.ok(source.includes('AI disconnected — connect a model in Settings to re-run'));
   assert.equal(source.includes('Local keyword fit assessment'), false);
   assert.ok(source.includes('Run manually against selected master resume.'));
   assert.ok(source.includes('FitAssessmentConsentDialog'));

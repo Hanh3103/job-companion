@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { configurationLabel } from '../../../../shared/contracts/aiSettings';
 import type { Application } from '../../../../shared/contracts/application';
 import type {
@@ -49,6 +49,8 @@ export interface TailorResumePresenter {
   isSaving: boolean;
   saveError: string;
   aiConnected: boolean | null;
+  isCheckingConnection: boolean;
+  retryAiConnection: () => Promise<void>;
   isTailoring: boolean;
   tailorError: string;
   isConsentOpen: boolean;
@@ -99,10 +101,14 @@ export function useTailorResumePresenter(
   const loaded = !isDraftLoading && !isLoadingMaster;
 
   const [text, setText] = useState('');
+  const textRef = useRef(text);
+  textRef.current = text;
   const [suggestions, setSuggestions] = useState<TailoringSuggestion[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [suggestionSourceLabel, setSuggestionSourceLabel] = useState('');
   const [aiConnected, setAiConnected] = useState<boolean | null>(null);
+  const [isCheckingConnection, setIsCheckingConnection] = useState(false);
+  const connectionTokenRef = useRef(0);
   const [isTailoring, setIsTailoring] = useState(false);
   const [tailorError, setTailorError] = useState('');
   const [isConsentOpen, setIsConsentOpen] = useState(false);
@@ -136,17 +142,30 @@ export function useTailorResumePresenter(
     }
   }
 
-  useEffect(() => {
-    let active = true;
-    void aiSettingsClient.read()
-      .then((result) => {
-        if (active) setAiConnected(result.ok ? isAiConnectionReady(result.data) : false);
-      })
-      .catch(() => {
-        if (active) setAiConnected(false);
-      });
-    return () => { active = false; };
+  const retryAiConnection = useCallback(async (): Promise<void> => {
+    const token = ++connectionTokenRef.current;
+    setIsCheckingConnection(true);
+    try {
+      const result = await aiSettingsClient.read();
+      if (isMountedRef.current && token === connectionTokenRef.current) {
+        setAiConnected(result.ok ? isAiConnectionReady(result.data) : false);
+      }
+    } catch {
+      if (isMountedRef.current && token === connectionTokenRef.current) setAiConnected(false);
+    } finally {
+      if (isMountedRef.current && token === connectionTokenRef.current) setIsCheckingConnection(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void retryAiConnection();
+    const refresh = () => { void retryAiConnection(); };
+    window.addEventListener('focus', refresh);
+    return () => {
+      connectionTokenRef.current += 1;
+      window.removeEventListener('focus', refresh);
+    };
+  }, [retryAiConnection]);
 
   useLayoutEffect(() => {
     if (appRef.current === application.id) return;
@@ -194,6 +213,7 @@ export function useTailorResumePresenter(
     const masterChanged = masterKeyRef.current !== masterKey
       || masterContentRef.current !== masterContent;
     if (!masterChanged) return;
+    const wasFollowingMaster = textRef.current === masterContentRef.current;
     masterKeyRef.current = masterKey;
     masterContentRef.current = masterContent;
     invalidatePendingWork();
@@ -204,7 +224,10 @@ export function useTailorResumePresenter(
     setIsConsentOpen(false);
     setConsentRequest(null);
     setConsentPreview(null);
-    if (savedContent === null) setText(masterContent);
+    if (savedContent === null) {
+      if (wasFollowingMaster) setText(masterContent);
+      else setTailorError('The selected master changed. Your unsaved edits were kept. Use Reset to load the selected master.');
+    }
   }, [loaded, savedContent, savedUpdatedAt, masterContent, masterKey]);
 
   const baseBusy = isDraftLoading || isLoadingMaster || isSaving || isSelectingMaster || isDeleting;
@@ -232,7 +255,7 @@ export function useTailorResumePresenter(
   }, [onGuardChange]);
 
   const pendingCount = suggestions.filter((suggestion) => !appliedIds.includes(suggestion.id)).length;
-  const canTailor = loaded && !isBusy && aiConnected === true && text.trim().length > 0;
+  const canTailor = loaded && !isBusy && aiConnected === true && Boolean(selectedMaster) && masterContent.trim().length > 0;
   const canSave = loaded && !isBusy && text.trim().length > 0
     && !(savedContent !== null && text === savedContent);
 
@@ -259,8 +282,8 @@ export function useTailorResumePresenter(
 
   async function openTailorConsent(): Promise<void> {
     if (isBusy || !loaded) return;
-    if (!text.trim()) {
-      setTailorError('Add resume text before tailoring with AI.');
+    if (!selectedMaster || !masterContent.trim()) {
+      setTailorError('Select a master resume with reviewed text before generating suggestions.');
       return;
     }
     const token = ++requestTokenRef.current;
@@ -284,7 +307,7 @@ export function useTailorResumePresenter(
       }
       const masterId = selectedMaster?.id ?? null;
       const masterRevision = selectedMaster?.revision ?? null;
-      const resumeText = text;
+      const resumeText = masterContent;
       const previewContext = {
         configuration,
         settingsRevision: settings.data.revision,
@@ -325,7 +348,7 @@ export function useTailorResumePresenter(
     const preview = consentRequest.previewContext;
     const contextMatches = selectedMaster?.id === consentRequest.masterId
       && (selectedMaster?.revision ?? null) === consentRequest.masterRevision
-      && text === consentRequest.resumeText
+      && masterContent === consentRequest.resumeText
       && application.id === consentRequest.applicationId
       && preview.resumeText === consentRequest.resumeText
       && preview.position === application.position
@@ -384,7 +407,17 @@ export function useTailorResumePresenter(
     if (isBusy || appliedIds.includes(id)) return;
     const suggestion = suggestions.find((item) => item.id === id);
     if (!suggestion) return;
-    setText((previous) => applyTailoringSuggestion(suggestion, previous));
+    const updated = applyTailoringSuggestion(suggestion, text);
+    if (updated === text) {
+      setTailorError('This suggestion no longer matches the text. Generate fresh suggestions or edit the text manually.');
+      return;
+    }
+    if (updated.length > 60000) {
+      setTailorError('This edit exceeds the 60,000-character draft limit. Shorten the text before applying it.');
+      return;
+    }
+    setText(updated);
+    setTailorError('');
     setAppliedIds((previous) => previous.includes(id) ? previous : [...previous, id]);
   }
 
@@ -392,17 +425,24 @@ export function useTailorResumePresenter(
     if (isBusy) return;
     const pending = suggestions.filter((suggestion) => !appliedIds.includes(suggestion.id));
     if (pending.length === 0) return;
-    setText((previous) => pending.reduce(
-      (current, suggestion) => applyTailoringSuggestion(suggestion, current),
-      previous,
-    ));
-    setAppliedIds(suggestions.map((suggestion) => suggestion.id));
+    let updated = text;
+    const newlyApplied: string[] = [];
+    for (const suggestion of pending) {
+      const next = applyTailoringSuggestion(suggestion, updated);
+      if (next !== updated && next.length <= 60000) {
+        updated = next;
+        newlyApplied.push(suggestion.id);
+      }
+    }
+    setText(updated);
+    setAppliedIds((previous) => [...previous, ...newlyApplied]);
+    setTailorError(newlyApplied.length === pending.length ? '' : 'Some suggestions no longer match or exceed the draft limit. Review the remaining edits.');
   }
 
   function reset(): void {
     if (isBusy) return;
     setText(masterContent);
-    clearSuggestions();
+    setAppliedIds([]);
     setTailorError('');
     if (isConsentOpen) closeConsent();
   }
@@ -429,6 +469,8 @@ export function useTailorResumePresenter(
     isSaving,
     saveError,
     aiConnected,
+    isCheckingConnection,
+    retryAiConnection,
     isTailoring,
     tailorError,
     isConsentOpen,

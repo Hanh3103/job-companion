@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import './icon.css';
 
 const shapes = {
+  cloud_off: <><path d="m3 3 18 18M6.5 6.5A6 6 0 0 0 6 18h10m4-1a4.5 4.5 0 0 0-3-8A6 6 0 0 0 10 4"/></>,
  lock: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
 clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
 star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>,

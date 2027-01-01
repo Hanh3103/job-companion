@@ -49,6 +49,8 @@ function presenter(overrides: Partial<TailorResumePresenter> = {}): TailorResume
     isSaving: false,
     saveError: '',
     aiConnected: true,
+    isCheckingConnection: false,
+    retryAiConnection: async () => {},
     isTailoring: false,
     tailorError: '',
     isConsentOpen: false,
@@ -128,7 +130,8 @@ test('Tailor Resume panel presents AI suggestions, status pill, editor, and foot
   assert.ok(html.includes('resume-action-rewrite'));
   assert.ok(html.includes('resume-action-remove'));
   assert.ok(html.includes('Apply'));
-  assert.ok(html.includes('Apply all 3 remaining'));
+  assert.equal(html.includes('Apply all'), false);
+  assert.ok(html.indexOf('Generate AI suggestions') < html.indexOf('Tailoring Pane'));
   assert.ok(html.includes('Tailoring Pane'));
   assert.ok(html.includes('Master: Saved master'));
   assert.ok(html.includes('resume-tailor-status is-master'));
@@ -149,7 +152,7 @@ test('Tailor Resume panel presents AI suggestions, status pill, editor, and foot
   assert.ok(applied.includes('2 edits to make'));
   assert.ok(applied.includes('is-applied'));
   assert.ok(applied.includes('>Applied</button>'));
-  assert.ok(applied.includes('Apply all 2 remaining'));
+
 
   const edited = renderToStaticMarkup(
     <TailorResumePanel presenter={presenter({ statusLabel: 'Edited draft', statusTone: 'edited' })} isDisabled={false} />,
@@ -190,8 +193,14 @@ test('Tailor Resume panel shows AI disconnected, running, and consent states', (
     />,
   );
   assert.ok(disconnected.includes('role="note"'));
-  assert.ok(disconnected.includes('AI is disconnected'));
-  assert.ok(disconnected.includes('AI tailoring suggestions are unavailable while the AI connection is disconnected.'));
+  assert.ok(disconnected.includes('AI model is disconnected'));
+  assert.ok(disconnected.includes('Disconnected'));
+  assert.ok(disconnected.includes('Open AI Settings'));
+  assert.ok(disconnected.includes('Retry connection'));
+  assert.match(disconnected, /<textarea(?![^>]*disabled)[^>]*>/);
+  assert.match(disconnected, /<button[^>]*class="resume-tailor-reset-button"(?![^>]*disabled)[^>]*>[\s\S]*?Reset</button>/);
+  assert.match(disconnected, /<button[^>]*class="resume-tailor-save-button"(?![^>]*disabled)[^>]*>[\s\S]*?Save tailored draft</button>/);
+  assert.ok(disconnected.includes('You can still edit and save your tailored draft.'));
   assert.equal(disconnected.includes('resume-suggestion-card'), false);
   assert.equal(disconnected.includes('edits to make'), false);
   assert.match(disconnected, /<button[^>]*disabled=""[^>]*>[\s\S]*Generate AI suggestion/);
@@ -233,7 +242,6 @@ test('Tailor Resume panel shows AI disconnected, running, and consent states', (
 test('Tailor Resume styling matches the 5/7 split, semantic badge colors, and footer actions', () => {
   const css = readFileSync('src/renderer/features/cv/views/resumeStage.css', 'utf8');
   assert.match(css, /\.resume-tailor-grid\s*\{[^}]*grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);
-  assert.match(css, /\.resume-tailor-ai-banner\s*\{[^}]*grid-column:1 \/ -1/);
   assert.match(css, /\.resume-tailor-suggestions\s*\{[^}]*grid-column:span 5/);
   assert.match(css, /\.resume-tailor-pane\s*\{[^}]*grid-column:span 7/);
   assert.match(css, /\.resume-suggestion-card\s*\{[^}]*background:var\(--surface-container-low\)/);
@@ -265,7 +273,9 @@ test('Tailor Resume panel has no upload UI and wires save, reset, AI application
   assert.ok(panel.includes('<Icon name="auto_awesome"'));
   assert.ok(panel.includes('<Icon name="restart_alt"'));
   assert.ok(panel.includes('<Icon name="save"'));
-  assert.ok(panel.includes('presenter.applyAllPending'));
+  assert.ok(panel.includes('presenter.applySuggestion(suggestion.id)'));
+  assert.ok(panel.includes('presenter.retryAiConnection()'));
+  assert.ok(panel.includes('onOpenAiSettings'));
   assert.ok(panel.includes('presenter.reset'));
   assert.ok(panel.includes('void presenter.save()'));
   assert.ok(panel.includes('presenter.openTailorConsent()'));
@@ -289,4 +299,65 @@ test('Tailor Resume panel has no upload UI and wires save, reset, AI application
   assert.ok(stage.includes('tailor.hasSavedTailored'));
   assert.ok(stage.includes('Tailored resume draft saved'));
   assert.ok(stage.includes('<TailorResumePanel presenter={tailor}'));
+});
+
+test('connection checking is distinct from disconnected and connected zero-count states', () => {
+  const checking = renderToStaticMarkup(<TailorResumePanel presenter={presenter({ aiConnected: null, suggestions: [], pendingCount: 0, canTailor: false })} isDisabled={false} />);
+  assert.ok(checking.includes('Checking AI connection'));
+  assert.equal(checking.includes('AI model is disconnected'), false);
+  const empty = renderToStaticMarkup(<TailorResumePanel presenter={presenter({ suggestions: [], pendingCount: 0 })} isDisabled={false} />);
+  assert.ok(empty.includes('0 edits to make'));
+});
+
+test('offline pills, settings controls, and disabled generation use requested semantic styling', () => {
+  const css = readFileSync('src/renderer/features/cv/views/resumeStage.css', 'utf8');
+  assert.match(css, /\.resume-tailor-count-pill\.is-disconnected\s*\{[^}]*background:var\(--error-container\)/);
+  assert.match(css, /\.resume-tailor-ai-button:disabled\s*\{[^}]*opacity:\.6; cursor:not-allowed/);
+  assert.match(css, /\.resume-tailor-disconnected\s*\{[^}]*background:var\(--surface-container-low\)/);
+  assert.match(css, /\.resume-ai-disconnected-pill\s*\{[^}]*background:var\(--error-container\)[^}]*color:var\(--on-error-container\)/);
+});
+
+test('Resume shares connection state, preserves offline fit results, and gates only new assessment runs', () => {
+  const stage = readFileSync('src/renderer/features/cv/views/ResumeStageDetails.tsx', 'utf8');
+  const page = readFileSync('src/renderer/features/applications/views/ApplicationsPage.tsx', 'utf8');
+  assert.ok(stage.includes('props.onAiConnectionChange?.(application.id, tailor.aiConnected)'));
+  assert.ok(stage.includes('disabled={!aiConnected || busy || !hasText'));
+  assert.ok(stage.includes('AI disconnected — connect a model in Settings to re-run'));
+  assert.ok(stage.includes('aria-describedby={aiDisconnected'));
+  assert.equal(stage.includes('{aiConnected ? ('), false);
+  assert.ok(stage.includes('<FitAssessmentResults assessment={fit} />'));
+  assert.ok(page.includes('resumeAiConnection?.applicationId === presenter.selectedApplication.id'));
+  assert.ok(page.includes('onOpenAiSettings={presenter.openSettings}'));
+  assert.ok(page.includes('<Icon name="cloud_off"'));
+});
+
+test('AI generation uses selected master text and Apply only marks successful bounded edits', () => {
+  const hook = readFileSync('src/renderer/features/cv/presenters/useTailorResumePresenter.ts', 'utf8');
+  assert.ok(hook.includes('const resumeText = masterContent;'));
+  assert.ok(hook.includes('masterContent === consentRequest.resumeText'));
+  assert.ok(hook.includes('if (updated === text)'));
+  assert.ok(hook.includes('if (updated.length > 60000)'));
+  assert.ok(hook.indexOf('if (updated === text)') < hook.indexOf('setAppliedIds((previous) => previous.includes(id)'));
+  const reset = hook.slice(hook.indexOf('  function reset(): void'), hook.indexOf('  async function save()'));
+  assert.ok(reset.includes('setText(masterContent)'));
+  assert.ok(reset.includes('setAppliedIds([])'));
+  assert.equal(reset.includes('clearSuggestions()'), false);
+  assert.ok(hook.includes("window.addEventListener('focus', refresh)"));
+  assert.ok(hook.includes('token === connectionTokenRef.current'));
+});
+
+test('repeated AI Add suggestions do not duplicate an existing bullet after regeneration', () => {
+  const added = applyTailoringSuggestion(aiSuggestions[0], masterText);
+  assert.equal(applyTailoringSuggestion(aiSuggestions[0], added), added);
+  assert.equal(applyTailoringSuggestion(aiSuggestions[0], '- Built typed services.'), '- Built typed services.');
+});
+
+test('dirty master switches ask before replacing text and external master changes retain unsaved edits', () => {
+  const stage = readFileSync('src/renderer/features/cv/views/ResumeStageDetails.tsx', 'utf8');
+  const hook = readFileSync('src/renderer/features/cv/presenters/useTailorResumePresenter.ts', 'utf8');
+  assert.ok(stage.includes('if (!tailor.hasSavedTailored && tailor.isDirty) setPendingMasterChange({ id })'));
+  assert.ok(stage.includes('onSelectMaster={selectMaster}'));
+  assert.ok(stage.includes('tailor.reset(); void draft.selectMaster(id)'));
+  assert.ok(hook.includes('if (wasFollowingMaster) setText(masterContent)'));
+  assert.ok(hook.includes('Your unsaved edits were kept.'));
 });

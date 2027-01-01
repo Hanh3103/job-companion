@@ -3,14 +3,14 @@ import { Icon } from '../../../components/ui/Icon';
 import type { CvDraftPresenter } from '../presenters/useCvDraftPresenter';
 import './resumeLibrary.css';
 
-export function MasterResumeSelector({ presenter, disabled, onOpenLibrary, compact = false }: {
-  presenter: CvDraftPresenter; disabled: boolean; onOpenLibrary: () => void; compact?: boolean;
+export function MasterResumeSelector({ presenter, disabled, onOpenLibrary, compact = false, onSelectMaster }: {
+  presenter: CvDraftPresenter; disabled: boolean; onOpenLibrary: () => void; compact?: boolean; onSelectMaster?: (id: string | null) => void;
 }): JSX.Element {
   const options = presenter.masterOptions.filter(master => !master.archived || master.id === presenter.selectedMaster?.id);
   return <div className={'resume-master-selector' + (compact ? ' resume-master-selector-compact' : '')}>
     <label htmlFor="application-master-resume"><span className="resume-master-label">Saved master resume</span><select id="application-master-resume" value={presenter.selectedMaster?.id ?? ''}
       disabled={disabled || presenter.isLoadingMaster || presenter.isSelectingMaster || presenter.isEditing || presenter.isMasterUnconfirmed || Boolean(presenter.selectionError || presenter.masterOptionsError)}
-      onChange={event => { void presenter.selectMaster(event.target.value || null); }}>
+      onChange={event => { const id = event.target.value || null; if (onSelectMaster) onSelectMaster(id); else void presenter.selectMaster(id); }}>
       <option value="">No master selected</option>
       {options.map(master => <option key={master.id} value={master.id}>{master.title}{master.archived ? ' (archived, retained selection)' : ''}{master.hasText ? '' : ' — reviewed text needed'}</option>)}
     </select></label>

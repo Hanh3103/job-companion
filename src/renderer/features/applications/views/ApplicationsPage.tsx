@@ -25,6 +25,10 @@ export function ApplicationsPage(): JSX.Element {
   const presenter = useApplicationsPresenter();
   const [interviewRefreshToken, setInterviewRefreshToken] = useState(0);
   const [detailNotice, setDetailNotice] = useState('');
+  const [resumeAiConnection, setResumeAiConnection] = useState<{ applicationId: string; connected: boolean | null } | null>(null);
+  const reportResumeAiConnection = useCallback((applicationId: string, connected: boolean | null): void => {
+    setResumeAiConnection({ applicationId, connected });
+  }, []);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousScreen = useRef('pipeline');
   const pendingStatusFocus = useRef<string | null>(null);
@@ -126,7 +130,10 @@ export function ApplicationsPage(): JSX.Element {
                 </p>
               </div>
           </div>
-          {presenter.screen === 'details' && presenter.selectedApplication && <label className="resume-application-selector">Application<select value={presenter.selectedApplication.id} disabled={isBusy} onChange={event => { const selected = presenter.applications.find(item => item.id === event.target.value); if (selected) presenter.selectApplication(selected); }}>{presenter.applications.map(item => <option key={item.id} value={item.id}>{item.position} — {item.company}</option>)}</select></label>}
+          {presenter.screen === 'details' && presenter.selectedApplication && <div className="resume-context-switcher">
+              <label className="resume-application-selector">Application<select value={presenter.selectedApplication.id} disabled={isBusy} onChange={event => { const selected = presenter.applications.find(item => item.id === event.target.value); if (selected) presenter.selectApplication(selected); }}>{presenter.applications.map(item => <option key={item.id} value={item.id}>{item.position} — {item.company}</option>)}</select></label>
+              {isResumeDetails && resumeAiConnection?.applicationId === presenter.selectedApplication.id && resumeAiConnection.connected === false && <span className="resume-ai-disconnected-pill" role="status"><Icon name="cloud_off" size={16} />AI disconnected</span>}
+            </div>}
           {isPipeline && (
             <button
               type="button"
@@ -249,6 +256,8 @@ export function ApplicationsPage(): JSX.Element {
                 {presenter.selectedApplication.status === 'Resume' ? <ResumeStageDetails
                   key={'resume-' + presenter.selectedApplication.id}
                   application={presenter.selectedApplication}
+                  onAiConnectionChange={reportResumeAiConnection}
+                  onOpenAiSettings={presenter.openSettings}
                   isDisabled={presenter.isSaving || presenter.isDeleting || presenter.isChangingStatus || presenter.activityGuard.isBusy}
                   recordingDisabled={presenter.activityGuard.isDirty}
                   onGuardChange={presenter.setCvGuard}
