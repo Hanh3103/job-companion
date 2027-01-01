@@ -1,6 +1,7 @@
-export type StartupStage = 'session' | 'database' | 'services' | 'window' | 'renderer';
+export type StartupStage = 'storage' | 'session' | 'database' | 'services' | 'window' | 'renderer';
 
 const stageLabels: Record<StartupStage, string> = {
+  storage: 'configuring local storage',
   session: 'configuring the local session',
   database: 'opening or migrating the local database',
   services: 'initializing application services and handlers',

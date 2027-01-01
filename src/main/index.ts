@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { configureDevelopmentStorage, type DevelopmentStorage } from './infrastructure/developmentStorage';
+import { seedDevelopmentApplications } from './features/applications/developmentApplications';
 import { describeStartupFailure, type StartupStage } from './infrastructure/startupFailure';
 import { registerJournalWindowGuard } from './features/journal/journalWindowGuard';
 import { registerJournalHandlers } from './features/journal/journalHandlers';
@@ -38,7 +41,8 @@ import { SqliteCvRepository } from './features/cv/sqliteCvRepository';
 import { CvService } from './features/cv/cvService';
 import { registerCvHandlers } from './features/cv/cvHandlers';
 
-let startupStage: StartupStage = 'session';
+let startupStage: StartupStage = 'storage';
+let developmentStorage: DevelopmentStorage | null = null;
 
 let applicationWindow: BrowserWindow | null = null;
 let database: DatabaseSync | undefined;
@@ -69,12 +73,24 @@ function handleStartupFailure(error: unknown): void {
   app.quit();
 }
 
+function configureStartupStorage(): boolean {
+  try {
+    developmentStorage = configureDevelopmentStorage(app, process.argv);
+    return true;
+  } catch (error) {
+    handleStartupFailure(error);
+    return false;
+  }
+}
+
 async function initializeApplication(): Promise<void> {
   try {
     startupStage = 'session';
     configureSession(session.defaultSession);
     startupStage = 'database';
-    database = openDatabase(path.join(app.getPath('userData'), 'applications.sqlite'));
+    // This runs after the single-instance lock, immediately before opening storage.
+    const developmentDatabaseWasMissing = developmentStorage !== null && !existsSync(developmentStorage.databasePath);
+    database = openDatabase(developmentStorage?.databasePath ?? path.join(app.getPath('userData'), 'applications.sqlite'));
     startupStage = 'services';
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
@@ -86,6 +102,7 @@ async function initializeApplication(): Promise<void> {
         if (!file || file.version !== version) throw new OperationError('VALIDATION', 'The tailored upload changed or was removed. Reload the saved files before recording the date.');
       },
     });
+    seedDevelopmentApplications(service, developmentStorage, developmentDatabaseWasMissing);
     const activity = new ActivityService(repository, activityRepository);
     const cv = new CvService(repository, cvRepository);
     const removeApplications = registerApplicationHandlers(service, isTrustedSender);
@@ -150,23 +167,25 @@ async function initializeApplication(): Promise<void> {
   }
 }
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    if (!applicationWindow) return;
-    if (applicationWindow.isMinimized()) applicationWindow.restore();
-    applicationWindow.focus();
-  });
-
-  // The main process is bundled as CommonJS, so startup cannot use top-level
-  // await. Register on the ready event and handle any unexpected rejection.
-  app.once('ready', () => {
-    initializeApplication().catch(handleStartupFailure);
-  });
-  app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => {
-    removeHandlers?.();
-    database?.close();
-  });
+if (configureStartupStorage()) {
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+  } else {
+    app.on('second-instance', () => {
+      if (!applicationWindow) return;
+      if (applicationWindow.isMinimized()) applicationWindow.restore();
+      applicationWindow.focus();
+    });
+  
+    // The main process is bundled as CommonJS, so startup cannot use top-level
+    // await. Register on the ready event and handle any unexpected rejection.
+    app.once('ready', () => {
+      initializeApplication().catch(handleStartupFailure);
+    });
+    app.on('window-all-closed', () => app.quit());
+    app.on('will-quit', () => {
+      removeHandlers?.();
+      database?.close();
+    });
+  }
 }
