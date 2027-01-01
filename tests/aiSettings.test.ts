@@ -178,16 +178,6 @@ test('deadline settles a stalled load without dispatching a provider call', asyn
   context.mock.timers.reset();
 });
 
-test('Demo mode reads no normal settings and forbids network work', async () => {
-  const f = fixture();
-  f.repository.load = async () => { throw new Error('Demo must not load this repository'); };
-  const service = new AiSettingsService(f.repository, protection, f.client, true);
-  const snapshot = await service.read();
-  assert.equal(snapshot.demoMode, true);
-  await assert.rejects(service.probe({ operationId: randomUUID(), configuration: snapshot.configurations[0], secret: { action: 'replace', value: 'fictional-demo-key' }, consent: true }, false), hasCode('DENIED'));
-  assert.equal(f.calls.length, 0);
-});
-
 test('concurrent renderer reads of the active AI model do not reject each other as busy', async () => {
   const f = fixture();
   const originalLoad = f.repository.load.bind(f.repository);

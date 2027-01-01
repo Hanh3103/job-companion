@@ -1,4 +1,4 @@
-import { describeStartupFailure, type StartupStage, type DemoResetState } from './infrastructure/startupFailure';
+import { describeStartupFailure, type StartupStage } from './infrastructure/startupFailure';
 import { registerJournalWindowGuard } from './features/journal/journalWindowGuard';
 import { registerJournalHandlers } from './features/journal/journalHandlers';
 import { AiSettingsService } from './features/ai/aiSettingsService';
@@ -20,9 +20,6 @@ import { registerQuestionBankHandlers } from './features/questionBank/questionBa
 import { ResumeAiService } from './features/cv/resumeAiService';
 import { registerResumeAiHandlers } from './features/cv/resumeAiHandlers';
 import { registerResumeFileHandlers } from './features/cv/resumeFileHandlers';
-import { readDemoOptions } from './features/demo/demoOptions';
-import { assertDemoProfile, configureDemoProfile, type DemoProfile } from './features/demo/demoProfile';
-import { initializeDemoData } from './features/demo/demoData';
 import { app, dialog, session, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -41,19 +38,7 @@ import { SqliteCvRepository } from './features/cv/sqliteCvRepository';
 import { CvService } from './features/cv/cvService';
 import { registerCvHandlers } from './features/cv/cvHandlers';
 
-const demoOptions = readDemoOptions(process.argv, app.isPackaged);
-let demoStartupError = demoOptions.error;
-let startupStage: StartupStage = 'options';
-let demoResetState: DemoResetState = 'not-requested';
-let demoProfile: DemoProfile | undefined;
-if (demoOptions.enabled) {
-  try {
-    startupStage = 'profile';
-    demoProfile = configureDemoProfile(app);
-  } catch (error) {
-    demoStartupError = describeStartupFailure(error, 'profile', true, 'not-requested') + '\nNo normal database was opened.';
-  }
-}
+let startupStage: StartupStage = 'session';
 
 let applicationWindow: BrowserWindow | null = null;
 let database: DatabaseSync | undefined;
@@ -78,44 +63,18 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
 
 function handleStartupFailure(error: unknown): void {
   dialog.showErrorBox(
-    demoProfile ? 'Cannot start Demo mode' : 'Cannot start Job Companion',
-    describeStartupFailure(error, startupStage, Boolean(demoProfile), demoResetState),
+    'Cannot start Job Companion',
+    describeStartupFailure(error, startupStage),
   );
   app.quit();
 }
 
 async function initializeApplication(): Promise<void> {
   try {
-    if (demoStartupError) {
-      dialog.showErrorBox('Cannot start Demo mode', demoStartupError);
-      app.quit();
-      return;
-    }
-    if (demoOptions.enabled && !demoProfile) throw new Error('Isolated demo profile is required.');
-    if (demoProfile && demoOptions.reset) {
-      const confirmation = await dialog.showMessageBox({
-        type: 'warning', title: 'Reset demo data',
-        buttons: ['Cancel', 'Reset demo data'], defaultId: 0, cancelId: 0,
-        message: 'Delete all changes in the isolated demo database and restore fictional examples?',
-        detail: 'Demo applications, interviews, notes, and resumes will be replaced. Your normal database and master resume are not part of this operation.',
-      });
-      if (confirmation.response !== 1) {
-        app.quit();
-        return;
-      }
-      demoResetState = 'pending';
-    }
     startupStage = 'session';
     configureSession(session.defaultSession);
-    startupStage = 'profile';
-    if (demoProfile) assertDemoProfile(demoProfile);
     startupStage = 'database';
-    database = openDatabase(demoProfile?.databasePath ?? path.join(app.getPath('userData'), 'applications.sqlite'));
-    if (demoProfile) {
-      startupStage = 'demo-seed';
-      initializeDemoData(database, demoProfile, { reset: demoOptions.reset });
-      if (demoOptions.reset) demoResetState = 'completed';
-    }
+    database = openDatabase(path.join(app.getPath('userData'), 'applications.sqlite'));
     startupStage = 'services';
     const repository = new SqliteApplicationRepository(database);
     const activityRepository = new SqliteActivityRepository(database);
@@ -145,7 +104,6 @@ async function initializeApplication(): Promise<void> {
       new FileAiSettingsRepository(path.join(app.getPath('userData'), 'ai-settings')),
       electronCloudProtection,
       aiConnectionClient,
-      Boolean(demoProfile),
     );
     const removeAiSettings = registerAiSettingsHandlers(aiSettings, isTrustedSender);
     const removeJournal = registerJournalHandlers(database, isTrustedSender);
@@ -174,7 +132,7 @@ async function initializeApplication(): Promise<void> {
     };
 
     startupStage = 'window';
-    applicationWindow = createApplicationWindow({ demoMode: Boolean(demoProfile) });
+    applicationWindow = createApplicationWindow();
     journalWindowGuard = registerJournalWindowGuard(applicationWindow, isTrustedSender);
     applicationWindow.on('closed', () => { applicationWindow = null; });
     startupStage = 'renderer';

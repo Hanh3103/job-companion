@@ -25,7 +25,7 @@ export function CloudProviderCard({ configuration, presenter }: {
   const change = presenter.secretChanges[configuration.id];
   const saved = Boolean(presenter.snapshot?.credentials[configuration.id]);
   const replacing = change?.action === 'replace';
-  const disabled = presenter.isBusy || presenter.isLoading || Boolean(presenter.snapshot?.demoMode);
+  const disabled = presenter.isBusy || presenter.isLoading;
   const active = presenter.snapshot?.activeId === configuration.id;
   const draftModel = presenter.modelDrafts[configuration.id];
   const models = [...new Set([

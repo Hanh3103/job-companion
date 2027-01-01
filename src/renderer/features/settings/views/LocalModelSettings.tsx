@@ -12,7 +12,7 @@ const runtimeUrls = {
 };
 
 export function LocalModelSettings({ presenter }: { presenter: AiSettingsPresenter }): JSX.Element {
-  const disabled = presenter.isBusy || presenter.isLoading || Boolean(presenter.snapshot?.demoMode);
+  const disabled = presenter.isBusy || presenter.isLoading;
   return <div className="ai-local-settings">
     <form className="ai-card" onSubmit={event => { event.preventDefault(); presenter.stageLocal(); }}>
       <div className="ai-form-grid">

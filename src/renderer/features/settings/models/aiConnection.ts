@@ -1,7 +1,7 @@
 import type { AiSnapshot } from '../../../../shared/contracts/aiSettings';
 
 export function isAiConnectionReady(snapshot: AiSnapshot | null | undefined): boolean {
-  if (!snapshot || snapshot.demoMode) return false;
+  if (!snapshot) return false;
 
   const active = snapshot.configurations.find((configuration) => configuration.id === snapshot.activeId);
   if (!active?.model) return false;

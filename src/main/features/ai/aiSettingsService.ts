@@ -6,7 +6,7 @@ import {
 import { AiSettingsError } from './aiSettingsError';
 import { normalizeLocal, sameCredentialDestination, validateConfigurationSet } from './aiEndpointPolicy';
 import {
-  configurationRequiresSecret, emptyAiSettings,
+  configurationRequiresSecret,
   type AiSettingsRepository, type CloudProtection, type StoredAiSettings,
 } from './aiSettingsStorage';
 import type { AiConnectionClient } from './aiProviderClient';
@@ -23,11 +23,9 @@ export class AiSettingsService {
     private readonly repository: AiSettingsRepository,
     private readonly protection: CloudProtection,
     private readonly client: AiConnectionClient,
-    private readonly demoMode = false,
   ) {}
 
   private async load(isCurrent: () => boolean = () => true): Promise<StoredAiSettings> {
-    if (this.demoMode) return this.state ??= emptyAiSettings();
     const loaded = await this.repository.load();
     if (!isCurrent()) throw new AiSettingsError('CANCELED', 'The settings request expired.');
     if (this.state && loaded.revision !== this.state.revision) {
@@ -50,8 +48,7 @@ export class AiSettingsService {
       activeId: state.activeId,
       credentials,
       testedAt: Object.fromEntries(this.testedAt),
-      protectionAvailable: !this.demoMode && await this.protection.available(),
-      demoMode: this.demoMode,
+      protectionAvailable: await this.protection.available(),
     };
   }
 
@@ -66,7 +63,6 @@ export class AiSettingsService {
   }
 
   private assertWritable(): void {
-    if (this.demoMode) throw new AiSettingsError('DENIED', 'AI configuration and network requests are disabled in Demo mode.');
     if (this.writing || this.reads > 0 || this.operation) throw new AiSettingsError('BUSY', 'Finish or cancel the current settings operation first.');
   }
 
@@ -245,9 +241,6 @@ export class AiSettingsService {
   }
 
   async activeModel(): Promise<{ configuration: AiConfiguration; credential: string; revision: string }> {
-    if (this.demoMode) {
-      throw new AiSettingsError('DENIED', 'AI features are disabled in Demo mode.');
-    }
     const state = await this.load();
     if (!state.activeId) {
       throw new AiSettingsError('VALIDATION', 'Select and activate an AI model in Settings before using AI features.');

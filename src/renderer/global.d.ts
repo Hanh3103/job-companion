@@ -15,7 +15,6 @@ import type { CvApi } from '../shared/contracts/cv';
 
 declare global {
   interface Window {
-    readonly isDemoMode: boolean;
     readonly journal: JournalApi;
     readonly aiSettings: AiSettingsApi;
     libraryPdfFiles: LibraryPdfFilesApi;

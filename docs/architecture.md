@@ -4,7 +4,7 @@
 
 Job Companion runs locally with Electron, React, TypeScript, Vite, esbuild, Zod, and Electron’s built-in `node:sqlite`. Electron owns privileged operations and opens `applications.sqlite` in the active profile. The renderer uses typed preload APIs and trusted, validated IPC handlers; it does not receive generic filesystem, shell, or database access. The [feature architecture](feature-architecture.md) describes current entry points and module boundaries.
 
-The active database schema is version 11. It combines application records and activity, Resume library data, Interview preparation, and Journal data; version eleven removes the retired legacy `base_cv` table after earlier import rules run. [Migration guidance](database-migrations.md) covers historical upgrade paths and recovery. [Demo mode](demo-mode.md) uses a separately marked profile and the same schema. The app does not implement a backup or restore feature.
+The active database schema is version 11. It combines application records and activity, Resume library data, Interview preparation, and Journal data; version eleven removes the retired legacy `base_cv` table after earlier import rules run. [Migration guidance](database-migrations.md) covers historical upgrade paths and recovery. The app does not implement a backup or restore feature.
 
 The Resume library stores original attachments separately from reviewed text. Local PDF import returns a reviewable draft from a bounded worker; only the saved reviewed text is available to explicit, consented AI tailoring and fit assessment. Opening a PDF is a separate operation that hands the original temporary copy to the OS viewer. See the [security boundary and limits](security.md#current-pdf-trust-boundaries).
 

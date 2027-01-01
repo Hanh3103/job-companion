@@ -218,7 +218,7 @@ export function useAiSettingsPresenter(client: AiSettingsApi = aiSettingsClient)
   }
 
   function requestProbe(configuration: AiConfiguration, discovery = false, localEditor = false): void {
-    if (busy.current || snapshot?.demoMode) return;
+    if (busy.current) return;
     const secret: SecretChange = localEditor && localToken
       ? { action: 'replace', value: localToken } : secretChanges[configuration.id] ?? { action: 'keep' };
     const parsed = settingsProbeRequest.safeParse({ operationId: crypto.randomUUID(), configuration, secret, consent: true });

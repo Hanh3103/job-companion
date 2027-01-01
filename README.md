@@ -15,7 +15,7 @@ Job Companion is an offline Windows desktop app for tracking applications, manag
 2. Use the committed `package-lock.json` to install with `npm ci --ignore-scripts`. Direct dependencies are pinned. Do not regenerate the lockfile for an ordinary checkout or enable every install script to get the app to launch.
 3. Run `npm run typecheck`, `npm test`, and `npm run build` for source checks. Run `npm run security:audit` for the high-severity dependency audit gate, which includes development dependencies.
 4. `npm start` builds and launches Electron. The locked install does not run dependency lifecycle scripts or guarantee that an Electron executable is available. Before launching, review and authorize only the installation steps your platform needs, including binary setup for the locked Electron version if needed. See [repository security setup](docs/repository-security.md#dependency-installation-scripts).
-5. Use `npm run dev` to watch source. Renderer rebuilds reload the Electron window without a localhost server; changes to the main, preload, or PDF worker bundles restart Electron. Shared changes follow the bundles that import them. Use `npm start -- --demo`, not the watcher, for [isolated fictional data](docs/demo-mode.md).
+5. Use `npm run dev` to watch source. Renderer rebuilds reload the Electron window without a localhost server; changes to the main, preload, or PDF worker bundles restart Electron. Shared changes follow the bundles that import them.
 
 There is no packaging command or installer. Packaging is paused under the [security policy](SECURITY.md).
 

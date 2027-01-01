@@ -50,7 +50,7 @@ The two pre-merge branches independently used version seven. One contains the Re
 
 An existing complete library is retained without rerunning its imports or changing master IDs, application links, file bytes, revisions, timestamps, or upload-version UUIDs. If the library is absent, the original library migration imports legacy text and files independently. An incomplete library schema fails without advancing the version. Interview tables and their index are created only if absent, preserving existing Interview records. Both features and user_version=8 commit together or roll back together. Reopening version eight does not repeat either migration.
 
-The demo database guard uses the same current-version constant as database startup. Demo reset clears both features inside the existing isolated-profile transaction. Older version-seven binaries cannot reopen version eight. Before first startup, close the app and make a consistent backup as described above; never lower user_version or delete tables to change branches.
+Older version-seven binaries cannot reopen version eight. Before first startup, close the app and make a consistent backup as described above; never lower user_version or delete tables to change branches.
 
 The added regression fixtures cover fresh databases, both version-seven histories, an already-combined version-seven database, reopen stability, rollback, incomplete schemas, and future-version rejection. No database, test, type check, build, or application was executed during this source-only repair.
 
@@ -66,7 +66,7 @@ Version ten adds `created_at` and `updated_at` columns to `journal_positions`, r
 
 Version eleven drops the retired `base_cv` table in its own transaction after all earlier migrations, including the version-eight import that copies nonblank legacy text or notes into `master_resumes` when the Resume library was absent. The migration does not change `cv_drafts`, Resume library masters or files, application rows, Interview data, Journal data, or audit history.
 
-If `base_cv` is already missing at an earlier schema version, the migration fails without resetting data and leaves the version unchanged. Any failure while dropping the table, including a foreign-key dependency, rolls the transaction back and leaves version ten and the legacy row intact. A new database runs through version eleven and has no `base_cv` table. Older binaries cannot reopen version eleven; close the app and make a consistent backup before upgrading, and restore a compatible backup to downgrade. Demo reset no longer references `base_cv` because the table is absent at the current schema version.
+If `base_cv` is already missing at an earlier schema version, the migration fails without resetting data and leaves the version unchanged. Any failure while dropping the table, including a foreign-key dependency, rolls the transaction back and leaves version ten and the legacy row intact. A new database runs through version eleven and has no `base_cv` table. Older binaries cannot reopen version eleven; close the app and make a consistent backup before upgrading, and restore a compatible backup to downgrade.
 
 Regression coverage includes fresh database schema shape, version-ten upgrade with preserved application, draft, and file rows, missing-table rejection, drop rollback, and version-seven upgrade importing legacy text before the table is dropped.
 

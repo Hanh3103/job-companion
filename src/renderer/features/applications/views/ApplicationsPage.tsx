@@ -2,7 +2,6 @@ import { WorkJournalPage } from '../../journal/views/WorkJournalPage';
 import { AiSettingsPage } from '../../settings/views/AiSettingsPage';
 import { Icon } from '../../../components/ui/Icon';
 import { ResumeStageDetails } from '../../cv/views/ResumeStageDetails';
-import { DemoBanner } from '../../../components/layout/DemoBanner';
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { InterviewStageDetails } from '../../interview/views/InterviewStageDetails';
 import { AppSidebar } from '../../../components/layout/AppSidebar';
@@ -103,7 +102,6 @@ export function ApplicationsPage(): JSX.Element {
         onQuestions={isQuestions ? () => undefined : () => navigate(presenter.openQuestions)}
       />}
       <div className="app-main">
-        <DemoBanner enabled={window.isDemoMode} />
         {!isSettings && !isJournal && !isQuestions && <header className={isStageDetails ? 'pipeline-page-header resume-context-header' : 'pipeline-page-header'}>
           <div>
             {!isPipeline && !isDashboard && !isBaseCv && !isQuestions && (

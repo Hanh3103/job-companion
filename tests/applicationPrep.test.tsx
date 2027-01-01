@@ -183,13 +183,11 @@ test('AI features show the disconnected banner only when no AI connection is rea
     credentials: { [cloud.id]: true },
     testedAt: {},
     protectionAvailable: true,
-    demoMode: false,
   };
   assert.equal(isAiConnectionReady(snapshot), true);
   assert.equal(isAiConnectionReady({ ...snapshot, activeId: null }), false);
   assert.equal(isAiConnectionReady({ ...snapshot, credentials: {} }), false);
   assert.equal(isAiConnectionReady({ ...snapshot, protectionAvailable: false }), false);
-  assert.equal(isAiConnectionReady({ ...snapshot, demoMode: true }), false);
   assert.equal(isAiConnectionReady(null), false);
 
   const local = {

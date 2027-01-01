@@ -1,3 +1,4 @@
+import './startupFailure.test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applicationInput, emptyApplication } from '../src/shared/contracts/application';
@@ -76,7 +77,6 @@ test('long fields are rejected without truncating', () => {
 import './pipelineMigration.test';
 import './mergedSchemaMigration.test';
 
-import './demoMode.test';
 
 import './resumeFiles.test';
 

@@ -66,7 +66,6 @@ export interface AiSnapshot {
   credentials: Record<string, boolean>;
   testedAt: Record<string, string>;
   protectionAvailable: boolean;
-  demoMode: boolean;
 }
 export type AiErrorCode = 'VALIDATION' | 'STORAGE' | 'DENIED' | 'CONFLICT' | 'BUSY'
   | 'PROTECTION' | 'CREDENTIAL' | 'TIMEOUT' | 'CANCELED' | 'RATE_LIMIT' | 'UNAVAILABLE' | 'RESPONSE';

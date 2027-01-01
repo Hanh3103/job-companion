@@ -13,7 +13,7 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
   const [tab, setTab] = useState<'ai' | 'general'>('ai');
   const heading = useRef<HTMLHeadingElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const disabled = presenter.isBusy || presenter.isLoading || Boolean(presenter.snapshot?.demoMode);
+  const disabled = presenter.isBusy || presenter.isLoading;
   const active = presenter.snapshot?.configurations.find(item => item.id === presenter.snapshot?.activeId);
   const activeStatus = !active?.model ? 'Not ready — choose a model'
     : active.kind === 'cloud' && !presenter.snapshot?.protectionAvailable ? 'Not ready — OS key protection unavailable'
@@ -59,8 +59,7 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
       <button type="button" className="secondary" onClick={presenter.dismissNotice}>Dismiss</button></div>}
     {presenter.isBusy && <div className="notice" role="status"><span>Settings operation in progress. No automatic retry is enabled.</span>
       <button type="button" className="secondary" onClick={() => { void presenter.cancelOperation(); }}>Cancel request</button></div>}
-    {presenter.snapshot?.demoMode && <p className="alert">AI setup, keys, and network requests are disabled in Demo mode.</p>}
-    {presenter.snapshot && !presenter.snapshot.protectionAvailable && !presenter.snapshot.demoMode && <p className="alert">
+    {presenter.snapshot && !presenter.snapshot.protectionAvailable && <p className="alert">
       OS-backed async key protection is unavailable. Cloud keys cannot be saved or opened; no plaintext fallback is used.
     </p>}
     <section id="settings-panel-ai" role="tabpanel" aria-labelledby="settings-tab-ai" hidden={tab !== 'ai'}>
