@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { settingsProbeRequest, settingsSaveRequest, type AiConfiguration, type LocalConfiguration } from '../src/shared/contracts/aiSettings';
+import { aiRequestTimeoutMilliseconds, settingsProbeRequest, settingsSaveRequest, type AiConfiguration, type LocalConfiguration } from '../src/shared/contracts/aiSettings';
 import { assertRequestUrl, localEndpoint } from '../src/main/features/ai/aiEndpointPolicy';
 import { AiSettingsService } from '../src/main/features/ai/aiSettingsService';
 import { AiSettingsError } from '../src/main/features/ai/aiSettingsError';
@@ -172,7 +172,7 @@ test('deadline settles a stalled load without dispatching a provider call', asyn
   const configuration = f.repository.state.configurations[0];
   f.repository.load = () => new Promise(() => undefined);
   const pending = f.service.probe({ operationId: randomUUID(), configuration, secret: { action: 'replace', value: 'fictional-draft-credential' }, consent: true }, false);
-  context.mock.timers.tick(15001);
+  context.mock.timers.tick(aiRequestTimeoutMilliseconds + 1);
   await assert.rejects(pending, hasCode('TIMEOUT'));
   assert.equal(f.calls.length, 0);
   context.mock.timers.reset();
@@ -186,6 +186,23 @@ test('Demo mode reads no normal settings and forbids network work', async () => 
   assert.equal(snapshot.demoMode, true);
   await assert.rejects(service.probe({ operationId: randomUUID(), configuration: snapshot.configurations[0], secret: { action: 'replace', value: 'fictional-demo-key' }, consent: true }, false), hasCode('DENIED'));
   assert.equal(f.calls.length, 0);
+});
+
+test('concurrent renderer reads of the active AI model do not reject each other as busy', async () => {
+  const f = fixture();
+  const originalLoad = f.repository.load.bind(f.repository);
+  let releaseLoads!: () => void;
+  const loadsStarted = new Promise<void>((resolve) => { releaseLoads = resolve; });
+  let pendingLoads = 0;
+  f.repository.load = async () => {
+    pendingLoads += 1;
+    if (pendingLoads >= 2) releaseLoads();
+    await loadsStarted;
+    return originalLoad();
+  };
+  const [first, second] = await Promise.all([f.service.read(), f.service.read()]);
+  assert.equal(first.revision, second.revision);
+  assert.equal(first.activeId, second.activeId);
 });
 
 test('file settings round-trip ciphertext references and refuse corrupt replacement', async () => {

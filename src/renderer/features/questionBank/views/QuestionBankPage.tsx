@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/contracts/questionBank';
 import { Icon } from '../../../components/ui/Icon';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
+import { AiDisconnectedBanner } from '../../settings/views/AiDisconnectedBanner';
 import { questionKey, type QuestionCategoryFilter } from '../models/questionBankModel';
 import { useQuestionBankPresenter } from '../presenters/useQuestionBankPresenter';
 import { QuestionBankModals } from './QuestionBankModals';
@@ -65,6 +66,8 @@ export function QuestionBankPage({
           + Add question
         </button>
       </header>
+
+      {presenter.aiConnected !== true && <AiDisconnectedBanner />}
 
       {presenter.notice && (
         <div className="notice" role="status">

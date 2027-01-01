@@ -36,12 +36,17 @@ export function languageModel(configuration: AiConfiguration, credential: string
 
 export const aiConnectionClient: AiConnectionClient = {
   async test(configuration, credential, signal) {
+    // Ollama's OpenAI-compatible endpoint maps reasoning_effort "none" to think=false.
+    const providerOptions = configuration.kind === 'local' && configuration.runtime === 'Ollama'
+      ? { openaiCompatible: { reasoningEffort: 'none' } }
+      : undefined;
     const result = await generateText({
       model: languageModel(configuration, credential),
       prompt: connectionTestPrompt,
       maxOutputTokens: 64,
       maxRetries: 0,
       abortSignal: signal,
+      providerOptions,
     });
     if (!result.text.trim() || result.text.length > 4096) {
       throw new AiSettingsError('RESPONSE', 'The model did not return a valid bounded text response.');

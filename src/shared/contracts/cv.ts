@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { type Result } from './application';
 
-/** Selected master resume text projected for draft editing and local fit assessment. */
+/** Selected master resume text projected for draft editing and AI fit assessment. */
 export type ResumeText = {
   content: string;
   notes: string;

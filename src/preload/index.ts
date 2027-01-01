@@ -8,6 +8,7 @@ import { createResumeProgressBridge } from './resumeProgressBridge';
 import { createResumeFilesBridge } from './resumeFilesBridge';
 import { createInterviewPrepBridge } from './interviewPrepBridge';
 import { createQuestionBankBridge } from './questionBankBridge';
+import { createResumeAiBridge } from './resumeAiBridge';
 import { demoRendererFlag } from '../shared/contracts/demoMode';
 import { contextBridge } from 'electron';
 import { createApplicationBridge } from './applicationBridge';
@@ -31,6 +32,7 @@ contextBridge.exposeInMainWorld('libraryPdfFiles', Object.freeze(createLibraryPd
 contextBridge.exposeInMainWorld('resumeDuplicates', Object.freeze(createResumeDuplicatesBridge()));
 contextBridge.exposeInMainWorld('interviewPrep', Object.freeze(createInterviewPrepBridge()));
 contextBridge.exposeInMainWorld('questionBank', Object.freeze(createQuestionBankBridge()));
+contextBridge.exposeInMainWorld('resumeAi', Object.freeze(createResumeAiBridge()));
 
 contextBridge.exposeInMainWorld('aiSettings', Object.freeze(createAiSettingsBridge()));
 

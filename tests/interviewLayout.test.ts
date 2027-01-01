@@ -17,6 +17,16 @@ test('Mock and notes workspaces use the requested desktop splits with narrow fal
   assert.match(final, /@media\(max-width:800px\)/);
   assert.match(resumeStyles, /\.resume-workflow-track[^}]*repeat\(4,minmax\(0,1fr\)\)/);
 });
+test('Mock Interview uses amber step pill, green saved badges, olive AI action, and distinct textarea surfaces', () => {
+  const final = interviewStyles.slice(interviewStyles.indexOf('/* Stacked interview progress'));
+  assert.match(final, /\.mock-step-pill[^}]*background:var\(--warning-container\)/);
+  assert.match(final, /\.mock-success-badge[^}]*background:var\(--success-container\)/);
+  assert.match(final, /\.mock-ai-action[^}]*background:var\(--secondary\)/);
+  assert.match(final, /\.mock-draft-textarea[^}]*background:var\(--surface-container-lowest\)/);
+  assert.match(final, /\.mock-tailored-textarea[^}]*background:var\(--surface-container-low\)/);
+  assert.match(final, /\.mock-save-position-button[^}]*background:var\(--primary\)/);
+  assert.match(final, /\.mock-mock-saved-badge[^}]*background:var\(--surface-container-high\)/);
+});
 test('Progress detail shell is full width and job details use seven/five columns', () => {
   assert.match(shellStyles, /\.app-shell:is\(\.is-interview-details,\.is-resume-details\)[^}]*grid-template-columns:minmax\(0,1fr\)/);
   assert.match(shellStyles, /max-width:1440px/);

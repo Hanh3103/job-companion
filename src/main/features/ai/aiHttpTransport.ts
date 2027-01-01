@@ -2,11 +2,12 @@ import { lookup } from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
-import type { AiConfiguration } from '../../../shared/contracts/aiSettings';
+import { aiRequestTimeoutMilliseconds, type AiConfiguration } from '../../../shared/contracts/aiSettings';
 import { AiSettingsError } from './aiSettingsError';
 import { assertRequestUrl } from './aiEndpointPolicy';
 
-const maximumResponseBytes = 65536;
+const maximumRequestBytes = 1_048_576;
+const maximumResponseBytes = 131_072;
 
 async function localAddress(): Promise<{ address: string; family: 4 | 6 }> {
   const addresses = await lookup('localhost', { all: true, verbatim: true });
@@ -24,8 +25,8 @@ export function protectedProviderFetch(configuration: AiConfiguration): typeof f
     const method = (init?.method ?? 'GET').toUpperCase();
     const url = assertRequestUrl(configuration, rawUrl, method);
     const body = init?.body;
-    if (body != null && (typeof body !== 'string' || Buffer.byteLength(body) > 16384)) {
-      throw new AiSettingsError('VALIDATION', 'The fixed test request exceeded its allowed size.');
+    if (body != null && (typeof body !== 'string' || Buffer.byteLength(body) > maximumRequestBytes)) {
+      throw new AiSettingsError('VALIDATION', 'The provider request exceeded its allowed size.');
     }
     const headers = new Headers(init?.headers);
     const requestHeaders: Record<string, string> = {};
@@ -77,7 +78,7 @@ export function protectedProviderFetch(configuration: AiConfiguration): typeof f
           }
         });
       });
-      request.setTimeout(15000, () => request.destroy(new Error('Request timeout')));
+      request.setTimeout(aiRequestTimeoutMilliseconds, () => request.destroy(new Error('Request timeout')));
       request.on('error', () => reject(new AiSettingsError(
         init?.signal?.aborted ? 'CANCELED' : 'UNAVAILABLE',
         init?.signal?.aborted ? 'The request was canceled.' : 'The endpoint is unavailable. Check the runtime, network, and model access.',

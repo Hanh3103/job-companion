@@ -1,5 +1,6 @@
 import { generateText } from 'ai';
 import type { DatabaseSync } from 'node:sqlite';
+import { aiRequestTimeoutMilliseconds } from '../../../shared/contracts/aiSettings';
 import {
   tailorAnswerModelOutput,
   tailorAnswerRequest,
@@ -7,16 +8,10 @@ import {
   type TailorAnswerResponse,
 } from '../../../shared/contracts/questionBank';
 import { AiSettingsError } from '../ai/aiSettingsError';
+import { extractJsonObject, mapGenerationError, providerOptionsFor } from '../ai/aiGeneration';
 import { languageModel } from '../ai/aiProviderClient';
 import type { AiSettingsService } from '../ai/aiSettingsService';
 import { getApplicationContextForTailor, getQuestionPromptForTailor } from './questionBankStorage';
-
-function extractJsonObject(raw: string): unknown {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  const candidate = fenced ? fenced[1] : trimmed;
-  return JSON.parse(candidate);
-}
 
 function buildTailorPrompt(
   request: TailorAnswerRequest,
@@ -48,27 +43,6 @@ function buildTailorPrompt(
   return lines.join('\n');
 }
 
-function mapTailorError(error: unknown, timedOut: boolean, aborted: boolean): AiSettingsError {
-  if (timedOut) {
-    return new AiSettingsError('TIMEOUT', 'Tailoring timed out after 45 seconds. No retry was sent.');
-  }
-  if (aborted) {
-    return new AiSettingsError('CANCELED', 'Tailoring was canceled.');
-  }
-  if (error instanceof AiSettingsError) return error;
-  if (error instanceof SyntaxError) {
-    return new AiSettingsError('RESPONSE', 'The AI response could not be parsed as JSON.');
-  }
-  const status = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
-  if (status === 401 || status === 403) {
-    return new AiSettingsError('CREDENTIAL', 'The model credential was rejected. Check Settings.');
-  }
-  if (status === 429) {
-    return new AiSettingsError('RATE_LIMIT', 'Provider rate limit reached. No retry was sent.');
-  }
-  return new AiSettingsError('UNAVAILABLE', 'Tailoring failed. Your draft and master answer were not modified.');
-}
-
 export class QuestionTailorService {
   private currentController: AbortController | null = null;
 
@@ -91,7 +65,7 @@ export class QuestionTailorService {
     const timeout = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, 45000);
+    }, aiRequestTimeoutMilliseconds);
 
     try {
       const { configuration, credential, revision } = await this.aiSettings.activeModel();
@@ -110,6 +84,7 @@ export class QuestionTailorService {
         maxOutputTokens: 2048,
         maxRetries: 0,
         abortSignal: controller.signal,
+        providerOptions: providerOptionsFor(configuration),
       });
 
       const parsed = tailorAnswerModelOutput.safeParse(extractJsonObject(result.text));
@@ -131,7 +106,12 @@ export class QuestionTailorService {
         model: configuration.model,
       };
     } catch (error) {
-      throw mapTailorError(error, timedOut, controller.signal.aborted);
+      throw mapGenerationError(error, {
+        timedOut,
+        aborted: controller.signal.aborted,
+        action: 'Tailoring',
+        failureMessage: 'Tailoring failed. Your draft and master answer were not modified.',
+      });
     } finally {
       clearTimeout(timeout);
       if (this.currentController === controller) {

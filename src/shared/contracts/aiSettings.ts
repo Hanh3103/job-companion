@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const cloudProviders = ['google', 'openai', 'anthropic', 'opencode'] as const;
 export type CloudProvider = (typeof cloudProviders)[number];
 export const connectionTestPrompt = 'Reply with OK. This is a nonpersonal connection test.';
+export const aiRequestTimeoutMilliseconds = 60_000;
 export const cloudApiBaseUrls: Record<CloudProvider, string> = {
   google: 'https://generativelanguage.googleapis.com/v1beta',
   openai: 'https://api.openai.com/v1',

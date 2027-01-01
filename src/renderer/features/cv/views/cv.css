@@ -169,23 +169,9 @@
   gap: var(--gutter-md);
 }
 
-.cv-fit-terms {
+.cv-fit-unavailable {
   display: grid;
   gap: var(--gutter-md);
-}
-
-.cv-fit-label {
-  display: block;
-  margin-bottom: var(--gutter-xs);
-  font-size: var(--label-md);
-  font-weight: 600;
-  color: var(--on-surface-variant);
-}
-
-.cv-fit-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 @media (max-width: 760px) {

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react';
-import { cloudApiBaseUrls, configurationLabel, connectionTestPrompt } from '../../../../shared/contracts/aiSettings';
+import { aiRequestTimeoutMilliseconds, cloudApiBaseUrls, configurationLabel, connectionTestPrompt } from '../../../../shared/contracts/aiSettings';
 import { Modal } from '../../../components/ui/Modal';
 import { Icon } from '../../../components/ui/Icon';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
@@ -104,7 +104,7 @@ export function AiSettingsPage({ onGuardChange }: { onGuardChange: (guard: Activ
         <p>Destination: {confirmation.request.configuration.kind === 'local' ? confirmation.request.configuration.baseUrl : cloudApiBaseUrls[confirmation.request.configuration.provider]}</p>
         <p>Model: {confirmation.request.configuration.model || 'Model discovery only'}</p>
         {confirmation.discovery ? <p>Fetches bounded model metadata only. It does not test inference or send saved personal content.</p>
-          : <><p>The exact nonpersonal prompt is:</p><pre className="ai-test-prompt">{connectionTestPrompt}</pre><p>Maximum output: 64 tokens. Timeout: 15 seconds. No automatic retry.</p></>}
+          : <><p>The exact nonpersonal prompt is:</p><pre className="ai-test-prompt">{connectionTestPrompt}</pre><p>Maximum output: 64 tokens. Timeout: {aiRequestTimeoutMilliseconds / 1000} seconds. No automatic retry.</p></>}
         <p>Cloud calls may incur charges and be retained by the provider. Local runtimes may log or forward requests. No resumes, applications, answers, filenames, or attachments are sent.</p>
         {confirmation.request.configuration.kind === 'cloud' && confirmation.request.configuration.provider === 'opencode' && <p>OpenCode-hosted inference may process this request through its upstream provider. Its own key, retention, and billing apply.</p>}
         <p>This does not save draft credentials or change the active model.</p>

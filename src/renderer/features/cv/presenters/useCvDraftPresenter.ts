@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { configurationLabel } from '../../../../shared/contracts/aiSettings';
 import type { Application } from '../../../../shared/contracts/application';
+import type {
+  FitAssessmentRequest,
+  FitAssessmentResponse,
+  ResumeAiApi,
+} from '../../../../shared/contracts/resumeAi';
 import type { MasterResume, MasterSummary, ResumeLibraryApi } from '../../../../shared/contracts/resumeLibrary';
 import { resumeLibraryClient } from '../resumeLibraryClient';
 import {
@@ -11,8 +17,33 @@ import {
   type CvDraftInput,
 } from '../../../../shared/contracts/cv';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
-import { assessCvFit, type CvFitAssessment } from '../models/cvFitAssessment';
+import { isAiConnectionReady } from '../../settings/models/aiConnection';
+import { aiSettingsClient } from '../../settings/aiSettingsClient';
 import { cvClient } from '../cvClient';
+import { resumeAiClient } from '../resumeAiClient';
+
+export interface FitConsentOptions {
+  includePosition: boolean;
+  includeRequirements: boolean;
+  includeJobDescription: boolean;
+}
+
+export interface FitConsentPreview {
+  applicationId: string;
+  masterId: string;
+  masterTitle: string;
+  resumeText: string;
+  position: string;
+  positionRequirement: string;
+  jobDescription: string;
+  providerLabel: string;
+  model: string;
+}
+
+type FitConsentRequest = Omit<
+  FitAssessmentRequest,
+  'includePosition' | 'includeRequirements' | 'includeJobDescription' | 'consentConfirmed'
+>;
 
 export interface CvDraftPresenter {
   selectedMaster: MasterResume | null;
@@ -26,7 +57,13 @@ export interface CvDraftPresenter {
   selectMaster: (id: string | null) => Promise<void>;
   draft: CvDraft | null;
   baseCv: ResumeText | null;
-  fitAssessment: CvFitAssessment | null;
+  fitAssessment: FitAssessmentResponse | null;
+  fitError: string;
+  isAssessingFit: boolean;
+  isFitConsentOpen: boolean;
+  fitConsentOptions: FitConsentOptions;
+  fitConsentPreview: FitConsentPreview | null;
+  aiConnected: boolean | null;
   isEditing: boolean;
   formValues: CvDraftInput;
   isLoading: boolean;
@@ -38,7 +75,11 @@ export interface CvDraftPresenter {
   deleteError: string;
   notice: string;
   load: () => Promise<void>;
-  runFitAssessment: () => void;
+  openFitConsent: () => Promise<void>;
+  closeFitConsent: () => void;
+  setFitConsentOption: (field: keyof FitConsentOptions, checked: boolean) => void;
+  executeFitAssessment: () => Promise<void>;
+  cancelFitAssessment: () => void;
   clearFitAssessment: () => void;
   startCreating: () => void;
   startEditing: () => void;
@@ -46,17 +87,25 @@ export interface CvDraftPresenter {
   copyFromBaseCv: () => void;
   changeField: <K extends keyof CvDraftInput>(field: K, value: CvDraftInput[K]) => void;
   save: () => Promise<void>;
+  saveContent: (content: string) => Promise<boolean>;
   requestDelete: () => void;
   confirmDelete: () => Promise<void>;
   cancelDelete: () => void;
   dismissNotice: () => void;
 }
 
+const defaultFitConsentOptions: FitConsentOptions = {
+  includePosition: true,
+  includeRequirements: true,
+  includeJobDescription: true,
+};
+
 export function useCvDraftPresenter(
   application: Application,
   onGuardChange?: (guard: ActivityGuard) => void,
   client: CvApi = cvClient,
   library: ResumeLibraryApi = resumeLibraryClient,
+  resumeAi: ResumeAiApi = resumeAiClient,
 ): CvDraftPresenter {
   const [selectedMaster, setSelectedMaster] = useState<MasterResume | null>(null);
   const [masterOptions, setMasterOptions] = useState<MasterSummary[]>([]);
@@ -67,7 +116,14 @@ export function useCvDraftPresenter(
   const [masterOptionsError, setMasterOptionsError] = useState('');
   const [draft, setDraft] = useState<CvDraft | null>(null);
   const [baseCv, setBaseCv] = useState<ResumeText | null>(null);
-  const [fitAssessment, setFitAssessment] = useState<CvFitAssessment | null>(null);
+  const [fitAssessment, setFitAssessment] = useState<FitAssessmentResponse | null>(null);
+  const [fitError, setFitError] = useState('');
+  const [isAssessingFit, setIsAssessingFit] = useState(false);
+  const [isFitConsentOpen, setIsFitConsentOpen] = useState(false);
+  const [fitConsentOptions, setFitConsentOptions] = useState<FitConsentOptions>(defaultFitConsentOptions);
+  const [fitConsentRequest, setFitConsentRequest] = useState<FitConsentRequest | null>(null);
+  const [fitConsentPreview, setFitConsentPreview] = useState<FitConsentPreview | null>(null);
+  const [aiConnected, setAiConnected] = useState<boolean | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [formValues, setFormValues] = useState<CvDraftInput>(() => emptyCvDraft({
     targetRole: application.position,
@@ -85,7 +141,20 @@ export function useCvDraftPresenter(
   const isBusyRef = useRef(false);
   const draftRead = useRef(0);
   const masterRead = useRef(0);
-  const isBusy = isSaving || isDeleting || isSelectingMaster || isLoading || isLoadingMaster;
+  const fitRequestToken = useRef(0);
+  const isAssessingFitRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const fitContextKey = [
+    application.id,
+    application.position,
+    application.positionRequirement,
+    application.jobDescription,
+    selectedMaster?.id ?? '',
+    selectedMaster?.revision ?? '',
+    baseCv?.content ?? '',
+  ].join('\u0000');
+  const fitContextRef = useRef(fitContextKey);
+  const isBusy = isSaving || isDeleting || isSelectingMaster || isLoading || isLoadingMaster || isAssessingFit;
   const isDirty = isMasterUnconfirmed || (isEditing && JSON.stringify(formValues) !== JSON.stringify(savedSnapshot));
 
   useEffect(() => {
@@ -95,6 +164,43 @@ export function useCvDraftPresenter(
   useEffect(() => () => {
     onGuardChange?.({ isBusy: false, isDirty: false });
   }, [onGuardChange]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      fitRequestToken.current += 1;
+      if (isAssessingFitRef.current) void resumeAi.cancel().catch(() => undefined);
+    };
+  }, [resumeAi]);
+
+  useEffect(() => {
+    let active = true;
+    void aiSettingsClient.read()
+      .then((result) => {
+        if (active) setAiConnected(result.ok ? isAiConnectionReady(result.data) : false);
+      })
+      .catch(() => {
+        if (active) setAiConnected(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (fitContextRef.current === fitContextKey) return;
+    fitContextRef.current = fitContextKey;
+    fitRequestToken.current += 1;
+    if (isAssessingFitRef.current) {
+      isAssessingFitRef.current = false;
+      setIsAssessingFit(false);
+      void resumeAi.cancel().catch(() => undefined);
+    }
+    setFitAssessment(null);
+    setFitError('');
+    setIsFitConsentOpen(false);
+    setFitConsentRequest(null);
+    setFitConsentPreview(null);
+  }, [fitContextKey, resumeAi]);
 
   const load = useCallback(async (): Promise<void> => {
     const generation = ++draftRead.current;
@@ -153,7 +259,8 @@ export function useCvDraftPresenter(
   useEffect(() => { void reloadMasterSelection(); return () => { masterRead.current += 1; }; }, [reloadMasterSelection]);
 
   async function selectMaster(id: string | null): Promise<void> {
-    if (isBusyRef.current || isLoading || isLoadingMaster || isEditing || isMasterUnconfirmed || selectionError) return;
+    if (isBusyRef.current || isLoading || isLoadingMaster || isEditing || isMasterUnconfirmed
+      || selectionError || isAssessingFit) return;
     isBusyRef.current = true;
     setIsSelectingMaster(true);
     setSelectionError('');
@@ -174,13 +281,159 @@ export function useCvDraftPresenter(
     }
   }
 
-  function runFitAssessment(): void {
-    if (isMasterUnconfirmed || isSelectingMaster || isLoadingMaster || selectionError || !baseCv || !baseCv.content.trim()) return;
-    setFitAssessment(assessCvFit(baseCv, application));
+  function closeFitConsent(): void {
+    if (isAssessingFit) return;
+    fitRequestToken.current += 1;
+    setIsFitConsentOpen(false);
+    setFitConsentRequest(null);
+    setFitConsentPreview(null);
+  }
+
+  async function openFitConsent(): Promise<void> {
+    if (isMasterUnconfirmed || isSelectingMaster || isLoadingMaster || selectionError || isAssessingFit) {
+      return;
+    }
+    if (!selectedMaster || !baseCv?.content.trim()) {
+      setFitError('Select a master resume with reviewed text before running fit assessment.');
+      return;
+    }
+    const hasRequirements = application.positionRequirement.trim().length > 0;
+    const hasDescription = application.jobDescription.trim().length > 0;
+    if (!hasRequirements && !hasDescription) {
+      setFitError('Add saved position requirements or a job description before running fit assessment.');
+      return;
+    }
+    const token = ++fitRequestToken.current;
+    setFitError('');
+    try {
+      const settings = await aiSettingsClient.read();
+      if (!isMountedRef.current || token !== fitRequestToken.current) return;
+      if (!settings.ok) {
+        setFitError(settings.message);
+        return;
+      }
+      if (!isAiConnectionReady(settings.data)) {
+        setFitError('Choose a ready, active AI provider and model in Settings.');
+        return;
+      }
+      const configuration = settings.data.configurations.find(
+        (item) => item.id === settings.data.activeId,
+      );
+      if (!configuration?.model) {
+        setFitError('Choose a ready, active AI provider and model in Settings.');
+        return;
+      }
+      const request: FitConsentRequest = {
+        applicationId: application.id,
+        masterId: selectedMaster.id,
+        masterRevision: selectedMaster.revision,
+        resumeText: baseCv.content,
+        previewContext: {
+          configuration,
+          settingsRevision: settings.data.revision,
+          masterId: selectedMaster.id,
+          masterRevision: selectedMaster.revision,
+          resumeText: baseCv.content,
+          position: application.position,
+          positionRequirement: application.positionRequirement,
+          jobDescription: application.jobDescription,
+        },
+      };
+      setFitConsentRequest(request);
+      setFitConsentPreview({
+        applicationId: application.id,
+        masterId: selectedMaster.id,
+        masterTitle: selectedMaster.title,
+        resumeText: baseCv.content,
+        position: application.position,
+        positionRequirement: application.positionRequirement,
+        jobDescription: application.jobDescription,
+        providerLabel: configurationLabel(configuration),
+        model: configuration.model,
+      });
+      setFitConsentOptions({
+        includePosition: defaultFitConsentOptions.includePosition && application.position.trim().length > 0,
+        includeRequirements: defaultFitConsentOptions.includeRequirements && hasRequirements,
+        includeJobDescription: defaultFitConsentOptions.includeJobDescription && hasDescription,
+      });
+      setIsFitConsentOpen(true);
+    } catch {
+      if (isMountedRef.current && token === fitRequestToken.current) {
+        setFitError('Could not read the active AI configuration. Nothing was sent.');
+      }
+    }
+  }
+
+  async function executeFitAssessment(): Promise<void> {
+    if (isAssessingFit || !fitConsentRequest) return;
+    const request = fitConsentRequest;
+    const preview = request.previewContext;
+    const contextMatches = selectedMaster?.id === request.masterId
+      && selectedMaster?.revision === request.masterRevision
+      && baseCv?.content === request.resumeText
+      && application.id === request.applicationId
+      && preview.resumeText === request.resumeText
+      && preview.position === application.position
+      && preview.positionRequirement === application.positionRequirement
+      && preview.jobDescription === application.jobDescription;
+    if (!contextMatches) {
+      closeFitConsent();
+      setFitError('The request changed. Open a new AI preview.');
+      return;
+    }
+    const includePosition = fitConsentOptions.includePosition
+      && preview.position.trim().length > 0;
+    const includeRequirements = fitConsentOptions.includeRequirements
+      && preview.positionRequirement.trim().length > 0;
+    const includeJobDescription = fitConsentOptions.includeJobDescription
+      && preview.jobDescription.trim().length > 0;
+    if (!includeRequirements && !includeJobDescription) {
+      setFitError('Include non-empty saved position requirements or job description for fit assessment.');
+      return;
+    }
+    closeFitConsent();
+    const token = ++fitRequestToken.current;
+    isAssessingFitRef.current = true;
+    setIsAssessingFit(true);
+    setFitError('');
+    try {
+      const result = await resumeAi.assessFit({
+        ...request,
+        includePosition,
+        includeRequirements,
+        includeJobDescription,
+        consentConfirmed: true,
+      });
+      if (!isMountedRef.current || token !== fitRequestToken.current) return;
+      if (!result.ok) {
+        setFitError(result.message);
+        return;
+      }
+      setFitAssessment(result.data);
+    } catch {
+      if (isMountedRef.current && token === fitRequestToken.current) {
+        setFitError('AI fit assessment failed. Your saved resume and job data were not modified.');
+      }
+    } finally {
+      if (isMountedRef.current && token === fitRequestToken.current) {
+        isAssessingFitRef.current = false;
+        setIsAssessingFit(false);
+      }
+    }
+  }
+
+  function cancelFitAssessment(): void {
+    if (!isAssessingFit) return;
+    fitRequestToken.current += 1;
+    isAssessingFitRef.current = false;
+    setIsAssessingFit(false);
+    setFitError('Fit assessment was canceled. The request may already have reached the provider.');
+    void resumeAi.cancel().catch(() => undefined);
   }
 
   function clearFitAssessment(): void {
     setFitAssessment(null);
+    setFitError('');
   }
 
   function startCreating(): void {
@@ -267,6 +520,53 @@ export function useCvDraftPresenter(
     }
   }
 
+  async function saveContent(content: string): Promise<boolean> {
+    if (isBusyRef.current) return false;
+    const existing = draft;
+    const fallbackTitle = (application.position.trim() || 'Tailored resume').slice(0, 200 - ' — Tailored resume'.length) + ' — Tailored resume';
+    const parsed = cvDraftInput.safeParse({
+      title: existing?.title ?? fallbackTitle,
+      targetRole: existing?.targetRole ?? application.position,
+      language: existing?.language ?? application.requiredLanguages[0] ?? 'English',
+      content,
+      notes: existing?.notes ?? '',
+    });
+    if (!parsed.success) {
+      setSaveError(parsed.error.issues[0]?.message ?? 'Review the tailored resume text.');
+      return false;
+    }
+    isBusyRef.current = true;
+    setIsSaving(true);
+    setSaveError('');
+    setNotice('');
+    try {
+      const result = await client.saveDraft(application.id, parsed.data);
+      if (!result.ok) {
+        setSaveError(result.message);
+        return false;
+      }
+      const next: CvDraftInput = {
+        title: result.data.title,
+        targetRole: result.data.targetRole,
+        language: result.data.language,
+        content: result.data.content,
+        notes: result.data.notes,
+      };
+      setDraft(result.data);
+      setFormValues(next);
+      setSavedSnapshot(next);
+      setIsEditing(false);
+      setNotice('Tailored draft saved for this application.');
+      return true;
+    } catch {
+      setSaveError('Save failed. Your tailored text remains in the editor.');
+      return false;
+    } finally {
+      isBusyRef.current = false;
+      setIsSaving(false);
+    }
+  }
+
   async function confirmDelete(): Promise<void> {
     if (isBusyRef.current) return;
     isBusyRef.current = true;
@@ -303,6 +603,12 @@ export function useCvDraftPresenter(
     draft,
     baseCv,
     fitAssessment,
+    fitError,
+    isAssessingFit,
+    isFitConsentOpen,
+    fitConsentOptions,
+    fitConsentPreview,
+    aiConnected,
     isEditing,
     formValues,
     isLoading,
@@ -314,7 +620,14 @@ export function useCvDraftPresenter(
     deleteError,
     notice,
     load,
-    runFitAssessment,
+    openFitConsent,
+    closeFitConsent,
+    setFitConsentOption: (field, checked) => {
+      setFitConsentOptions((previous) => ({ ...previous, [field]: checked }));
+      setFitError('');
+    },
+    executeFitAssessment,
+    cancelFitAssessment,
     clearFitAssessment,
     startCreating,
     startEditing,
@@ -325,6 +638,7 @@ export function useCvDraftPresenter(
       setSaveError('');
     },
     save,
+    saveContent,
     requestDelete: () => {
       setDeleteError('');
       setIsDeleteDialogOpen(true);

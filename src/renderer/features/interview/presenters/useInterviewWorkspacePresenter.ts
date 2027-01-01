@@ -29,7 +29,7 @@ import {
   findQuestionOption,
   isSameAnswer,
   isSameNotes,
-  nextQuestionKey,
+  resolveNextQuestionTarget,
   sortPersonalQuestions,
   type InterviewQuestionOption,
 } from '../models/interviewWorkspace';
@@ -603,11 +603,23 @@ export function useInterviewWorkspacePresenter(
 
   function nextQuestion(): void {
     if (isSavingAny) return;
-    const nextKey = nextQuestionKey(questionOptions, selectedQuestionKey);
-    if (!nextKey || nextKey === selectedQuestionKey) return;
-    guardAnswerSwitch(() => {
-      setSelectedKeysByRound((previous) => ({ ...previous, [activeRound]: nextKey }));
-    });
+    const target = resolveNextQuestionTarget(
+      activeRound,
+      questionOptions,
+      selectedQuestionKey,
+      (round) => buildQuestionOptions(round, personalQuestions),
+      (round) => selectedKeysByRound[round],
+    );
+    if (!target) return;
+    const advance = (): void => {
+      setSelectedKeysByRound((previous) => ({ ...previous, [target.round]: target.key }));
+      if (target.changesRound) setActiveRound(target.round);
+    };
+    if (target.changesRound) {
+      guardRoundAction(advance);
+    } else {
+      guardAnswerSwitch(advance);
+    }
   }
 
   function keepEditingAnswer(): void {

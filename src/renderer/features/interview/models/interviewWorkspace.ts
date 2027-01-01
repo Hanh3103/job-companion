@@ -8,6 +8,7 @@ import {
   type PersonalQuestion,
   type QuestionSource,
 } from '../../../../shared/contracts/interviewPrep';
+import type { TailoringFramework } from '../../../../shared/contracts/questionBank';
 
 export type InterviewStatusTone = 'positive' | 'negative' | 'caution' | 'info' | 'neutral';
 
@@ -48,6 +49,23 @@ export function deriveAutoInterviewStatus(
   if (scheduled.some((interview) => startsAt(interview) < now)) return 'Scheduled time passed';
   if (linked.some((interview) => interview.status === 'canceled')) return 'Canceled';
   return 'Not scheduled';
+}
+
+/** Auto in Mock Interview maps to a round-specific framework before A.I. tailoring. */
+export function resolveMockFramework(
+  framework: TailoringFramework,
+  round: InterviewRound,
+): TailoringFramework {
+  if (framework !== 'Auto') return framework;
+  if (round === 'HR') return 'PREP';
+  if (round === 'Behavioral') return 'STAR-L';
+  return 'CAR';
+}
+
+/** Prefer the draft/talking points, but fall back to the saved master answer when empty. */
+export function resolveMockTailorSource(draftText: string, masterAnswer: string): string {
+  if (draftText.trim()) return draftText;
+  return masterAnswer.trim() ? masterAnswer : '';
 }
 
 export function sortPersonalQuestions(questions: readonly PersonalQuestion[]): PersonalQuestion[] {
@@ -96,6 +114,46 @@ export function nextQuestionKey(
   if (questions.length === 0) return null;
   const index = questions.findIndex((question) => question.key === currentKey);
   return questions[(index + 1) % questions.length]?.key ?? null;
+}
+
+export interface NextQuestionTarget {
+  round: InterviewRound;
+  key: string;
+  changesRound: boolean;
+}
+
+/**
+ * Advances within the active round, then rolls into the next round that has
+ * questions so the Interview Rounds list stays synchronized with Mock Interview.
+ */
+export function resolveNextQuestionTarget(
+  activeRound: InterviewRound,
+  activeOptions: readonly InterviewQuestionOption[],
+  selectedKey: string | undefined,
+  optionsForRound: (round: InterviewRound) => readonly InterviewQuestionOption[],
+  preferredKeyForRound: (round: InterviewRound) => string | undefined,
+): NextQuestionTarget | null {
+  const currentIndex = activeOptions.findIndex((question) => question.key === selectedKey);
+  if (currentIndex >= 0 && currentIndex < activeOptions.length - 1) {
+    const next = activeOptions[currentIndex + 1];
+    if (next) return { round: activeRound, key: next.key, changesRound: false };
+  }
+
+  const currentRoundIndex = interviewRounds.indexOf(activeRound);
+  for (let offset = 1; offset <= interviewRounds.length; offset += 1) {
+    const round = interviewRounds[(currentRoundIndex + offset) % interviewRounds.length];
+    if (!round) continue;
+    const options = optionsForRound(round);
+    const first = options[0];
+    if (!first) continue;
+    const preferred = preferredKeyForRound(round);
+    const key = preferred && options.some((option) => option.key === preferred)
+      ? preferred
+      : first.key;
+    if (round === activeRound && key === selectedKey) return null;
+    return { round, key, changesRound: round !== activeRound };
+  }
+  return null;
 }
 
 export function isSameAnswer(

@@ -6,9 +6,9 @@ Job Companion runs locally with Electron, React, TypeScript, Vite, esbuild, Zod,
 
 The active database schema is version 11. It combines application records and activity, Resume library data, Interview preparation, and Journal data; version eleven removes the retired legacy `base_cv` table after earlier import rules run. [Migration guidance](database-migrations.md) covers historical upgrade paths and recovery. [Demo mode](demo-mode.md) uses a separately marked profile and the same schema. The app does not implement a backup or restore feature.
 
-The Resume library stores original attachments separately from reviewed text. Local PDF import returns a reviewable draft from a bounded worker; only the saved reviewed text is used for local keyword matching. Opening a PDF is a separate operation that hands the original temporary copy to the OS viewer. See the [security boundary and limits](security.md#current-pdf-trust-boundaries).
+The Resume library stores original attachments separately from reviewed text. Local PDF import returns a reviewable draft from a bounded worker; only the saved reviewed text is available to explicit, consented AI tailoring and fit assessment. Opening a PDF is a separate operation that hands the original temporary copy to the OS viewer. See the [security boundary and limits](security.md#current-pdf-trust-boundaries).
 
-No AI SDK, provider, API-key storage, hosted backend, synchronization, or external job-link opener is part of the current application. [Packaging is paused](../SECURITY.md), with no packaging command or Forge dependency in the manifest.
+AI provider configuration, model calls, and credentials stay in the main process; there is no hosted backend, synchronization, or external job-link opener. [Packaging is paused](../SECURITY.md), with no packaging command or Forge dependency in the manifest.
 
 ## Historical architecture proposal
 

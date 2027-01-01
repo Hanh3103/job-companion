@@ -56,8 +56,7 @@ export function InterviewStageDetails({
   const mockTabRef = useRef<HTMLButtonElement>(null);
   const notesTabRef = useRef<HTMLButtonElement>(null);
   const statusFocus = useRef<HTMLSelectElement | null>(null);
-  const selectorRef = useRef<HTMLSelectElement>(null);
-  const addQuestionRef = useRef<HTMLButtonElement>(null);
+  const nextQuestionRef = useRef<HTMLButtonElement>(null);
   const lastQuestionFocusSignal = useRef(workspace.questionFocusSignal);
 
   useLayoutEffect(() => {
@@ -84,10 +83,8 @@ export function InterviewStageDetails({
   useEffect(() => {
     if (workspace.questionFocusSignal === lastQuestionFocusSignal.current) return;
     lastQuestionFocusSignal.current = workspace.questionFocusSignal;
-    const selector = selectorRef.current;
-    const addButton = addQuestionRef.current;
-    if (selector && !selector.disabled) selector.focus();
-    else if (addButton && !addButton.disabled) addButton.focus();
+    const nextButton = nextQuestionRef.current;
+    if (nextButton && !nextButton.disabled) nextButton.focus();
   }, [workspace.questionFocusSignal]);
 
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>): void {
@@ -178,13 +175,11 @@ export function InterviewStageDetails({
             workspace={workspace}
             application={application}
             mock={mock}
-            onSelectQuestion={key => protectMock(() => workspace.selectQuestion(key))}
             onNextQuestion={() => protectMock(workspace.nextQuestion)}
             onUseMaster={() => protectMock(mock.useMaster, false)}
-              onLoadVariant={() => protectMock(mock.loadVariant, false)}
+            onLoadVariant={() => protectMock(mock.loadVariant, false)}
             isDisabled={isDisabled}
-            selectorRef={selectorRef}
-            addQuestionRef={addQuestionRef}
+            nextQuestionRef={nextQuestionRef}
           />
         </div>
 

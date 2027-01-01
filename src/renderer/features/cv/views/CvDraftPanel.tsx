@@ -3,6 +3,9 @@ import { MasterResumeSelector } from './MasterResumeSelector';
 import { languageOptions, type Application } from '../../../../shared/contracts/application';
 import { Modal } from '../../../components/ui/Modal';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
+import { AiDisconnectedBanner } from '../../settings/views/AiDisconnectedBanner';
+import { FitAssessmentConsentDialog } from './FitAssessmentConsentDialog';
+import { FitAssessmentResults } from './FitAssessmentResults';
 import { type CvDraftPresenter, useCvDraftPresenter } from '../presenters/useCvDraftPresenter';
 import './cv.css';
 
@@ -21,7 +24,8 @@ export function CvDraftPanel(props: CvDraftPanelProps): JSX.Element {
 
 export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presenter, showMasterSelector = true }:
   CvDraftPanelProps & { presenter: CvDraftPresenter }): JSX.Element {
-  const busy = isDisabled || presenter.isSaving || presenter.isDeleting || presenter.isSelectingMaster || presenter.isLoading;
+  const busy = isDisabled || presenter.isSaving || presenter.isDeleting || presenter.isSelectingMaster || presenter.isLoading || presenter.isAssessingFit;
+  const aiConnected = presenter.aiConnected === true;
   const hasMasterCv = Boolean(!presenter.isMasterUnconfirmed && !presenter.isLoadingMaster && !presenter.selectionError && presenter.baseCv && presenter.baseCv.content.trim().length > 0);
 
   return (
@@ -86,10 +90,15 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
             <div className="cv-workflow-prompt">
               <div>
                 <strong>Resume ready · What would you like to do?</strong>
-                <p>Run a local keyword fit assessment or tailor a CV draft from your resume.</p>
+                <p>Run an AI fit assessment against the saved job text or tailor a CV draft from your resume.</p>
               </div>
               <div className="cv-draft-actions">
-                <button type="button" className="secondary" disabled={busy} onClick={presenter.runFitAssessment}>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || !aiConnected}
+                  onClick={() => { void presenter.openFitConsent(); }}
+                >
                   Fit assessment
                 </button>
                 <button
@@ -103,46 +112,43 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
             </div>
           )}
 
-          {presenter.fitAssessment && (
-            <div className="cv-fit-card" role="region" aria-label="Local fit assessment">
+          {!aiConnected && (
+            <div className="cv-fit-unavailable">
+              <AiDisconnectedBanner />
+              <p>Fit assessment is unavailable while the AI connection is disconnected.</p>
+            </div>
+          )}
+
+          {aiConnected && presenter.isAssessingFit && (
+            <div className="cv-fit-card" role="status">
               <div className="cv-fit-header">
-                <div>
-                  <strong>{presenter.fitAssessment.scorePercent}% local keyword match</strong>
-                  <p className="cv-muted">
-                    Based on {presenter.fitAssessment.totalTerms} terms from this application&apos;s position, requirements, and description.
-                  </p>
-                </div>
+                <strong>Assessing fit with AI…</strong>
+                <button type="button" className="secondary" onClick={presenter.cancelFitAssessment}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {aiConnected && presenter.fitError && (
+            <div className="alert" role="alert">
+              <p>{presenter.fitError}</p>
+              {presenter.fitAssessment && (
+                <p>Showing the previous result for the unchanged context.</p>
+              )}
+            </div>
+          )}
+
+          {presenter.fitAssessment && !presenter.isAssessingFit && (
+            <section className="cv-fit-card" role="region" aria-label="AI fit assessment">
+              <div className="cv-fit-header">
+                <strong>AI fit assessment</strong>
                 <button type="button" className="secondary" onClick={presenter.clearFitAssessment}>
                   Close
                 </button>
               </div>
-              {presenter.fitAssessment.totalTerms === 0 ? (
-                <p className="cv-muted">Add position requirements or a job description to calculate keyword overlap.</p>
-              ) : (
-                <div className="cv-fit-terms">
-                  <div>
-                    <span className="cv-fit-label">Matched in resume ({presenter.fitAssessment.matchedTerms.length})</span>
-                    <div className="cv-fit-badges">
-                      {presenter.fitAssessment.matchedTerms.length === 0 ? (
-                        <span className="cv-muted">None yet</span>
-                      ) : presenter.fitAssessment.matchedTerms.map((term) => (
-                        <span key={term} className="badge status-offer">{term}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="cv-fit-label">Missing from resume ({presenter.fitAssessment.missingTerms.length})</span>
-                    <div className="cv-fit-badges">
-                      {presenter.fitAssessment.missingTerms.length === 0 ? (
-                        <span className="cv-muted">No missing terms</span>
-                      ) : presenter.fitAssessment.missingTerms.map((term) => (
-                        <span key={term} className="badge status-interviewing">{term}</span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+              <FitAssessmentResults assessment={presenter.fitAssessment} />
+            </section>
           )}
 
           {presenter.draft ? (
@@ -260,6 +266,17 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
             </button>
           </div>
         </form>
+      )}
+
+      {presenter.isFitConsentOpen && presenter.fitConsentPreview && (
+        <FitAssessmentConsentDialog
+          preview={presenter.fitConsentPreview}
+          options={presenter.fitConsentOptions}
+          isSending={presenter.isAssessingFit}
+          onSetOption={presenter.setFitConsentOption}
+          onCancel={presenter.closeFitConsent}
+          onConfirm={() => { void presenter.executeFitAssessment(); }}
+        />
       )}
 
       {presenter.isDeleteDialogOpen && (

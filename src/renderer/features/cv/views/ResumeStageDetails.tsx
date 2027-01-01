@@ -13,8 +13,12 @@ import type { Application } from '../../../../shared/contracts/application';
 import type { ResumeFile, ResumeFileTarget } from '../../../../shared/contracts/resumeFiles';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { useCvDraftPresenter } from '../presenters/useCvDraftPresenter';
-import { CvDraftContent } from './CvDraftPanel';
+import { useTailorResumePresenter } from '../presenters/useTailorResumePresenter';
 import { MasterResumeSelector } from './MasterResumeSelector';
+import { TailorResumePanel } from './TailorResumePanel';
+import { FitAssessmentConsentDialog } from './FitAssessmentConsentDialog';
+import { FitAssessmentResults } from './FitAssessmentResults';
+import { AiDisconnectedBanner } from '../../settings/views/AiDisconnectedBanner';
 import './resumeStage.css';
 
 interface Props {
@@ -35,7 +39,9 @@ export function ResumeProgressCard({ title, status, children, icon, statusContro
 export function ResumeStageDetails(props: Props): JSX.Element {
   const { application, isDisabled, onGuardChange } = props;
   const [draftGuard, setDraftGuard] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
+  const [tailorGuard, setTailorGuard] = useState<ActivityGuard>({ isBusy: false, isDirty: false });
   const draft = useCvDraftPresenter(application, setDraftGuard);
+  const tailor = useTailorResumePresenter(application, draft, setTailorGuard);
   const progress = useResumeProgressPresenter(application.id);
   const tailoredTab = useRef<HTMLButtonElement>(null);
   const fitTab = useRef<HTMLButtonElement>(null);
@@ -76,13 +82,17 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       pending.current = null;
     };
   }, [application.id]);
-  const busy = Boolean(pendingPdf) || isDisabled || draftGuard.isBusy || draft.isMasterUnconfirmed || fileBusy || fileLoading || progress.isLoading || progress.isSaving;
-  const canRecord = !busy && Boolean(tailored?.version) && !fileError && !props.recordingDisabled && !draftGuard.isDirty && !progress.isDirty && !application.appliedDate;
+  const busy = Boolean(pendingPdf) || isDisabled || draftGuard.isBusy || tailorGuard.isBusy || draft.isMasterUnconfirmed || fileBusy || fileLoading || progress.isLoading || progress.isSaving;
+  const canRecord = !busy && Boolean(tailored?.version) && !fileError && !props.recordingDisabled && !draftGuard.isDirty && !tailorGuard.isDirty && !progress.isDirty && !application.appliedDate;
   const hasText = Boolean(!draft.isMasterUnconfirmed && !draft.isLoadingMaster && !draft.selectionError && draft.baseCv?.content.trim());
   const fit = draft.fitAssessment;
+  const aiConnected = tailor.aiConnected === true;
   useLayoutEffect(() => {
-    onGuardChange({ isBusy: Boolean(pendingPdf) || draftGuard.isBusy || fileBusy || fileLoading || progress.isLoading || progress.isSaving, isDirty: draftGuard.isDirty || applyDirty || progress.isDirty });
-  }, [draftGuard, fileBusy, fileLoading, pendingPdf, applyDirty, progress.isLoading, progress.isSaving, progress.isDirty, onGuardChange]);
+    onGuardChange({
+      isBusy: Boolean(pendingPdf) || draftGuard.isBusy || tailorGuard.isBusy || fileBusy || fileLoading || progress.isLoading || progress.isSaving,
+      isDirty: draftGuard.isDirty || tailorGuard.isDirty || applyDirty || progress.isDirty,
+    });
+  }, [draftGuard, tailorGuard, fileBusy, fileLoading, pendingPdf, applyDirty, progress.isLoading, progress.isSaving, progress.isDirty, onGuardChange]);
   useEffect(() => () => onGuardChange({ isBusy: false, isDirty: false }), [onGuardChange]);
   useEffect(() => {
     let active = true;
@@ -207,16 +217,17 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     setTab(next);
     (next === 'tailored' ? tailoredTab : fitTab).current?.focus();
   }
-  function assess(): void { draft.runFitAssessment(); setTab('fit'); }
-  function editTailoredContent(value: string): void {
-    if (!draft.isEditing) { if (draft.draft) draft.startEditing(); else draft.startCreating(); }
-    draft.changeField('content', value);
+  function assess(): void {
+    if (!aiConnected) return;
+    setTab('fit');
+    void draft.openFitConsent();
   }
   return <div className="resume-stage">
     <section className="resume-surface" aria-labelledby="resume-progress-heading">
       <h2 id="resume-progress-heading"><Icon name="pipeline" size={20} />Application progress</h2>
-      <p>Choose a master resume, run fit assessment, tailor your draft, and apply.</p>
+      <p>Choose a master resume, run fit assessment, tailor or upload your tailored resume, and apply.</p>
       {fileNotice && <p role="status">{fileNotice}</p>}
+      {draft.notice && <div className="notice" role="status"><span>{draft.notice}</span><button type="button" className="secondary" onClick={draft.dismissNotice}>Dismiss</button></div>}
       {fileLoading && <p role="status">Loading saved resume files…</p>}
       {fileBusy && <p role="status">Choosing and saving resume…</p>}
       {selectionError && <div role="alert"><p>{selectionError}</p><button type="button" className="secondary" disabled={fileBusy || fileLoading} onClick={() => { setSelectionError(''); setReload(n => n + 1); }}>Reload saved files</button></div>}
@@ -233,12 +244,18 @@ export function ResumeStageDetails(props: Props): JSX.Element {
           {master?.file && <p>{master.file.name}</p>}
           {master?.file && /\.pdf$/i.test(master.file.name) && <button type="button" className="secondary" disabled={busy} onClick={() => void openMasterPdf()}>Open PDF</button>}
         </ResumeProgressCard>
-        <ResumeProgressCard title="2. Fit assessment" status={fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started'} statusControl={statusControl('fit', fit && fit.totalTerms > 0 ? 'Assessed' : 'Not started')}>
-          <p>{fit && fit.totalTerms > 0 ? fit.scorePercent + '% local keyword match' : 'Compare saved master text with this job.'}</p>
-          <button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Open fit assessment</button>
+        <ResumeProgressCard title="2. Fit assessment" status={fit ? (fit.status === 'assessed' ? 'Assessed' : 'Insufficient information') : 'Not started'} statusControl={statusControl('fit', fit ? (fit.status === 'assessed' ? 'Assessed' : 'Insufficient information') : 'Not started')}>
+          {aiConnected ? (
+            <>
+              <p>{fit ? (fit.status === 'assessed' ? 'AI fit estimate: ' + fit.overallScore + '%' : 'Insufficient job information for an AI fit estimate.') : 'Compare selected master text with this job using AI.'}</p>
+              <button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}><Icon name="assessment" />Open fit assessment</button>
+            </>
+          ) : (
+            <p>Fit assessment is unavailable while the AI connection is disconnected.</p>
+          )}
         </ResumeProgressCard>
-        <ResumeProgressCard title="3. Tailored resume" status={tailored ? 'Uploaded' : 'Not started'} statusControl={statusControl('tailored', tailored ? 'Uploaded' : 'Not started')}>
-          <p>{tailored?.name ?? 'No tailored file uploaded yet'}</p>
+        <ResumeProgressCard title="3. Tailored resume" status={tailored || tailor.hasSavedTailored ? 'Uploaded' : 'Not started'} statusControl={statusControl('tailored', tailored || tailor.hasSavedTailored ? 'Uploaded' : 'Not started')}>
+          <p>{tailored?.name ?? (tailor.hasSavedTailored ? 'Tailored resume draft saved' : 'No tailored file uploaded yet')}</p>
           {tailored?.version && /\.pdf$/i.test(tailored.name) && <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void openPdf({ kind: 'tailored', applicationId: application.id, version: tailored.version! })}>Open PDF</button>}
           <button type="button" className="secondary" disabled={busy || Boolean(fileError)} onClick={() => void choose({ slot: 'tailored', applicationId: application.id })}><Icon name={tailored ? 'replace' : 'upload'} />{tailored ? 'Replace tailored file' : 'Upload tailored'}</button>
         </ResumeProgressCard>
@@ -259,19 +276,59 @@ export function ResumeStageDetails(props: Props): JSX.Element {
     </section>
     <section className="resume-surface resume-workspace" aria-label="Resume tailoring workspace">
       <div className="resume-tabs" role="tablist" aria-label="Resume workspace sections">
-        <button ref={tailoredTab} type="button" role="tab" id="resume-tab-tailored" aria-controls="resume-panel-tailored" tabIndex={tab === 'tailored' ? 0 : -1} onKeyDown={handleTabKey} className={tab === 'tailored' ? 'is-current' : 'secondary'} aria-selected={tab === 'tailored'} onClick={() => setTab('tailored')}><Icon name="sparkles" />Tailor Resume (AI)</button>
+        <button ref={tailoredTab} type="button" role="tab" id="resume-tab-tailored" aria-controls="resume-panel-tailored" tabIndex={tab === 'tailored' ? 0 : -1} onKeyDown={handleTabKey} className={tab === 'tailored' ? 'is-current' : 'secondary'} aria-selected={tab === 'tailored'} onClick={() => setTab('tailored')}><Icon name="sparkles" />Tailor Resume</button>
         <button ref={fitTab} type="button" role="tab" id="resume-tab-fit" aria-controls="resume-panel-fit" tabIndex={tab === 'fit' ? 0 : -1} onKeyDown={handleTabKey} className={tab === 'fit' ? 'is-current' : 'secondary'} aria-selected={tab === 'fit'} onClick={() => setTab('fit')}><Icon name="assessment" />Fit assessment</button>
       </div>
       <div id="resume-panel-tailored" role="tabpanel" aria-labelledby="resume-tab-tailored" tabIndex={0} hidden={tab !== 'tailored'}>
-        <div className="resume-tailoring-grid">
-          <section aria-label="AI Resume Suggestions"><header className="resume-section-heading"><h3>AI Resume Suggestions</h3><span className="badge">Unavailable</span></header><p id="resume-ai-unavailable">AI resume edit generation is not connected. No generated edits are shown. Use Fit assessment for local keyword guidance, and make only truthful changes to your draft.</p><button type="button" className="secondary" disabled aria-describedby="resume-ai-unavailable">Regenerate suggestions</button></section>
-          <section aria-label="Tailored Resume Summary and Highlights"><header className="resume-section-heading"><h3>Tailored Resume Summary &amp; Highlights</h3><small>{draft.isEditing ? 'Unsaved local edits' : draft.draft ? 'Draft synced locally' : 'Not saved yet'}</small></header><label>Tailored pitch &amp; bullet points<textarea rows={10} maxLength={60000} disabled={busy || draft.isLoading || Boolean(draft.loadError)} value={draft.isEditing ? draft.formValues.content : draft.draft?.content ?? draft.baseCv?.content ?? ''} onChange={event => editTailoredContent(event.target.value)} /></label>{draft.saveError && <p role="alert">{draft.saveError}</p>}{draft.notice && <div className="notice" role="status"><span>{draft.notice}</span><button type="button" className="secondary" onClick={draft.dismissNotice}>Dismiss</button></div>}<div className="resume-actions"><button type="button" disabled={busy || !draft.isEditing || !draft.formValues.content.trim()} onClick={() => void draft.save()}>Save tailored draft</button></div></section>
-        </div>
+        <TailorResumePanel presenter={tailor} isDisabled={busy || Boolean(draft.loadError)} />
       </div>
-      <div id="resume-panel-fit" role="tabpanel" aria-labelledby="resume-tab-fit" tabIndex={0} hidden={tab !== 'fit'}><div className="resume-tailoring-grid"><section><header className="resume-section-heading"><h3>Overall Fit Score</h3>{fit && fit.totalTerms > 0 && <span className="badge">{fit.scorePercent}%</span>}</header><p>Local keyword overlap with saved master text, not an AI evaluation or hiring probability.</p><button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}>Run fit assessment</button>{fit && fit.totalTerms > 0 ? <label>Keyword coverage<progress max={100} value={fit.scorePercent}>{fit.scorePercent}%</progress></label> : <p>{hasText ? 'Run an assessment with saved job text to see a score.' : 'Select a master resume with reviewed text first.'}</p>}</section><section><div className="resume-fit-columns"><div><h3>Matched Strengths</h3><ul>{fit?.matchedTerms.map(term => <li key={term}>{term}</li>)}</ul>{!fit?.matchedTerms.length && <p>No matched terms to show.</p>}</div><div><h3>Gaps to Address</h3><ul>{fit?.missingTerms.map(term => <li key={term}>{term}</li>)}</ul>{!fit?.missingTerms.length && <p>No missing terms to show.</p>}</div></div></section></div></div>
-     <details className="resume-text-draft" open={draft.isEditing || undefined}><summary><span className="icon-label"><Icon name="edit" />Optional text draft editor</span></summary><CvDraftContent showMasterSelector={false} application={application} isDisabled={isDisabled || fileBusy || Boolean(pendingPdf)} onGuardChange={setDraftGuard} onOpenBaseCv={props.onOpenBaseCv} presenter={draft} /></details>
+      <div id="resume-panel-fit" role="tabpanel" aria-labelledby="resume-tab-fit" tabIndex={0} hidden={tab !== 'fit'}>
+        {aiConnected ? (
+          <div className="resume-fit-workspace">
+            <div className="resume-fit-toolbar">
+              <div>
+                <p><strong>Selected master:</strong> {master?.title ?? 'None selected'}</p>
+                <p>Run manually against selected master resume. The model compares supplied evidence only.</p>
+              </div>
+              <button type="button" className="secondary" disabled={busy || !hasText || draft.isLoading || Boolean(draft.loadError)} onClick={assess}>Run fit assessment</button>
+            </div>
+            {draft.fitError && (
+              <div role="alert">
+                <p>{draft.fitError}</p>
+                {fit && <p>Showing the previous result for the unchanged context.</p>}
+              </div>
+            )}
+            {draft.isAssessingFit && (
+              <div className="resume-fit-running" role="status">
+                <p>Assessing fit with AI…</p>
+                <button type="button" className="secondary" onClick={draft.cancelFitAssessment}>Cancel</button>
+              </div>
+            )}
+            {!draft.isAssessingFit && fit ? (
+              <FitAssessmentResults assessment={fit} />
+            ) : !draft.isAssessingFit ? (
+              <p>{hasText ? 'Run an assessment with saved job text to see an AI estimate.' : 'Select a master resume with reviewed text first.'}</p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="resume-fit-unavailable">
+            <AiDisconnectedBanner />
+            <p>Fit assessment is unavailable while the AI connection is disconnected.</p>
+          </div>
+        )}
+      </div>
     </section>
     <ApplicationJobReference application={application} disabled={busy} onEdit={props.onEdit} onDelete={props.onDelete} />
+    {draft.isFitConsentOpen && draft.fitConsentPreview && (
+      <FitAssessmentConsentDialog
+        preview={draft.fitConsentPreview}
+        options={draft.fitConsentOptions}
+        isSending={draft.isAssessingFit}
+        onSetOption={draft.setFitConsentOption}
+        onCancel={draft.closeFitConsent}
+        onConfirm={() => { void draft.executeFitAssessment(); }}
+      />
+    )}
     {pendingPdf && <LibraryPdfConflictDialog key={pendingPdf.token} stage={pendingPdf}
       currentOwner={pending.current?.expectedVersion ? { kind: 'tailored', applicationId: application.id, version: pending.current.expectedVersion } : null}
       onAccept={acceptPdf} onReplaced={replacedPdf} onCancel={cancelPendingPdf} />}

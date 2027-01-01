@@ -78,12 +78,25 @@ test('integrated resume progress keeps all four controls in cards instead of a c
   assert.ok(progress.includes('onClick={beginApply}'));
   assert.equal(source.includes('resume-workflow-track'), false);
   assert.equal(source.includes('resume-file-tools'), false);
-  assert.ok(source.includes('!draftGuard.isDirty && !progress.isDirty'));
+  assert.ok(source.includes('!draftGuard.isDirty && !tailorGuard.isDirty && !progress.isDirty'));
   assert.ok(source.includes('tailored?.version === applyUploadVersion'));
   assert.ok(source.includes('props.onRecordApplied(appliedDate, applyUploadVersion)'));
   assert.ok(source.includes('It does not send a resume, contact an employer, or move the pipeline stage.'));
-  assert.ok(source.includes('Tailored Resume Summary &amp; Highlights'));
-  assert.ok(source.includes('Save tailored draft'));
+  assert.equal(source.includes('Tailored Resume Summary &amp; Highlights'), false);
+  assert.equal(source.includes('Optional text draft editor'), false);
+  assert.equal(source.includes('CvDraftContent'), false);
+  assert.equal(source.includes('AI resume edit generation is not connected'), false);
+  assert.ok(source.includes('TailorResumePanel'));
+  assert.ok(source.includes('useTailorResumePresenter'));
+  assert.ok(source.includes('tailor.hasSavedTailored'));
+  assert.ok(source.includes('const aiConnected = tailor.aiConnected === true;'));
+  assert.ok(source.includes('if (!aiConnected) return;'));
+  assert.ok(source.includes('<AiDisconnectedBanner />'));
+  assert.ok(source.includes('Fit assessment is unavailable while the AI connection is disconnected.'));
+  assert.equal(source.includes('Local keyword fit assessment'), false);
+  assert.ok(source.includes('Run manually against selected master resume.'));
+  assert.ok(source.includes('FitAssessmentConsentDialog'));
+  assert.ok(source.includes('FitAssessmentResults'));
 });
 
 test('resume cards use the reference two-column layout with inline actions and a narrow-screen fallback', () => {

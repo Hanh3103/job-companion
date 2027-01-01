@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  AiConfiguration, AiProbeResult, AiSnapshot, SecretChange, SettingsProbeRequest, SettingsSaveRequest,
+import {
+  aiRequestTimeoutMilliseconds,
+  type AiConfiguration, type AiProbeResult, type AiSnapshot, type SecretChange, type SettingsProbeRequest, type SettingsSaveRequest,
 } from '../../../shared/contracts/aiSettings';
 import { AiSettingsError } from './aiSettingsError';
 import { normalizeLocal, sameCredentialDestination, validateConfigurationSet } from './aiEndpointPolicy';
@@ -15,6 +16,7 @@ export class AiSettingsService {
   private tokens = new Map<string, string>();
   private testedAt = new Map<string, string>();
   private writing = false;
+  private reads = 0;
   private operation: { id: string; controller: AbortController } | null = null;
 
   constructor(
@@ -55,17 +57,17 @@ export class AiSettingsService {
 
   async read(): Promise<AiSnapshot> {
     if (this.writing || this.operation) throw new AiSettingsError('BUSY', 'Finish the current settings operation before reloading.');
-    this.writing = true;
+    this.reads += 1;
     try {
       return await this.snapshot(await this.load());
     } finally {
-      this.writing = false;
+      this.reads -= 1;
     }
   }
 
   private assertWritable(): void {
     if (this.demoMode) throw new AiSettingsError('DENIED', 'AI configuration and network requests are disabled in Demo mode.');
-    if (this.writing || this.operation) throw new AiSettingsError('BUSY', 'Finish or cancel the current settings operation first.');
+    if (this.writing || this.reads > 0 || this.operation) throw new AiSettingsError('BUSY', 'Finish or cancel the current settings operation first.');
   }
 
   private async requireReady(state: StoredAiSettings, id: string | null, tokens = this.tokens): Promise<void> {
@@ -219,7 +221,7 @@ export class AiSettingsService {
             timedOut = true;
             controller.abort();
             reject(new AiSettingsError('TIMEOUT', 'The request timed out. It was not retried.'));
-          }, 15000);
+          }, aiRequestTimeoutMilliseconds);
         }),
       ]);
     } catch (error) {
@@ -244,15 +246,15 @@ export class AiSettingsService {
 
   async activeModel(): Promise<{ configuration: AiConfiguration; credential: string; revision: string }> {
     if (this.demoMode) {
-      throw new AiSettingsError('DENIED', 'AI tailoring is disabled in Demo mode.');
+      throw new AiSettingsError('DENIED', 'AI features are disabled in Demo mode.');
     }
     const state = await this.load();
     if (!state.activeId) {
-      throw new AiSettingsError('VALIDATION', 'Select and activate an AI model in Settings before tailoring.');
+      throw new AiSettingsError('VALIDATION', 'Select and activate an AI model in Settings before using AI features.');
     }
     const configuration = state.configurations.find((item) => item.id === state.activeId);
     if (!configuration?.model) {
-      throw new AiSettingsError('VALIDATION', 'Choose an active AI model in Settings before tailoring.');
+      throw new AiSettingsError('VALIDATION', 'Choose an active AI model in Settings before using AI features.');
     }
     let credential = '';
     if (configuration.kind === 'cloud') {

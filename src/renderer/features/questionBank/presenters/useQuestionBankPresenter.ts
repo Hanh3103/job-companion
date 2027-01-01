@@ -16,6 +16,7 @@ import {
 } from '../../../../shared/contracts/questionBank';
 import type { QuestionBankApi } from '../../../../preload/questionBankBridge';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
+import { isAiConnectionReady } from '../../settings/models/aiConnection';
 import { aiSettingsClient } from '../../settings/aiSettingsClient';
 import {
   countQuestionsBySource,
@@ -93,6 +94,7 @@ export function useQuestionBankPresenter(
 
   // AI settings & consent preview
   const [aiSnapshot, setAiSnapshot] = useState<AiSnapshot | null>(null);
+  const [isAiConnectionChecked, setIsAiConnectionChecked] = useState(false);
   const [isConsentOpen, setIsConsentOpen] = useState(false);
   const [consentRequest, setConsentRequest] = useState<Omit<TailorAnswerRequest, 'includePosition' | 'includeRequirements' | 'includeJobDescription' | 'consentConfirmed'> | null>(null);
   const [consentOptions, setConsentOptions] = useState<ConsentOptions>({
@@ -173,7 +175,8 @@ export function useQuestionBankPresenter(
         aiSettingsClient.read().catch(() => null),
       ]);
       if (!isMounted.current) return;
-      if (aiResult?.ok) setAiSnapshot(aiResult.data);
+      setAiSnapshot(aiResult?.ok ? aiResult.data : null);
+      setIsAiConnectionChecked(true);
       if (!questionsResult.ok) {
         setLoadError(questionsResult.message);
         return;
@@ -415,13 +418,28 @@ export function useQuestionBankPresenter(
     try {
       const settings = await aiSettingsClient.read();
       if (!isMounted.current || token !== tailorContextToken.current) return;
-      if (!settings.ok) { setTailorError(settings.message); return; }
-      const configuration = settings.data.configurations.find(item => item.id === settings.data.activeId);
-      if (!configuration?.model) { setTailorError('Choose an active AI provider and model in Settings.'); return; }
+      if (!settings.ok) {
+        setAiSnapshot(null);
+        setIsAiConnectionChecked(true);
+        setTailorError(settings.message);
+        return;
+      }
       setAiSnapshot(settings.data);
+      setIsAiConnectionChecked(true);
+      const configuration = settings.data.configurations.find(item => item.id === settings.data.activeId);
+      if (!configuration?.model || !isAiConnectionReady(settings.data)) {
+        setTailorError('Choose a ready, active AI provider and model in Settings.');
+        return;
+      }
       setConsentRequest({ applicationId: target.id, round: targetRound, source: selectedQuestion.source, questionId: selectedQuestion.id, answerText: selectedQuestion.masterAnswer.content, framework, previewContext: { configuration, settingsRevision: settings.data.revision, questionPrompt: selectedQuestion.prompt, position: target.position, positionRequirement: target.positionRequirement, jobDescription: target.jobDescription } });
       setIsConsentOpen(true);
-    } catch { if (isMounted.current && token === tailorContextToken.current) setTailorError('Could not read the active AI configuration. Nothing was sent.'); }
+    } catch {
+      if (isMounted.current && token === tailorContextToken.current) {
+        setAiSnapshot(null);
+        setIsAiConnectionChecked(true);
+        setTailorError('Could not read the active AI configuration. Nothing was sent.');
+      }
+    }
   }
 
   async function executeTailor(): Promise<void> {
@@ -549,6 +567,7 @@ export function useQuestionBankPresenter(
 
   const targetApplication = applications.find((app) => app.id === targetApplicationId) ?? null;
   const activeAiConfig = aiSnapshot?.configurations.find((cfg) => cfg.id === aiSnapshot.activeId) ?? null;
+  const aiConnected = isAiConnectionChecked ? isAiConnectionReady(aiSnapshot) : null;
 
   return {
     questions,
@@ -587,6 +606,7 @@ export function useQuestionBankPresenter(
     replaceTarget,
     aiSnapshot,
     activeAiConfig,
+    aiConnected,
     isConsentOpen,
     consentOptions,
     pendingNavigation,
