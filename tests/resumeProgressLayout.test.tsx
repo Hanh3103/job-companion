@@ -96,7 +96,10 @@ test('integrated resume progress keeps all four controls in cards instead of a c
   assert.ok(source.includes('<FitAssessmentResults assessment={fit} />'));
   assert.ok(source.includes('AI disconnected — connect a model in Settings to re-run'));
   assert.equal(source.includes('Local keyword fit assessment'), false);
-  assert.ok(source.includes('Run manually against selected master resume.'));
+  assert.ok(source.includes('Review editable assessment inputs loaded from the selected master.'));
+  assert.ok(source.includes("fit ? 'Re-run fit assessment' : 'Run fit assessment'"));
+  assert.ok(source.includes('draft.fitInputSummary'));
+  assert.ok(source.includes('if (progress.markFitAssessed()) lastFit.current = fit'));
   assert.ok(source.includes('FitAssessmentConsentDialog'));
   assert.ok(source.includes('FitAssessmentResults'));
 });
@@ -110,4 +113,10 @@ test('resume cards use the reference two-column layout with inline actions and a
   assert.ok(css.includes('min-width:min(200px,100%)'));
   assert.ok(css.includes('.resume-stage .resume-status-select'));
   assert.ok(css.includes('.resume-stage select:focus-visible'));
+});
+
+test('fit entry points require tracking readiness before writing assessed status', () => {
+  const source = readFileSync(new URL('../src/renderer/features/cv/views/ResumeStageDetails.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('if (progress.isLoading || progress.isSaving || progress.loadError) return;'));
+  assert.equal((source.match(/Boolean\(draft.loadError\) \|\| Boolean\(progress.loadError\)/g) ?? []).length, 2);
 });

@@ -94,6 +94,14 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   const canRecord = !busy && Boolean(tailored?.version) && !fileError && !props.recordingDisabled && !draftGuard.isDirty && !tailorGuard.isDirty && !progress.isDirty && !application.appliedDate;
   const hasText = Boolean(!draft.isMasterUnconfirmed && !draft.isLoadingMaster && !draft.selectionError && draft.baseCv?.content.trim());
   const fit = draft.fitAssessment;
+  const lastFit = useRef(fit);
+  useEffect(() => {
+    if (fit !== lastFit.current) {
+      if (fit?.status === 'assessed') {
+        if (progress.markFitAssessed()) lastFit.current = fit;
+      } else lastFit.current = fit;
+    }
+  }, [fit, progress.markFitAssessed]);
   const aiConnected = tailor.aiConnected === true;
   const aiDisconnected = tailor.aiConnected === false;
   useEffect(() => {
@@ -231,6 +239,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
   }
   function assess(): void {
     if (!aiConnected) return;
+    if (progress.isLoading || progress.isSaving || progress.loadError) return;
     setTab('fit');
     void draft.openFitConsent();
   }
@@ -258,7 +267,7 @@ export function ResumeStageDetails(props: Props): JSX.Element {
         </ResumeProgressCard>
         <ResumeProgressCard title="2. Fit assessment" status={fit ? (fit.status === 'assessed' ? 'Assessed' : 'Insufficient information') : 'Not started'} statusControl={statusControl('fit', fit ? (fit.status === 'assessed' ? 'Assessed' : 'Insufficient information') : 'Not started')}>
           <p>{fit ? (fit.status === 'assessed' ? 'AI fit estimate: ' + fit.overallScore + '%' : 'Insufficient job information for an AI fit estimate.') : 'Compare selected master text with this job using AI.'}</p>
-          <button type="button" className="secondary" disabled={!aiConnected || busy || !hasText || draft.isLoading || Boolean(draft.loadError)} aria-describedby={aiDisconnected ? 'resume-fit-card-disconnected' : undefined} onClick={assess}><Icon name="assessment" />Run fit assessment</button>
+          <button type="button" className="secondary" disabled={!aiConnected || busy || !hasText || draft.isLoading || Boolean(draft.loadError) || Boolean(progress.loadError)} aria-describedby={aiDisconnected ? 'resume-fit-card-disconnected' : undefined} onClick={assess}><Icon name="assessment" />{fit ? 'Re-run fit assessment' : 'Run fit assessment'}</button>
           {aiDisconnected && <p id="resume-fit-card-disconnected" className="resume-fit-disconnected-hint">AI disconnected — connect a model in Settings to re-run</p>}
         </ResumeProgressCard>
         <ResumeProgressCard title="3. Tailored resume" status={tailored || tailor.hasSavedTailored ? 'Uploaded' : 'Not started'} statusControl={statusControl('tailored', tailored || tailor.hasSavedTailored ? 'Uploaded' : 'Not started')}>
@@ -294,9 +303,9 @@ export function ResumeStageDetails(props: Props): JSX.Element {
             <div className="resume-fit-toolbar">
               <div>
                 <p><strong>Selected master:</strong> {master?.title ?? 'None selected'}</p>
-                <p>Run manually against selected master resume. The model compares supplied evidence only.</p>
+                <p>Review editable assessment inputs loaded from the selected master. The model compares submitted evidence only.</p>
               </div>
-              <button type="button" className="secondary" disabled={!aiConnected || busy || !hasText || draft.isLoading || Boolean(draft.loadError)} aria-describedby={aiDisconnected ? 'resume-fit-workspace-disconnected' : undefined} onClick={assess}>Run fit assessment</button>
+              <button type="button" className="secondary" disabled={!aiConnected || busy || !hasText || draft.isLoading || Boolean(draft.loadError) || Boolean(progress.loadError)} aria-describedby={aiDisconnected ? 'resume-fit-workspace-disconnected' : undefined} onClick={assess}>{fit ? 'Re-run fit assessment' : 'Run fit assessment'}</button>
             </div>
             {aiDisconnected && <p id="resume-fit-workspace-disconnected" className="resume-fit-disconnected-hint">AI disconnected — connect a model in Settings to re-run</p>}
             {draft.fitError && (
@@ -311,7 +320,8 @@ export function ResumeStageDetails(props: Props): JSX.Element {
                 <button type="button" className="secondary" onClick={draft.cancelFitAssessment}>Cancel</button>
               </div>
             )}
-            {!draft.isAssessingFit && fit ? (
+            {draft.fitInputSummary && <p className="notice" role="status">{draft.fitInputSummary}</p>}
+            {fit ? (
               <FitAssessmentResults assessment={fit} />
             ) : !draft.isAssessingFit ? (
               <p>{hasText ? 'Run an assessment with saved job text to see an AI estimate.' : 'Select a master resume with reviewed text first.'}</p>
@@ -324,6 +334,11 @@ export function ResumeStageDetails(props: Props): JSX.Element {
       <FitAssessmentConsentDialog
         preview={draft.fitConsentPreview}
         options={draft.fitConsentOptions}
+            resumeText={draft.fitInputText}
+            focusInstructions={draft.fitFocusInstructions}
+            error={draft.fitError}
+            onChangeText={draft.setFitInputText}
+            onChangeFocus={draft.setFitFocusInstructions}
         isSending={draft.isAssessingFit}
         onSetOption={draft.setFitConsentOption}
         onCancel={draft.closeFitConsent}

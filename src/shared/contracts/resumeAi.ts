@@ -65,6 +65,12 @@ export type TailorResumeRequest = z.infer<typeof tailorResumeRequest>;
 
 export const fitAssessmentRequest = z.object({
   ...resumeRequestFields,
+  masterResumeText: resumeText.optional(),
+  focusInstructions: z.string().max(2000).optional(),
+  previewContext: z.object({ ...resumePreviewContext.shape, masterResumeText: resumeText.optional(), focusInstructions: z.string().max(2000).optional() }).strict().refine(
+    value => (value.masterId === null) === (value.masterRevision === null),
+    { message: 'Master identity is incomplete.', path: ['masterRevision'] },
+  ),
   masterId: z.uuid(),
   masterRevision: z.number().int().positive(),
 }).strict().refine(

@@ -99,7 +99,7 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
                   disabled={busy || !aiConnected}
                   onClick={() => { void presenter.openFitConsent(); }}
                 >
-                  Fit assessment
+                  {presenter.fitAssessment ? 'Re-run fit assessment' : 'Run fit assessment'}
                 </button>
                 <button
                   type="button"
@@ -147,6 +147,7 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
                   Close
                 </button>
               </div>
+              {presenter.fitInputSummary && <p className="notice" role="status">{presenter.fitInputSummary}</p>}
               <FitAssessmentResults assessment={presenter.fitAssessment} />
             </section>
           )}
@@ -272,6 +273,11 @@ export function CvDraftContent({ application, isDisabled, onOpenBaseCv, presente
         <FitAssessmentConsentDialog
           preview={presenter.fitConsentPreview}
           options={presenter.fitConsentOptions}
+            resumeText={presenter.fitInputText}
+            focusInstructions={presenter.fitFocusInstructions}
+            error={presenter.fitError}
+            onChangeText={presenter.setFitInputText}
+            onChangeFocus={presenter.setFitFocusInstructions}
           isSending={presenter.isAssessingFit}
           onSetOption={presenter.setFitConsentOption}
           onCancel={presenter.closeFitConsent}

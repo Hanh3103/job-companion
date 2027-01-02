@@ -6,7 +6,8 @@ export const resumeStatusOptions = {
   tailored: ['Not started', 'In progress', 'Uploaded', 'Passed', 'Failed'],
   apply: ['Not applied', 'Applied', 'Passed', 'Failed'],
 } as const;
-// Only explicit manual overrides are stored; unset steps follow real workflow facts.
+// Explicit tracking statuses are stored; a successful AI fit assessment also sets fit to Assessed.
+// Unset steps follow real workflow facts.
 export const resumeProgressInput = z.object({
   master: z.enum(resumeStatusOptions.master).nullable().optional(),
   fit: z.enum(resumeStatusOptions.fit).nullable().optional(),

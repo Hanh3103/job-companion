@@ -1,7 +1,7 @@
-import { isResumeProgressDirty } from '../src/renderer/features/cv/presenters/useResumeProgressPresenter';
+import { isResumeProgressDirty, mergeFitStatusResult } from '../src/renderer/features/cv/presenters/useResumeProgressPresenter';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -107,4 +107,35 @@ test('unconfirmed writes stay dirty even when the selection returns to the prior
   assert.equal(isResumeProgressDirty(previous, previous, false), false);
   assert.equal(isResumeProgressDirty(previous, previous, true), true);
   assert.equal(isResumeProgressDirty({ master: 'Failed' }, previous, false), true);
+});
+
+test('a successful fit-only status confirmation preserves unrelated dirty tracking selections', () => {
+  const previous = { master: 'Selected', fit: 'Failed', tailored: 'Uploaded', apply: 'Not applied' } as const;
+  const desired = { ...previous, master: 'Failed', fit: 'Assessed', tailored: null } as const;
+  const server = { ...previous, fit: 'Assessed', apply: 'Passed' } as const;
+  const merged = mergeFitStatusResult(desired, previous, server);
+  assert.deepEqual(merged, { master: 'Failed', fit: 'Assessed', tailored: null, apply: 'Passed' });
+  assert.equal(isResumeProgressDirty(merged, server, false), true);
+  assert.deepEqual(mergeFitStatusResult({ ...previous, fit: 'Assessed' }, previous, server), server);
+  assert.deepEqual(previous, { master: 'Selected', fit: 'Failed', tailored: 'Uploaded', apply: 'Not applied' });
+});
+test('automatic assessed tracking sends a fit-only patch and never stores a score', () => {
+  const source = new URL('../src/renderer/features/cv/presenters/useResumeProgressPresenter.ts', import.meta.url);
+  const text = readFileSync(source, 'utf8');
+  assert.ok(text.includes("fitOnly ? { fit: 'Assessed' } : next"));
+  assert.ok(text.includes('void persist(next, true)'));
+  assert.equal(text.includes('overallScore'), false);
+});
+
+test('fit-only confirmation preserves an uncertain change reverted to the last known snapshot', () => {
+  const previous = { master: 'Selected', fit: 'Failed' } as const;
+  const desired = { master: 'Selected', fit: 'Assessed' } as const;
+  const server = { master: 'Failed', fit: 'Assessed' } as const;
+  const merged = mergeFitStatusResult(desired, previous, server, ['master', 'fit']);
+  assert.deepEqual(merged, desired);
+  assert.equal(isResumeProgressDirty(merged, server, false), true);
+  assert.deepEqual(mergeFitStatusResult({ master: null, fit: 'Assessed' }, previous, { fit: 'Assessed' }, ['master']), { fit: 'Assessed' });
+  const text = readFileSync(new URL('../src/renderer/features/cv/presenters/useResumeProgressPresenter.ts', import.meta.url), 'utf8');
+  assert.ok(text.includes('void persist(values, retryFitOnly.current)'));
+  assert.ok(text.includes("pendingSteps.current.add('fit'); retryFitOnly.current = true"));
 });

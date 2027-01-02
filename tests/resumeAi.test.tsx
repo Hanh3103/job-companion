@@ -362,7 +362,7 @@ test('AI fit assessment computes the rounded mean in main and validates included
     const options = f.generated[0];
     assert.equal(options.maxRetries, 0);
     assert.deepEqual(options.providerOptions, { openaiCompatible: { reasoningEffort: 'none' } });
-    assert.ok(options.prompt.includes('<data name="jobDescription">Fictional description: build reliable services.</data>'));
+    assert.ok(options.prompt.includes(`<data name="jobDescription">${JSON.stringify(f.application.jobDescription)}</data>`));
     assert.ok(options.prompt.includes('Do not include an overall score'));
   } finally {
     f.cleanup();
@@ -722,5 +722,42 @@ test('tailoring rejects case-only rewrites and whitespace-trimmed removal target
       const service = new ResumeAiService(f.database, f.settings, fakeGenerator(f, JSON.stringify({ suggestions: [suggestion] })));
       await assert.rejects(service.tailorResume(tailorRequest(f)), hasCode('RESPONSE'));
     }
+  } finally { f.cleanup(); }
+});
+
+test('fit assessment uses edited request text with a separately confirmed master baseline and leaves saved text unchanged', async () => {
+  const f = fixture();
+  try {
+    const before = getMaster(f.database, f.master.id);
+    const edited = 'Reviewed request-only resume. Built TypeScript services with testing.';
+    const focus = 'Prioritize TypeScript and testing evidence.';
+    const output = { ...assessedFitOutput, strengths: [{ ...assessedFitOutput.strengths[0], resumeExcerpt: 'Built TypeScript services with testing.' }] };
+    const service = new ResumeAiService(f.database, f.settings, fakeGenerator(f, JSON.stringify({ result: output })));
+    const request = fitRequest(f, { masterResumeText: f.master.text, resumeText: edited, focusInstructions: focus,
+      previewContext: { ...previewContext(f, edited), masterResumeText: f.master.text, focusInstructions: focus } });
+    const result = await service.assessFit(request);
+    assert.equal(result.status, 'assessed');
+    assert.deepEqual(getMaster(f.database, f.master.id), before);
+    assert.ok(f.generated[0].prompt.includes(`<data name="resume">${JSON.stringify(edited)}</data>`));
+    assert.ok(f.generated[0].prompt.includes(`<data name="evaluationFocus">${JSON.stringify(focus)}</data>`));
+    assert.equal(f.generated[0].prompt.includes(JSON.stringify(f.master.text)), false);
+    assert.equal(f.generated[0].maxRetries, 0);
+    assert.equal(f.generated.length, 1);
+    await assert.rejects(service.assessFit({ ...request, focusInstructions: 'Different focus' }), hasCode('CONFLICT'));
+    await assert.rejects(service.assessFit({ ...request, masterResumeText: 'Different baseline' }), hasCode('CONFLICT'));
+    assert.equal(f.generated.length, 1);
+  } finally { f.cleanup(); }
+});
+test('fit assessment never treats focus instructions or excluded master text as quoted evidence', async () => {
+  const f = fixture();
+  try {
+    const focus = 'Expert Kubernetes architecture';
+    const edited = 'Request-only resume text';
+    for (const output of [assessedFitOutput, { ...assessedFitOutput, strengths: [], gaps: [{ summary: 'Focus is not job evidence', jobExcerpt: focus }] }]) {
+      const service = new ResumeAiService(f.database, f.settings, fakeGenerator(f, JSON.stringify(output)));
+      await assert.rejects(service.assessFit(fitRequest(f, { masterResumeText: f.master.text, resumeText: edited, focusInstructions: focus,
+        previewContext: { ...previewContext(f, edited), masterResumeText: f.master.text, focusInstructions: focus } })), hasCode('RESPONSE'));
+    }
+    assert.equal(f.generated.length, 2);
   } finally { f.cleanup(); }
 });
