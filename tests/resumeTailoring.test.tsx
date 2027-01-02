@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   applyAllTailoringSuggestions,
   applyTailoringSuggestion,
+  applyTailoringSuggestionFromSnapshot,
 } from '../src/renderer/features/cv/models/tailoringSuggestionApply';
 import type { TailoringSuggestion } from '../src/shared/contracts/resumeAi';
 import { TailorResumePanel } from '../src/renderer/features/cv/views/TailorResumePanel';
@@ -54,11 +55,13 @@ function presenter(overrides: Partial<TailorResumePresenter> = {}): TailorResume
     isTailoring: false,
     tailorError: '',
     isConsentOpen: false,
-    consentOptions: {
-      includePosition: true,
-      includeRequirements: true,
-      includeJobDescription: true,
-    },
+    consentOptions: { includeJobContext: true, includeFitAssessment: true },
+    consentText: masterText,
+    focusInstructions: '',
+    hasGenerated: false,
+    inputSummary: '',
+    setConsentText: noop,
+    setFocusInstructions: noop,
     consentPreview: null,
     canTailor: true,
     canSave: true,
@@ -79,7 +82,7 @@ function presenter(overrides: Partial<TailorResumePresenter> = {}): TailorResume
 test('AI tailoring suggestions apply Add, Rewrite, and Remove edits to the pane text', () => {
   const add = aiSuggestions[0];
   const added = applyTailoringSuggestion(add, masterText);
-  assert.equal(added, masterText + '\n• Built typed services.');
+  assert.equal(added, masterText + '\nBuilt typed services.');
 
   const rewrite = aiSuggestions[1];
   const rewritten = applyTailoringSuggestion(rewrite, masterText);
@@ -227,15 +230,16 @@ test('Tailor Resume panel shows AI disconnected, running, and consent states', (
           jobDescription: 'Build tested services.',
           providerLabel: 'Ollama — fictional-model',
           model: 'fictional-model',
+          fitContext: null,
         },
       })}
       isDisabled={false}
     />,
   );
-  assert.ok(consent.includes('Review AI tailoring request'));
-  assert.ok(consent.includes('Resume text to send:'));
-  assert.ok(consent.includes('Position requirements'));
-  assert.ok(consent.includes('Send &amp; generate suggestions'));
+  assert.ok(consent.includes('Tailor AI inputs'));
+  assert.ok(consent.includes('Resume text to analyze (Tailoring Pane)'));
+  assert.ok(consent.includes('Job description &amp; key requirements'));
+  assert.ok(consent.includes('Generate suggestions'));
   assert.equal(consent.includes('Generate immediately'), false);
 });
 
@@ -287,7 +291,7 @@ test('Tailor Resume panel has no upload UI and wires save, reset, AI application
   assert.ok(hook.includes('setText(masterContent)'));
   assert.ok(hook.includes('setAppliedIds([])'));
   assert.ok(hook.includes("statusLabel = 'Saved tailored'"));
-  assert.ok(hook.includes("statusLabel = 'Edited draft'"));
+  assert.ok(hook.includes("statusLabel = 'Draft'"));
   assert.ok(hook.includes('saveContent(text)'));
   assert.ok(hook.includes('applyTailoringSuggestion'));
 
@@ -331,17 +335,18 @@ test('Resume shares connection state, preserves offline fit results, and gates o
   assert.ok(page.includes('<Icon name="cloud_off"'));
 });
 
-test('AI generation uses selected master text and Apply only marks successful bounded edits', () => {
+test('AI generation snapshots current pane text and Apply only marks successful bounded edits', () => {
   const hook = readFileSync('src/renderer/features/cv/presenters/useTailorResumePresenter.ts', 'utf8');
-  assert.ok(hook.includes('const resumeText = masterContent;'));
-  assert.ok(hook.includes('masterContent === consentRequest.resumeText'));
+  assert.ok(hook.includes('const resumeText = paneSnapshot;'));
+  assert.ok(hook.includes('text === consentRequest.resumeText'));
   assert.ok(hook.includes('if (updated === text)'));
   assert.ok(hook.includes('if (updated.length > 60000)'));
   assert.ok(hook.indexOf('if (updated === text)') < hook.indexOf('setAppliedIds((previous) => previous.includes(id)'));
   const reset = hook.slice(hook.indexOf('  function reset(): void'), hook.indexOf('  async function save()'));
   assert.ok(reset.includes('setText(masterContent)'));
   assert.ok(reset.includes('setAppliedIds([])'));
-  assert.equal(reset.includes('clearSuggestions()'), false);
+  assert.ok(reset.includes('if (suggestionResumeText === masterContent) setAppliedIds([])'));
+  assert.ok(reset.includes('else clearSuggestions()'));
   assert.ok(hook.includes("window.addEventListener('focus', refresh)"));
   assert.ok(hook.includes('token === connectionTokenRef.current'));
 });
@@ -360,4 +365,85 @@ test('dirty master switches ask before replacing text and external master change
   assert.ok(stage.includes('tailor.reset(); void draft.selectMaster(id)'));
   assert.ok(hook.includes('if (wasFollowingMaster) setText(masterContent)'));
   assert.ok(hook.includes('Your unsaved edits were kept.'));
+});
+
+test('regeneration and input confirmation remain available after a successful empty result', () => {
+  const html = renderToStaticMarkup(<TailorResumePanel presenter={presenter({ hasGenerated: true, suggestions: [], pendingCount: 0, inputSummary: 'Inputs used: Tailoring Pane text; focus instructions.' })} isDisabled={false} />);
+  assert.ok(html.includes('Regenerate AI suggestions'));
+  assert.ok(html.includes('Inputs used: Tailoring Pane text; focus instructions.'));
+  assert.ok(html.includes('role="status"'));
+});
+
+test('AI inputs are isolated until submit and backdrop cancellation is opt-in', () => {
+  const hook = readFileSync('src/renderer/features/cv/presenters/useTailorResumePresenter.ts', 'utf8');
+  const modal = readFileSync('src/renderer/components/ui/Modal.tsx', 'utf8');
+  const dialog = readFileSync('src/renderer/features/cv/views/TailorResumeConsentDialog.tsx', 'utf8');
+  assert.ok(hook.includes('setConsentText(paneSnapshot)'));
+  assert.ok(hook.includes('textRef.current !== paneSnapshot'));
+  assert.ok(hook.includes('liveContextRef.current !== openingContext'));
+  assert.ok(hook.includes('if (isTailoringRef.current || isTailoring || !consentRequest) return'));
+  const submit = hook.slice(hook.indexOf('  async function executeTailor'), hook.indexOf('  function cancelTailor'));
+  assert.ok(submit.includes('resumeText: consentText'));
+  assert.ok(submit.includes('setText(consentText)'));
+  assert.ok(submit.includes('fitContext: includedFit'));
+  assert.ok(submit.includes('setHasGenerated(true)'));
+  const close = hook.slice(hook.indexOf('  function closeConsent'), hook.indexOf('  function changeText'));
+  assert.equal(close.includes('setText('), false);
+  assert.equal(close.includes('clearSuggestions('), false);
+  assert.ok(modal.includes('closeOnBackdrop = false'));
+  assert.ok(modal.includes('event.target !== event.currentTarget'));
+  assert.ok(dialog.includes('closeOnBackdrop onCancel={onCancel}'));
+  assert.ok(dialog.includes('maxLength={60000}'));
+  assert.ok(dialog.includes('maxLength={2000}'));
+  assert.equal(dialog.includes('Work Journal'), false);
+  assert.equal(dialog.includes('type="radio"'), false);
+});
+
+test('Apply preserves verbatim replacement and insertion and requires exact targets', () => {
+  const rewrite: TailoringSuggestion = { id: 'rewrite', action: 'Rewrite', detail: 'Sharper wording.', find: 'Built APIs.', replace: 'developed APIs.' };
+  assert.equal(applyTailoringSuggestion(rewrite, '• Built APIs.'), '• developed APIs.');
+  assert.equal(applyTailoringSuggestion(rewrite, '• built APIs.'), '• built APIs.');
+  const remove: TailoringSuggestion = { id: 'remove', action: 'Remove', detail: 'Remove boilerplate.', line: 'References available' };
+  assert.equal(applyTailoringSuggestion(remove, '  References available'), '  References available');
+  const add: TailoringSuggestion = { id: 'add', action: 'Add', detail: 'Clarify existing work.', insertText: '• Built APIs.' };
+  assert.equal(applyTailoringSuggestion(add, 'Summary\n'), 'Summary\n• Built APIs.');
+});
+
+test('snapshot anchors distinguish original targets from text created by earlier suggestions', () => {
+  const snapshot = 'Alpha\nBeta\nGamma';
+  const first: TailoringSuggestion = { id: 'one', action: 'Rewrite', detail: 'First edit.', find: 'Alpha', replace: 'Beta' };
+  const second: TailoringSuggestion = { id: 'two', action: 'Rewrite', detail: 'Second edit.', find: 'Beta', replace: 'Delta' };
+  const afterFirst = applyTailoringSuggestionFromSnapshot(first, snapshot, snapshot, []);
+  assert.equal(afterFirst, 'Beta\nBeta\nGamma');
+  assert.equal(applyTailoringSuggestionFromSnapshot(second, snapshot, afterFirst, [first]), 'Beta\nDelta\nGamma');
+  const remove: TailoringSuggestion = { id: 'three', action: 'Remove', detail: 'Remove original Beta.', line: 'Beta' };
+  assert.equal(applyTailoringSuggestionFromSnapshot(remove, snapshot, afterFirst, [first]), 'Beta\nGamma');
+});
+
+test('snapshot anchors rebase length changes and reject overlapping or ambiguous targets', () => {
+  const snapshot = 'Alpha\nBeta\nGamma';
+  const first: TailoringSuggestion = { id: 'one', action: 'Rewrite', detail: 'Length change.', find: 'Alpha', replace: 'Much longer Alpha' };
+  const second: TailoringSuggestion = { id: 'two', action: 'Rewrite', detail: 'Original Beta.', find: 'Beta', replace: 'Delta' };
+  const current = applyTailoringSuggestionFromSnapshot(first, snapshot, snapshot, []);
+  assert.equal(applyTailoringSuggestionFromSnapshot(second, snapshot, current, [first]), 'Much longer Alpha\nDelta\nGamma');
+  const overlap: TailoringSuggestion = { id: 'overlap', action: 'Rewrite', detail: 'Overlapping edit.', find: 'Alpha\nBeta', replace: 'New text' };
+  assert.equal(applyTailoringSuggestionFromSnapshot(overlap, snapshot, current, [first]), current);
+  assert.equal(applyTailoringSuggestionFromSnapshot(second, 'Beta\nBeta', 'Beta\nBeta', []), 'Beta\nBeta');
+  assert.equal(applyTailoringSuggestionFromSnapshot(second, snapshot, 'Manually changed', []), 'Manually changed');
+});
+
+test('snapshot-bound removal handles neighboring lines in either order and requires a current full line', () => {
+  const snapshot = 'A\nB\nC';
+  const b: TailoringSuggestion = { id: 'b', action: 'Remove', detail: 'Remove B.', line: 'B' };
+  const c: TailoringSuggestion = { id: 'c', action: 'Remove', detail: 'Remove C.', line: 'C' };
+  for (const [first, second] of [[b, c], [c, b]]) {
+    const current = applyTailoringSuggestionFromSnapshot(first, snapshot, snapshot, []);
+    assert.equal(applyTailoringSuggestionFromSnapshot(second, snapshot, current, [first]), 'A');
+  }
+  const original = 'Alpha\nBeta\nGamma';
+  const join: TailoringSuggestion = { id: 'join', action: 'Rewrite', detail: 'Join lines.', find: 'Alpha\n', replace: 'Prefix ' };
+  const remove: TailoringSuggestion = { id: 'remove', action: 'Remove', detail: 'Remove Beta.', line: 'Beta' };
+  const current = applyTailoringSuggestionFromSnapshot(join, original, original, []);
+  assert.equal(current, 'Prefix Beta\nGamma');
+  assert.equal(applyTailoringSuggestionFromSnapshot(remove, original, current, [join]), current);
 });

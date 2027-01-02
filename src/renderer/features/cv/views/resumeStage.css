@@ -199,3 +199,25 @@
 .resume-context-switcher { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:12px; min-width:0; }
 .resume-ai-disconnected-pill { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; border-radius:999px; padding:5px 10px; background:var(--error-container); color:var(--on-error-container); font-size:12px; font-weight:600; }
 .resume-stage .resume-fit-disconnected-hint { color:var(--error); font-size:13px; }
+
+/* Tailoring input changes remain local to the modal until explicit submission. */
+.resume-tailor-input-modal { width:min(840px,calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto; padding:20px; border:1px solid var(--outline-variant); border-radius:16px; background:var(--surface-container-lowest); color:var(--on-surface); }
+.resume-tailor-input-modal .modal-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--outline-variant); }
+.resume-tailor-input-modal .modal-header h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:20px; }
+.resume-tailor-input-modal .modal-header h2 > .app-icon { color:var(--secondary); }
+.resume-input-label-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:14px; font-weight:600; }
+.resume-input-label-row > span, .resume-tailor-input-modal .resume-input-muted { color:var(--on-surface-variant); font-size:12px; }
+.resume-input-text { width:100%; min-height:188px; padding:12px 16px; border:1px solid var(--secondary); border-radius:10px; background:var(--surface-container-lowest); color:var(--on-surface); font:inherit; line-height:1.5; resize:vertical; }
+.resume-input-context { display:grid; gap:8px; border:0; padding:0; margin:4px 0; min-width:0; }
+.resume-input-context legend { margin-bottom:8px; font-size:14px; font-weight:600; }
+.resume-input-context input { accent-color:var(--primary); }
+.resume-input-focus { display:grid; gap:8px; font-size:14px; font-weight:600; }
+.resume-input-focus textarea { width:100%; padding:10px; border:1px solid var(--outline-variant); border-radius:10px; font:inherit; font-weight:400; background:var(--surface-container-lowest); color:var(--on-surface); resize:vertical; }
+.resume-input-preview { min-width:0; font-size:12px; }
+.resume-input-preview summary { cursor:pointer; }
+.resume-input-preview > p, .resume-input-preview > pre { margin-top:8px; }
+.resume-input-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; padding-top:8px; margin-top:16px; border-top:1px solid var(--outline-variant); }
+.resume-input-actions > button { min-height:36px; padding:6px 16px; }
+.resume-tailor-input-summary { grid-column:1 / -1; padding:12px; border-radius:8px; background:var(--success-container); color:var(--on-success-container); font-size:13px; }
+.resume-suggestion-title { margin:0; font-size:14px; line-height:20px; }
+.resume-input-text:focus-visible, .resume-input-focus textarea:focus-visible, .resume-input-context input:focus-visible { outline:2px solid var(--secondary); outline-offset:2px; }

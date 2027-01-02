@@ -36,7 +36,31 @@ const resumeRequestFields = {
   previewContext: resumePreviewContext,
 };
 
-export const tailorResumeRequest = z.object(resumeRequestFields).strict();
+export const tailoringFitContext = z.object({
+  strengths: z.array(z.string().trim().min(1).max(400)).max(5),
+  gaps: z.array(z.string().trim().min(1).max(400)).max(5),
+}).strict();
+export type TailoringFitContext = z.infer<typeof tailoringFitContext>;
+const tailoringContextFields = {
+  fitContext: tailoringFitContext.nullable().optional(),
+  focusInstructions: z.string().max(2000).optional(),
+};
+const tailoringPreviewContext = z.object({
+  ...resumePreviewContext.shape,
+  ...tailoringContextFields,
+}).strict().refine(
+  (value) => (value.masterId === null) === (value.masterRevision === null),
+  { message: 'Master identity is incomplete.', path: ['masterRevision'] },
+);
+export const tailorResumeRequest = z.object({
+  ...resumeRequestFields,
+  ...tailoringContextFields,
+  includeFitAssessment: z.boolean().optional(),
+  previewContext: tailoringPreviewContext,
+}).strict().refine(
+  (value) => !value.includeFitAssessment || value.fitContext !== null && value.fitContext !== undefined,
+  { message: 'Fit assessment context is unavailable.', path: ['fitContext'] },
+);
 export type TailorResumeRequest = z.infer<typeof tailorResumeRequest>;
 
 export const fitAssessmentRequest = z.object({
@@ -53,21 +77,28 @@ export const fitAssessmentRequest = z.object({
 export type FitAssessmentRequest = z.infer<typeof fitAssessmentRequest>;
 
 const suggestionDetail = z.string().trim().min(1).max(500);
+const suggestionTitle = z.string().trim().min(1).max(160);
+const replacementText = z.string().min(1).max(1000).refine(value => value.trim().length > 0);
 const addTailoringSuggestionSchema = z.object({
-  action: z.literal('Add'),
+  action: z.literal('add'),
+  title: suggestionTitle,
   detail: suggestionDetail,
-  insertText: z.string().trim().min(1).max(600),
+  targetText: z.null(),
+  replacementText,
 }).strict();
 const rewriteTailoringSuggestionSchema = z.object({
-  action: z.literal('Rewrite'),
+  action: z.literal('rewrite'),
+  title: suggestionTitle,
   detail: suggestionDetail,
-  find: z.string().min(1).max(400),
-  replace: z.string().trim().min(1).max(600),
+  targetText: z.string().min(1).max(1000),
+  replacementText,
 }).strict();
 const removeTailoringSuggestionSchema = z.object({
-  action: z.literal('Remove'),
+  action: z.literal('remove'),
+  title: suggestionTitle,
   detail: suggestionDetail,
-  line: z.string().trim().min(1).max(1000),
+  targetText: z.string().min(1).max(1000),
+  replacementText: z.null(),
 }).strict();
 
 export const tailorResumeModelOutput = z.object({
@@ -75,14 +106,15 @@ export const tailorResumeModelOutput = z.object({
     addTailoringSuggestionSchema,
     rewriteTailoringSuggestionSchema,
     removeTailoringSuggestionSchema,
-  ])).max(8),
+  ])).max(6),
 }).strict();
 export type TailorResumeModelSuggestion = z.infer<typeof tailorResumeModelOutput>['suggestions'][number];
 
+// IDs are assigned by the app. Keep UI actions separate from the model's JSON contract.
 export type TailoringSuggestion =
-  | { id: string; action: 'Add'; detail: string; insertText: string }
-  | { id: string; action: 'Rewrite'; detail: string; find: string; replace: string }
-  | { id: string; action: 'Remove'; detail: string; line: string };
+  | { id: string; title?: string; action: 'Add'; detail: string; insertText: string }
+  | { id: string; title?: string; action: 'Rewrite'; detail: string; find: string; replace: string }
+  | { id: string; title?: string; action: 'Remove'; detail: string; line: string };
 
 export interface TailorResumeResponse {
   suggestions: TailoringSuggestion[];

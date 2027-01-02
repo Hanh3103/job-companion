@@ -5,9 +5,12 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   onCancel: () => void;
+  closeOnBackdrop?: boolean;
+  className?: string;
+  titleIcon?: ReactNode;
 }
 
-export function Modal({ title, children, onCancel }: ModalProps): JSX.Element {
+export function Modal({ title, children, onCancel, closeOnBackdrop = false, className, titleIcon }: ModalProps): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -26,13 +29,19 @@ export function Modal({ title, children, onCancel }: ModalProps): JSX.Element {
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      className={className}
+      onClick={(event) => {
+        if (!closeOnBackdrop || event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onCancel();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
       }}
     >
       <div className="modal-header">
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId}>{titleIcon}{title}</h2>
         <button
           type="button"
           className="secondary modal-close"

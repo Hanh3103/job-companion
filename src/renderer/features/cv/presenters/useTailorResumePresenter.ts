@@ -5,20 +5,20 @@ import type {
   ResumeAiApi,
   TailorResumeRequest,
   TailoringSuggestion,
+  TailoringFitContext,
 } from '../../../../shared/contracts/resumeAi';
 import type { ActivityGuard } from '../../activity/presenters/useActivityPresenter';
 import { isAiConnectionReady } from '../../settings/models/aiConnection';
 import { aiSettingsClient } from '../../settings/aiSettingsClient';
-import { applyTailoringSuggestion } from '../models/tailoringSuggestionApply';
+import { applyTailoringSuggestionFromSnapshot } from '../models/tailoringSuggestionApply';
 import { resumeAiClient } from '../resumeAiClient';
 import type { CvDraftPresenter } from './useCvDraftPresenter';
 
 export type TailorStatusTone = 'master' | 'edited' | 'saved';
 
 export interface TailorConsentOptions {
-  includePosition: boolean;
-  includeRequirements: boolean;
-  includeJobDescription: boolean;
+  includeJobContext: boolean;
+  includeFitAssessment: boolean;
 }
 
 export interface TailorConsentPreview {
@@ -28,11 +28,12 @@ export interface TailorConsentPreview {
   jobDescription: string;
   providerLabel: string;
   model: string;
+  fitContext: TailoringFitContext | null;
 }
 
 type TailorConsentRequest = Omit<
   TailorResumeRequest,
-  'includePosition' | 'includeRequirements' | 'includeJobDescription' | 'consentConfirmed'
+  'includePosition' | 'includeRequirements' | 'includeJobDescription' | 'includeFitAssessment' | 'consentConfirmed'
 >;
 
 export interface TailorResumePresenter {
@@ -55,6 +56,12 @@ export interface TailorResumePresenter {
   tailorError: string;
   isConsentOpen: boolean;
   consentOptions: TailorConsentOptions;
+  consentText: string;
+  focusInstructions: string;
+  hasGenerated: boolean;
+  inputSummary: string;
+  setConsentText: (value: string) => void;
+  setFocusInstructions: (value: string) => void;
   consentPreview: TailorConsentPreview | null;
   canTailor: boolean;
   canSave: boolean;
@@ -71,9 +78,8 @@ export interface TailorResumePresenter {
 }
 
 const defaultConsentOptions: TailorConsentOptions = {
-  includePosition: true,
-  includeRequirements: true,
-  includeJobDescription: true,
+  includeJobContext: true,
+  includeFitAssessment: true,
 };
 
 export function useTailorResumePresenter(
@@ -103,9 +109,14 @@ export function useTailorResumePresenter(
   const [text, setText] = useState('');
   const textRef = useRef(text);
   textRef.current = text;
+  const [consentText, setConsentText] = useState('');
+  const [focusInstructions, setFocusInstructions] = useState('');
+  const [hasGenerated, setHasGenerated] = useState(false);
+  const [inputSummary, setInputSummary] = useState('');
   const [suggestions, setSuggestions] = useState<TailoringSuggestion[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [suggestionSourceLabel, setSuggestionSourceLabel] = useState('');
+  const [suggestionResumeText, setSuggestionResumeText] = useState('');
   const [aiConnected, setAiConnected] = useState<boolean | null>(null);
   const [isCheckingConnection, setIsCheckingConnection] = useState(false);
   const connectionTokenRef = useRef(0);
@@ -123,6 +134,24 @@ export function useTailorResumePresenter(
   const requestTokenRef = useRef(0);
   const isMountedRef = useRef(true);
   const isTailoringRef = useRef(false);
+  const fitContext: TailoringFitContext | null = draft.fitAssessment?.status === 'assessed'
+    ? { strengths: draft.fitAssessment.strengths.map(item => item.summary), gaps: draft.fitAssessment.gaps.map(item => item.summary) }
+    : null;
+  const contextKey = JSON.stringify([application.id, masterKey, masterContent, application.position, application.positionRequirement, application.jobDescription, fitContext]);
+  const contextRef = useRef(contextKey);
+  const liveContextRef = useRef(contextKey);
+  liveContextRef.current = contextKey;
+  useLayoutEffect(() => {
+    if (contextRef.current === contextKey) return;
+    contextRef.current = contextKey;
+    invalidatePendingWork();
+    setIsConsentOpen(false);
+    setConsentRequest(null);
+    setConsentPreview(null);
+    setInputSummary('');
+    setSuggestions([]);
+    setAppliedIds([]);
+  }, [contextKey]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -176,6 +205,10 @@ export function useTailorResumePresenter(
     masterContentRef.current = '';
     savedUpdatedAtRef.current = null;
     setText('');
+    setHasGenerated(false);
+    setInputSummary('');
+    setConsentText('');
+    setFocusInstructions('');
     setSuggestions([]);
     setAppliedIds([]);
     setSuggestionSourceLabel('');
@@ -237,7 +270,7 @@ export function useTailorResumePresenter(
   const hasSavedTailored = savedContent !== null;
 
   let statusTone: TailorStatusTone = 'edited';
-  let statusLabel = 'Edited draft';
+  let statusLabel = 'Draft';
   if (savedContent !== null && text === savedContent) {
     statusTone = 'saved';
     statusLabel = 'Saved tailored';
@@ -255,7 +288,7 @@ export function useTailorResumePresenter(
   }, [onGuardChange]);
 
   const pendingCount = suggestions.filter((suggestion) => !appliedIds.includes(suggestion.id)).length;
-  const canTailor = loaded && !isBusy && aiConnected === true && Boolean(selectedMaster) && masterContent.trim().length > 0;
+  const canTailor = loaded && !isBusy && aiConnected === true && text.trim().length > 0;
   const canSave = loaded && !isBusy && text.trim().length > 0
     && !(savedContent !== null && text === savedContent);
 
@@ -263,6 +296,8 @@ export function useTailorResumePresenter(
     setSuggestions([]);
     setAppliedIds([]);
     setSuggestionSourceLabel('');
+    setInputSummary('');
+    setSuggestionResumeText('');
   }
 
   function closeConsent(): void {
@@ -274,7 +309,9 @@ export function useTailorResumePresenter(
 
   function changeText(value: string): void {
     if (isBusy) return;
+    requestTokenRef.current += 1;
     setText(value);
+    setInputSummary('');
     setTailorError('');
     if (suggestions.length > 0 || appliedIds.length > 0) clearSuggestions();
     if (isConsentOpen) closeConsent();
@@ -282,15 +319,17 @@ export function useTailorResumePresenter(
 
   async function openTailorConsent(): Promise<void> {
     if (isBusy || !loaded) return;
-    if (!selectedMaster || !masterContent.trim()) {
-      setTailorError('Select a master resume with reviewed text before generating suggestions.');
+    if (!text.trim()) {
+      setTailorError('Add resume text to the Tailoring Pane before generating suggestions.');
       return;
     }
     const token = ++requestTokenRef.current;
+    const paneSnapshot = text;
+    const openingContext = contextKey;
     setTailorError('');
     try {
       const settings = await aiSettingsClient.read();
-      if (!isMountedRef.current || token !== requestTokenRef.current) return;
+      if (!isMountedRef.current || token !== requestTokenRef.current || textRef.current !== paneSnapshot || liveContextRef.current !== openingContext) return;
       if (!settings.ok) {
         setAiConnected(false);
         setTailorError(settings.message);
@@ -307,7 +346,7 @@ export function useTailorResumePresenter(
       }
       const masterId = selectedMaster?.id ?? null;
       const masterRevision = selectedMaster?.revision ?? null;
-      const resumeText = masterContent;
+      const resumeText = paneSnapshot;
       const previewContext = {
         configuration,
         settingsRevision: settings.data.revision,
@@ -330,9 +369,12 @@ export function useTailorResumePresenter(
         position: application.position,
         positionRequirement: application.positionRequirement,
         jobDescription: application.jobDescription,
+        fitContext,
         providerLabel: configurationLabel(configuration),
         model: configuration.model,
       });
+      setConsentText(paneSnapshot);
+      setFocusInstructions('');
       setConsentOptions(defaultConsentOptions);
       setIsConsentOpen(true);
     } catch {
@@ -344,11 +386,11 @@ export function useTailorResumePresenter(
   }
 
   async function executeTailor(): Promise<void> {
-    if (isTailoring || !consentRequest) return;
+    if (isTailoringRef.current || isTailoring || !consentRequest) return;
     const preview = consentRequest.previewContext;
-    const contextMatches = selectedMaster?.id === consentRequest.masterId
+    const contextMatches = (selectedMaster?.id ?? null) === consentRequest.masterId
       && (selectedMaster?.revision ?? null) === consentRequest.masterRevision
-      && masterContent === consentRequest.resumeText
+      && text === consentRequest.resumeText
       && application.id === consentRequest.applicationId
       && preview.resumeText === consentRequest.resumeText
       && preview.position === application.position
@@ -359,26 +401,49 @@ export function useTailorResumePresenter(
       setTailorError('The request changed. Open a new AI preview.');
       return;
     }
-    const request = consentRequest;
+    if (baseBusy || !isConsentOpen || !consentText.trim() || consentText.length > 60000 || focusInstructions.length > 2000) {
+      setTailorError('Add resume text within 60,000 characters and focus instructions within 2,000 characters.');
+      return;
+    }
     const options = consentOptions;
+    const includedFit = options.includeFitAssessment ? consentPreview?.fitContext ?? null : null;
+    const request: TailorResumeRequest = {
+      ...consentRequest,
+      resumeText: consentText,
+      includePosition: options.includeJobContext,
+      includeRequirements: options.includeJobContext,
+      includeJobDescription: options.includeJobContext,
+      includeFitAssessment: includedFit !== null,
+      fitContext: includedFit,
+      focusInstructions,
+      previewContext: { ...preview, resumeText: consentText, fitContext: includedFit, focusInstructions },
+      consentConfirmed: true,
+    };
+    const usedInputs = ['Tailoring Pane text'];
+    if (options.includeJobContext && [preview.position, preview.positionRequirement, preview.jobDescription].some(value => value.trim())) usedInputs.push('job description & key requirements (including role title)');
+    if (includedFit) usedInputs.push('fit assessment strengths & gaps');
+    if (focusInstructions.trim()) usedInputs.push('focus instructions');
+    if (consentText !== text) {
+      textRef.current = consentText;
+      setText(consentText);
+      clearSuggestions();
+    }
+    setInputSummary('');
     closeConsent();
     const token = ++requestTokenRef.current;
     isTailoringRef.current = true;
     setIsTailoring(true);
     setTailorError('');
     try {
-      const result = await resumeAi.tailorResume({
-        ...request,
-        includePosition: options.includePosition,
-        includeRequirements: options.includeRequirements,
-        includeJobDescription: options.includeJobDescription,
-        consentConfirmed: true,
-      });
-      if (!isMountedRef.current || token !== requestTokenRef.current) return;
+      const result = await resumeAi.tailorResume(request);
+      if (!isMountedRef.current || token !== requestTokenRef.current || liveContextRef.current !== contextKey || textRef.current !== request.resumeText) return;
       if (!result.ok) {
         setTailorError(result.message);
         return;
       }
+      setSuggestionResumeText(request.resumeText);
+      setHasGenerated(true);
+      setInputSummary('Inputs used: ' + usedInputs.join('; ') + '.');
       setSuggestions(result.data.suggestions);
       setAppliedIds([]);
       setSuggestionSourceLabel(`${result.data.providerLabel} — ${result.data.model}`);
@@ -407,7 +472,8 @@ export function useTailorResumePresenter(
     if (isBusy || appliedIds.includes(id)) return;
     const suggestion = suggestions.find((item) => item.id === id);
     if (!suggestion) return;
-    const updated = applyTailoringSuggestion(suggestion, text);
+    const previousEdits = appliedIds.flatMap(appliedId => suggestions.filter(item => item.id === appliedId));
+    const updated = applyTailoringSuggestionFromSnapshot(suggestion, suggestionResumeText, text, previousEdits);
     if (updated === text) {
       setTailorError('This suggestion no longer matches the text. Generate fresh suggestions or edit the text manually.');
       return;
@@ -427,11 +493,13 @@ export function useTailorResumePresenter(
     if (pending.length === 0) return;
     let updated = text;
     const newlyApplied: string[] = [];
+    const previousEdits = appliedIds.flatMap(appliedId => suggestions.filter(item => item.id === appliedId));
     for (const suggestion of pending) {
-      const next = applyTailoringSuggestion(suggestion, updated);
+      const next = applyTailoringSuggestionFromSnapshot(suggestion, suggestionResumeText, updated, previousEdits);
       if (next !== updated && next.length <= 60000) {
         updated = next;
         newlyApplied.push(suggestion.id);
+        previousEdits.push(suggestion);
       }
     }
     setText(updated);
@@ -442,7 +510,9 @@ export function useTailorResumePresenter(
   function reset(): void {
     if (isBusy) return;
     setText(masterContent);
-    setAppliedIds([]);
+    setInputSummary('');
+    if (suggestionResumeText === masterContent) setAppliedIds([]);
+    else clearSuggestions();
     setTailorError('');
     if (isConsentOpen) closeConsent();
   }
@@ -475,6 +545,12 @@ export function useTailorResumePresenter(
     tailorError,
     isConsentOpen,
     consentOptions,
+    consentText,
+    focusInstructions,
+    hasGenerated,
+    inputSummary,
+    setConsentText,
+    setFocusInstructions,
     consentPreview,
     canTailor,
     canSave,

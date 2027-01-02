@@ -24,6 +24,7 @@ export function TailorResumePanel({ presenter, isDisabled, onOpenAiSettings }: T
 
   return (
     <div className="resume-tailor-grid">
+      {presenter.inputSummary && <div className="resume-tailor-input-summary" role="status">{presenter.inputSummary}</div>}
       <section className="resume-tailor-suggestions" aria-label="AI Tailoring Suggestions">
         <header className="resume-tailor-suggestions-header">
           <div className="resume-tailor-title-row">
@@ -34,7 +35,7 @@ export function TailorResumePanel({ presenter, isDisabled, onOpenAiSettings }: T
           </div>
           <button type="button" className="resume-tailor-ai-button" disabled={disabled || !presenter.canTailor} onClick={() => void presenter.openTailorConsent()}>
             <Icon name="auto_awesome" size={16} />
-            {presenter.isTailoring ? 'Generating suggestions…' : 'Generate AI suggestions'}
+            {presenter.isTailoring ? 'Generating suggestions…' : presenter.hasGenerated ? 'Regenerate AI suggestions' : 'Generate AI suggestions'}
           </button>
           <p>Apply targeted improvements directly into your tailoring pane on the right.</p>
           {presenter.suggestionSourceLabel && <p className="resume-tailor-source">AI suggestions from {presenter.suggestionSourceLabel}</p>}
@@ -62,7 +63,7 @@ export function TailorResumePanel({ presenter, isDisabled, onOpenAiSettings }: T
         ) : !aiConnected ? (
           <p className="resume-tailor-empty" role="status">Checking AI connection…</p>
         ) : presenter.suggestions.length === 0 ? (
-          <p className="resume-tailor-empty">No AI tailoring suggestions yet. Use Generate AI suggestions to compare your master resume with this job.</p>
+          <p className="resume-tailor-empty">No AI tailoring suggestions yet. Use Generate AI suggestions to compare your current Tailoring Pane text with this job.</p>
         ) : (
           <ul className="resume-suggestion-list">
             {presenter.suggestions.map((suggestion) => {
@@ -70,7 +71,8 @@ export function TailorResumePanel({ presenter, isDisabled, onOpenAiSettings }: T
               return (
                 <li key={suggestion.id} className="resume-suggestion-card">
                   <span className={actionClassName(suggestion.action)}>{suggestion.action}</span>
-                  <p>{suggestion.detail}</p>
+                  {suggestion.title && <h4 className="resume-suggestion-title">{suggestion.title}</h4>}
+            <p>{suggestion.detail}</p>
                   <div className="resume-suggestion-actions">
                     <button type="button" className={'resume-suggestion-apply' + (isApplied ? ' is-applied' : '')} disabled={disabled || isApplied} onClick={() => presenter.applySuggestion(suggestion.id)}>
                       {isApplied ? 'Applied' : 'Apply'}
@@ -102,7 +104,7 @@ export function TailorResumePanel({ presenter, isDisabled, onOpenAiSettings }: T
         </div>
       </section>
       {presenter.isConsentOpen && presenter.consentPreview && (
-        <TailorResumeConsentDialog preview={presenter.consentPreview} options={presenter.consentOptions} isSending={presenter.isTailoring} onSetOption={presenter.setConsentOption} onCancel={presenter.closeTailorConsent} onConfirm={() => { void presenter.executeTailor(); }} />
+        <TailorResumeConsentDialog preview={presenter.consentPreview} options={presenter.consentOptions} resumeText={presenter.consentText} focusInstructions={presenter.focusInstructions} error={presenter.tailorError} isSending={disabled} onChangeText={presenter.setConsentText} onChangeFocus={presenter.setFocusInstructions} onSetOption={presenter.setConsentOption} onCancel={presenter.closeTailorConsent} onConfirm={() => { void presenter.executeTailor(); }} />
       )}
     </div>
   );
