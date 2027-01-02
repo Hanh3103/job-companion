@@ -15,7 +15,7 @@ import { aiRequestTimeoutMilliseconds, type AiConfiguration } from '../../../sha
 import type { Application } from '../../../shared/contracts/application';
 import { SqliteApplicationRepository } from '../applications/sqliteApplicationRepository';
 import { AiSettingsError } from '../ai/aiSettingsError';
-import { extractJsonObject, mapGenerationError, providerOptionsFor } from '../ai/aiGeneration';
+import { mapGenerationError, parseModelJson, providerOptionsFor } from '../ai/aiGeneration';
 import { languageModel } from '../ai/aiProviderClient';
 import type { AiSettingsService } from '../ai/aiSettingsService';
 import { getMaster, getSelectedMaster } from './resumeLibraryRepository';
@@ -135,7 +135,8 @@ function buildTailorPrompt(request: TailorResumeRequest, application: Applicatio
     '- {"action":"Rewrite","detail":"why this helps","find":"exact existing text to replace","replace":"replacement text preserving facts"}',
     '- {"action":"Remove","detail":"why this helps","line":"exact full existing line to remove"}',
     'For Rewrite and Remove, copy exact text from the resume data block.',
-    'Respond with ONLY a valid JSON object matching {"suggestions":[...]}.',
+    'Respond with ONLY a single valid JSON object matching {"suggestions":[...]} using only the listed fields.',
+    'Do not use markdown code fences or add any text before or after the JSON.',
     `<data name="resume">${request.resumeText}</data>`,
     ...includedJobLines(request, application),
   ];
@@ -149,8 +150,9 @@ function buildFitPrompt(request: FitAssessmentRequest, application: Application)
     'Assess only the supplied text. Missing evidence is not proof that the person lacks a skill.',
     'Do not invent qualifications, experience, certifications, language levels, metrics, or employer preferences.',
     'If the supplied job text cannot support three distinct job-relevant assessment categories, return {"status":"insufficient","reason":"..."}.',
-    'Otherwise return ONLY a JSON object matching:',
+    'Otherwise return ONLY a single valid JSON object matching these fields, using only the listed fields and no extra fields:',
     '{"status":"assessed","categories":[{"label":string,"score":integer 0-100,"rationale":string} x3],"strengths":[{"summary":string,"resumeExcerpt":string,"jobExcerpt":string} up to 5],"gaps":[{"summary":string,"jobExcerpt":string} up to 5]}',
+    'Do not use markdown code fences or add any text before or after the JSON.',
     'Each category measures how well the supplied resume text evidences one distinct job requirement, from 0 for no supplied evidence to 100 for strong supplied evidence.',
     'Do not include an overall score. Every resumeExcerpt and jobExcerpt must be copied exactly from the supplied data blocks.',
     `<data name="resume">${request.resumeText}</data>`,
@@ -262,8 +264,11 @@ export class ResumeAiService {
       });
       assertNotAborted(controller.signal);
 
-      const parsed = tailorResumeModelOutput.safeParse(extractJsonObject(result.text));
-      if (!parsed.success) {
+      const parsed = parseModelJson(result.text, tailorResumeModelOutput);
+      if (parsed.status === 'invalid-json') {
+        throw new SyntaxError('The AI response did not contain a JSON object.');
+      }
+      if (parsed.status === 'invalid-format') {
         throw new AiSettingsError('RESPONSE', 'The AI response did not match the expected tailoring format.');
       }
       const suggestions: TailoringSuggestion[] = parsed.data.suggestions.map((suggestion, index) => ({
@@ -338,8 +343,11 @@ export class ResumeAiService {
       });
       assertNotAborted(controller.signal);
 
-      const parsed = fitAssessmentModelOutput.safeParse(extractJsonObject(result.text));
-      if (!parsed.success) {
+      const parsed = parseModelJson(result.text, fitAssessmentModelOutput);
+      if (parsed.status === 'invalid-json') {
+        throw new SyntaxError('The AI response did not contain a JSON object.');
+      }
+      if (parsed.status === 'invalid-format') {
         throw new AiSettingsError('RESPONSE', 'The AI response did not match the expected fit assessment format.');
       }
       const providerLabel = providerLabelFor(configuration);

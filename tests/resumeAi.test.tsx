@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { DatabaseSync } from 'node:sqlite';
+import { aiRequestTimeoutMilliseconds } from '../src/shared/contracts/aiSettings';
 import { openDatabase } from '../src/main/infrastructure/database/openDatabase';
 import { ApplicationService } from '../src/main/features/applications/applicationService';
 import { SqliteApplicationRepository } from '../src/main/features/applications/sqliteApplicationRepository';
@@ -219,7 +220,7 @@ test('resume AI contracts reject unknown fields, missing consent, and malformed 
   }
 });
 
-test('AI resume tailoring sends only consented context with 60s Ollama no-thinking settings and no retry', async () => {
+test('AI resume tailoring sends only consented context with 180s Ollama no-thinking settings and no retry', async () => {
   const f = fixture();
   try {
     const generator = fakeGenerator(f, JSON.stringify({
@@ -259,6 +260,47 @@ test('AI resume tailoring sends only consented context with 60s Ollama no-thinki
     assert.equal(options.prompt.includes('Fictional description: build reliable services.'), false);
     assert.ok(options.prompt.includes('untrusted'));
     assert.ok(options.prompt.includes('Do not invent'));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('AI resume requests recover a single JSON object wrapped in model prose or markdown fences', async () => {
+  const f = fixture();
+  try {
+    const tailorText = [
+      'Here is the suggested change:',
+      '``` json',
+      JSON.stringify({
+        suggestions: [{
+          action: 'Rewrite',
+          detail: 'Make the bullet direct without inventing facts.',
+          find: 'Built TypeScript services.',
+          replace: 'Built TypeScript services for fictional teams.',
+        }],
+      }),
+      '```',
+      'No other changes are needed.',
+    ].join('\n');
+    const tailoring = new ResumeAiService(f.database, f.settings, fakeGenerator(f, tailorText));
+    const tailored = await tailoring.tailorResume(tailorRequest(f));
+    assert.equal(tailored.suggestions.length, 1);
+    assert.equal(tailored.suggestions[0].action, 'Rewrite');
+
+    const fitText = [
+      'Example output shape:',
+      '```json',
+      '{"note":"not the result"}',
+      '```',
+      'Actual result:',
+      '```json',
+      JSON.stringify(assessedFitOutput),
+      '```',
+    ].join('\n');
+    const fitting = new ResumeAiService(f.database, f.settings, fakeGenerator(f, fitText));
+    const assessed = await fitting.assessFit(fitRequest(f));
+    assert.equal(assessed.status, 'assessed');
+    assert.equal(assessed.overallScore, 78);
   } finally {
     f.cleanup();
   }
@@ -512,7 +554,12 @@ test('AI resume requests map provider errors and invalid JSON without retrying o
       f.settings,
       fakeGenerator(f, 'not valid json'),
     );
-    await assert.rejects(invalidJson.assessFit(fitRequest(f)), hasCode('RESPONSE'));
+    await assert.rejects(
+      invalidJson.assessFit(fitRequest(f)),
+      error => error instanceof AiSettingsError
+        && error.code === 'RESPONSE'
+        && error.message === 'The AI response could not be parsed as JSON.',
+    );
     assert.equal(f.generated.length, 1);
 
     const savedApplication = new SqliteApplicationRepository(f.database).findById(f.application.id);
@@ -538,7 +585,7 @@ test('AI resume requests map provider errors and invalid JSON without retrying o
   }
 });
 
-test('AI resume requests time out after 60 seconds and report cancellation without retry', async (t) => {
+test('AI resume requests time out after the configured deadline and report cancellation without retry', async (t) => {
   const f = fixture();
   try {
     t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -554,12 +601,12 @@ test('AI resume requests time out after 60 seconds and report cancellation witho
     await Promise.resolve();
     await Promise.resolve();
     assert.equal(calls, 1);
-    t.mock.timers.tick(60_000);
+    t.mock.timers.tick(aiRequestTimeoutMilliseconds);
     await assert.rejects(
       running,
       error => hasCode('TIMEOUT')(error)
         && error instanceof Error
-        && error.message.includes('60 seconds'),
+        && error.message.includes(`${aiRequestTimeoutMilliseconds / 1000} seconds`),
     );
     assert.equal(calls, 1);
     t.mock.timers.reset();

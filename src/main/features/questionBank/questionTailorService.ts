@@ -8,7 +8,7 @@ import {
   type TailorAnswerResponse,
 } from '../../../shared/contracts/questionBank';
 import { AiSettingsError } from '../ai/aiSettingsError';
-import { extractJsonObject, mapGenerationError, providerOptionsFor } from '../ai/aiGeneration';
+import { mapGenerationError, parseModelJson, providerOptionsFor } from '../ai/aiGeneration';
 import { languageModel } from '../ai/aiProviderClient';
 import type { AiSettingsService } from '../ai/aiSettingsService';
 import { getApplicationContextForTailor, getQuestionPromptForTailor } from './questionBankStorage';
@@ -27,7 +27,8 @@ function buildTailorPrompt(
       ? 'Choose the most suitable framework from: STAR, STAR-L, CAR, PAR, SOAR, CARL, PREP, Metrics & scale, Cross-team ownership.'
       : `Use the requested framework: ${request.framework}. Set "framework" in JSON to "${request.framework}".`,
     `Target interview round: ${request.round}.`,
-    'Respond with ONLY a valid JSON object matching: {"framework": string, "rationale": string, "tailoredAnswer": string, "warnings": string[]}.',
+    'Respond with ONLY a single valid JSON object matching {"framework": string, "rationale": string, "tailoredAnswer": string, "warnings": string[]} using only the listed fields.',
+    'Do not use markdown code fences or add any text before or after the JSON.',
     `<data name="question">${questionPrompt}</data>`,
     `<data name="answerSource">${request.answerText}</data>`,
   ];
@@ -87,8 +88,11 @@ export class QuestionTailorService {
         providerOptions: providerOptionsFor(configuration),
       });
 
-      const parsed = tailorAnswerModelOutput.safeParse(extractJsonObject(result.text));
-      if (!parsed.success) {
+      const parsed = parseModelJson(result.text, tailorAnswerModelOutput);
+      if (parsed.status === 'invalid-json') {
+        throw new SyntaxError('The AI response did not contain a JSON object.');
+      }
+      if (parsed.status === 'invalid-format') {
         throw new AiSettingsError('RESPONSE', 'The AI response did not match the expected structured answer format.');
       }
       if (request.framework !== 'Auto'
